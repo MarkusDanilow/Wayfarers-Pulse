@@ -248,6 +248,22 @@ export class HUD {
         this.drawDashboard(ctx, terrain, width, player, game, offsetX, uiWidth);
         this.drawBottomBar(ctx, width, height, player, game, offsetX, uiWidth);
 
+        if (player.photoFlashTimer > 0) {
+            const flashAlpha = Math.min(0.65, (player.photoFlashTimer / 0.28) * 0.65);
+            ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha.toFixed(2)})`;
+            ctx.fillRect(0, 0, width, height);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            const pad = 28;
+            const b = 34;
+            ctx.beginPath();
+            ctx.moveTo(pad, pad + b); ctx.lineTo(pad, pad); ctx.lineTo(pad + b, pad);
+            ctx.moveTo(width - pad - b, pad); ctx.lineTo(width - pad, pad); ctx.lineTo(width - pad, pad + b);
+            ctx.moveTo(pad, height - pad - b); ctx.lineTo(pad, height - pad); ctx.lineTo(pad + b, height - pad);
+            ctx.moveTo(width - pad - b, height - pad); ctx.lineTo(width - pad, height - pad); ctx.lineTo(width - pad, height - pad - b);
+            ctx.stroke();
+        }
+
         ctx.restore();
     }
 
@@ -352,6 +368,25 @@ export class HUD {
         let statusY = clockY + 56;
         const statusW = 360;
         const statusCenterX = x + Math.floor(statusW / 2);
+
+        const nav = game.getNavStatus();
+        const phoneCol = nav.offTrackMeters > 0 ? '#ff6b5b' : (nav.activeJunction ? '#ffd166' : '#4a6b53');
+        this.drawNatureBox(ctx, x, statusY, 356, 36, 306, phoneCol);
+        this.drawPixelText(ctx, `[N] NAVI ${nav.battery}%`, x + 16, statusY + 11, 2, nav.battery <= 15 ? '#ff6b5b' : '#7cd1ff', 'left');
+        this.drawPixelText(ctx, `[F] FOTO ${player.capturedPhotos.length}/${player.maxPhotosPerStage}`, x + 340, statusY + 11, 2, '#ffd166', 'right');
+        statusY += 44;
+
+        if (nav.offTrackMeters > 0) {
+            const blinkCol = Math.floor(Date.now() / 240) % 2 === 0 ? '#ff6b5b' : '#ffd166';
+            this.drawNatureBox(ctx, x, statusY, statusW, 38, 307, '#ff6b5b');
+            this.drawPixelText(ctx, `! VERLAUFEN: ${nav.offTrackMeters}M UMWEG [N] !`, statusCenterX, statusY + 12, 2, blinkCol, 'center');
+            statusY += 46;
+        } else if (nav.activeJunction) {
+            const blinkCol = Math.floor(Date.now() / 240) % 2 === 0 ? '#ffd166' : '#7cd1ff';
+            this.drawNatureBox(ctx, x, statusY, statusW, 38, 308, '#ffd166');
+            this.drawPixelText(ctx, `! ABZWEIGUNG: [N] NAVI (${nav.junctionMeters}M) !`, statusCenterX, statusY + 12, 2, blinkCol, 'center');
+            statusY += 46;
+        }
 
         const routeInfo = terrain.getActiveRouteOverride();
         if (routeInfo.type !== 'NORMAL' && routeInfo.metersRemaining > 0) {

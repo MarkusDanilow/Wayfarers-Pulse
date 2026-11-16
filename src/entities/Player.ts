@@ -58,7 +58,8 @@ export function savePlayerUpgrades(u: PlayerUpgrades) {
 
 export function getUpgradeCost(currentLevel: number): number {
     const lvl = Math.max(1, currentLevel);
-    return Math.round(150 * Math.pow(1.20, lvl - 1) + (lvl - 1) * 45);
+    const raw = 280 * Math.pow(1.30, lvl - 1) + (lvl - 1) * 115;
+    return Math.round(raw / 10) * 10;
 }
 
 /**
@@ -197,6 +198,12 @@ interface BreathPuff {
     size: number;
 }
 
+export interface CapturedPhoto {
+    dataUrl: string;
+    label: string;
+    bonusTp: number;
+}
+
 export interface PlayerNotification {
     id: number;
     text: string;
@@ -226,6 +233,16 @@ export class Player {
     public discoveriesCount = 0;
     public discoveryBonusTp = 0;
     public wildlifeSpottedCount = 0;
+
+    // Smartphone-Navigation (Handy-App) & Foto-Album
+    public phoneBattery = 100;
+    public offTrackMeters = 0;
+    public navSuccessCount = 0;
+    public offTrackCount = 0;
+    public readonly maxPhotosPerStage = 8;
+    public capturedPhotos: CapturedPhoto[] = [];
+    public photoBonusTp = 0;
+    public photoFlashTimer = 0;
 
     public appearance: PlayerAppearance;
     public upgrades: PlayerUpgrades;
@@ -270,9 +287,9 @@ export class Player {
     }
 
     private applyUpgradeInventoryBonuses() {
-        this.snackCharges = this.upgrades.packLevel >= 9 ? 3 : (this.upgrades.packLevel >= 4 ? 2 : 1);
-        this.waterCharges = this.upgrades.packLevel >= 6 ? 3 : 2;
-        this.plasterCharges = this.upgrades.shoeLevel >= 5 ? 2 : 1;
+        this.snackCharges = this.upgrades.packLevel >= 10 ? 3 : (this.upgrades.packLevel >= 5 ? 2 : 1);
+        this.waterCharges = this.upgrades.packLevel >= 7 ? 3 : 2;
+        this.plasterCharges = this.upgrades.shoeLevel >= 6 ? 2 : 1;
     }
 
     public reloadAppearance() {
@@ -287,13 +304,13 @@ export class Player {
     }
 
     public getTrainedRangeKm(): number {
-        const stageBase = 13.5 + (this.level - 1) * 1.32;
-        const cardioBonus = (this.upgrades.cardioLevel - 1) * 2.5;
+        const stageBase = 13.0 + (this.level - 1) * 1.28;
+        const cardioBonus = (this.upgrades.cardioLevel - 1) * 1.8;
         return stageBase + cardioBonus;
     }
 
     public getPaceKmH(): number {
-        const shoeSpeedBonus = 1.0 + Math.min(0.09, (this.upgrades.shoeLevel - 1) * 0.005);
+        const shoeSpeedBonus = 1.0 + Math.min(0.07, (this.upgrades.shoeLevel - 1) * 0.004);
         return Math.max(1.4, this.currentSpeed * 5.35 * shoeSpeedBonus);
     }
 
@@ -344,6 +361,34 @@ export class Player {
 
     public recordWildlifeSpot() {
         this.wildlifeSpottedCount++;
+    }
+
+    public triggerLostDetour(meters: number) {
+        this.offTrackMeters = Math.max(this.offTrackMeters, meters);
+        this.offTrackCount++;
+        this.spawnActionFeedback(
+            'CRISIS',
+            `🧭 VERLAUFEN! +${Math.round(meters)}M UMWEG! [N]`,
+            '#ff6b5b',
+            ['#ff6b5b', '#ffd166']
+        );
+    }
+
+    public snapBackOnTrack(): boolean {
+        if (this.phoneBattery < 4) return false;
+        this.phoneBattery = Math.max(0, this.phoneBattery - 4);
+        this.offTrackMeters = 0;
+        this.navSuccessCount++;
+        this.notifySimple('📱 GPX-ROUTE GEFUNDEN! AUF KURS!', '#a3d977', 2.6);
+        return true;
+    }
+
+    public recordPhoto(dataUrl: string, label: string, bonusTp: number) {
+        this.capturedPhotos.push({ dataUrl, label, bonusTp });
+        this.photoBonusTp += bonusTp;
+        this.photoFlashTimer = 0.28;
+        this.phoneBattery = Math.max(0, this.phoneBattery - 2);
+        this.notifySimple(`📸 ${label} (+${bonusTp} TP)`, '#7cd1ff', 2.8);
     }
 
     public notifyRainbowBonus() {
@@ -468,6 +513,7 @@ export class Player {
         const hasFlow = this.flowMetersRemaining > 0;
 
         if (this.actionTimer > 0) this.actionTimer = Math.max(0, this.actionTimer - dtSeconds);
+        if (this.photoFlashTimer > 0) this.photoFlashTimer = Math.max(0, this.photoFlashTimer - dtSeconds);
         this.notifications.forEach(n => {
             n.timer = Math.max(0, n.timer - dtSeconds);
         });
@@ -501,7 +547,7 @@ export class Player {
         });
         this.breathPuffs = this.breathPuffs.filter(bp => bp.alpha > 0.02);
 
-        const weatherResist = Math.max(0.52, 1.0 - (this.upgrades.weatherLevel - 1) * 0.030);
+        const weatherResist = Math.max(0.60, 1.0 - (this.upgrades.weatherLevel - 1) * 0.025);
         const isWetWeather = weather === 'RAIN' || weather === 'STORM';
         if (isWetWeather && !this.isWearingRainJacket) {
             const chillRate = (weather === 'STORM' ? 6.0 : 3.8) * weatherResist;
@@ -530,8 +576,8 @@ export class Player {
         }
 
         const fitnessBpmDiscount =
-            Math.min(6, (this.level - 1) * 0.08) +
-            Math.min(11, (this.upgrades.cardioLevel - 1) * 0.75);
+            Math.min(5, (this.level - 1) * 0.06) +
+            Math.min(9, (this.upgrades.cardioLevel - 1) * 0.60);
 
         let targetBpm = 62 + Math.pow(this.targetEffort, 1.35) * 68 - fitnessBpmDiscount;
 
@@ -573,7 +619,7 @@ export class Player {
         if (this.isChilled) conditionSpeedMult *= 0.86;
         if (this.isOverheated) conditionSpeedMult *= 0.90;
 
-        const shoeSpeedMult = 1.0 + Math.min(0.09, (this.upgrades.shoeLevel - 1) * 0.005);
+        const shoeSpeedMult = 1.0 + Math.min(0.07, (this.upgrades.shoeLevel - 1) * 0.004);
         const effortMultiplier = (0.58 + (this.targetEffort * 0.46)) * conditionSpeedMult * shoeSpeedMult;
         const slopePenalty = Math.max(-0.22, this.currentSlope * GAME_CONFIG.player.slopeInfluence);
         const newSpeed = (GAME_CONFIG.player.baseSpeed * effortMultiplier) - slopePenalty;
@@ -615,7 +661,7 @@ export class Player {
             }
 
             if (!this.hasBlister && this.blisterImmunityMeters <= 0 && totalDistMetersWalked > 1200) {
-                const shoeFrictionDiscount = Math.max(0.50, 1.0 - (this.upgrades.shoeLevel - 1) * 0.032);
+                const shoeFrictionDiscount = Math.max(0.60, 1.0 - (this.upgrades.shoeLevel - 1) * 0.025);
                 let frictionPerMeter = 0.0075 * shoeFrictionDiscount;
 
                 if (isWetWeather && !this.isWearingRainJacket) frictionPerMeter *= 3.2;
@@ -655,9 +701,9 @@ export class Player {
                 }
             }
 
-            const stageStepDiscount = Math.min(0.16, (this.level - 1) * 0.002);
-            const packStepDiscount = Math.min(0.20, (this.upgrades.packLevel - 1) * 0.014);
-            const levelEfficiency = Math.max(0.66, 1.0 - stageStepDiscount - packStepDiscount);
+            const stageStepDiscount = Math.min(0.12, (this.level - 1) * 0.0015);
+            const packStepDiscount = Math.min(0.16, (this.upgrades.packLevel - 1) * 0.011);
+            const levelEfficiency = Math.max(0.74, 1.0 - stageStepDiscount - packStepDiscount);
             const flowSave = hasFlow ? 0.62 : 1.0;
 
             let penaltyMult = 1.0;
@@ -665,6 +711,7 @@ export class Player {
             if (this.mentalSlumpMeters > 0) penaltyMult *= 1.22;
             if (this.isChilled) penaltyMult *= 1.40;
             if (this.isOverheated) penaltyMult *= 1.48;
+            if (this.offTrackMeters > 0) penaltyMult *= 1.15;
 
             if (this.heartRate > 168) {
                 const redlineOverload = 1.0 + Math.pow((this.heartRate - 168) / 14, 1.5);
@@ -680,7 +727,7 @@ export class Player {
                     const recoveryBell = (d * (10.0 - d)) / 25.0;
                     if (noCrisis && this.targetEffort <= 0.90 && this.heartRate < 155) {
                         const effortFactor = Math.max(0.25, 1.15 - this.targetEffort * 0.85);
-                        const maxDownhillRecovery = 0.015 * (1 + (this.upgrades.weatherLevel - 1) * 0.02);
+                        const maxDownhillRecovery = 0.014 * (1 + (this.upgrades.weatherLevel - 1) * 0.015);
                         const recovery = maxDownhillRecovery * recoveryBell * effortFactor * dtScale;
                         this.addStamina(recovery);
                     } else {
@@ -710,6 +757,9 @@ export class Player {
             }
 
             this.stepPhase += this.currentSpeed * 0.14 * dtScale;
+            if (this.offTrackMeters > 0) {
+                this.offTrackMeters = Math.max(0, this.offTrackMeters - distanceStepMeters * 0.85);
+            }
         }
 
     public static drawCharacterSprite(

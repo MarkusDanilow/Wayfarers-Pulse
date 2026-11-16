@@ -237,6 +237,10 @@ export class Atmosphere {
         return false;
     }
 
+    public isRainbowVisible(): boolean {
+        return this.rainbowTimer > 0 && this.getNightFactor() < 0.45;
+    }
+
     public getWeather(): WeatherType {
         return this.currentWeather;
     }

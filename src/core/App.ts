@@ -18,6 +18,7 @@ import {
 const STORAGE_KEY_LEVEL = 'wanderer_player_level_v2';
 const STORAGE_KEY_TP = 'wanderer_trail_points_v2';
 const STORAGE_KEY_STARS = 'wanderer_stage_stars_v1';
+const STORAGE_KEY_BEST_TIMES = 'wanderer_stage_best_times_v1';
 const STORAGE_KEY_CHAR_CREATED = 'wanderer_char_initialized_v1';
 
 interface MapNodeCoord {
@@ -56,6 +57,7 @@ export class App {
     private selectedMapLevel = 1;
     private trailPoints = 0;
     private stageStars: Record<number, number> = {};
+    private bestStageTimes: Record<number, number> = {};
     private hasCreatedCharacter = false;
 
     private appearance: PlayerAppearance;
@@ -167,6 +169,8 @@ export class App {
         try {
             const rawStars = localStorage.getItem(STORAGE_KEY_STARS);
             if (rawStars) this.stageStars = JSON.parse(rawStars);
+            const rawTimes = localStorage.getItem(STORAGE_KEY_BEST_TIMES);
+            if (rawTimes) this.bestStageTimes = JSON.parse(rawTimes);
         } catch (e) { }
     }
 
@@ -174,6 +178,7 @@ export class App {
         localStorage.setItem(STORAGE_KEY_LEVEL, this.playerLevel.toString());
         localStorage.setItem(STORAGE_KEY_TP, this.trailPoints.toString());
         localStorage.setItem(STORAGE_KEY_STARS, JSON.stringify(this.stageStars));
+        localStorage.setItem(STORAGE_KEY_BEST_TIMES, JSON.stringify(this.bestStageTimes));
         savePlayerAppearance(this.appearance);
         savePlayerUpgrades(this.upgrades);
     }
@@ -318,8 +323,8 @@ export class App {
                         color: #e2e8f0;
                         line-height: 1.55;
                     ">
-                        <div>⛰️ Meistere <strong>100 Etappen</strong> von 12 KM bis zum 150-KM-Gletschermarsch.</div>
-                        <div>💓 Steuere <strong>Puls & Kraft</strong> per Mausrad (oder ↑ / ↓ bzw. W / S).</div>
+                        <div>⛰️ Meistere <strong>100 Etappen</strong> durch Wälder, Wiesen, Dörfer, Städte & Alpen.</div>
+                        <div>💓 Steuere <strong>Puls & Kraft</strong> per Mausrad (↑/↓) – [N] Handy-Navi & [F] Foto.</div>
                         <div>🎨 Erstelle jetzt zuerst <strong>deine eigene Wander-Figur</strong>!</div>
                     </div>
 
@@ -914,15 +919,15 @@ export class App {
             `;
         }).join('');
 
-        const shoeCur = Math.min(50, Math.round((this.upgrades.shoeLevel - 1) * 3.2));
-        const shoeNext = Math.min(50, Math.round(this.upgrades.shoeLevel * 3.2));
-        const cardioCurBpm = Math.min(11, Math.round((this.upgrades.cardioLevel - 1) * 0.75));
-        const cardioNextBpm = Math.min(11, Math.round(this.upgrades.cardioLevel * 0.75));
-        const cardioCurKm = ((this.upgrades.cardioLevel - 1) * 2.5).toFixed(1).replace('.0', '');
-        const packCur = Math.min(20, Math.round((this.upgrades.packLevel - 1) * 1.4));
-        const packNext = Math.min(20, Math.round(this.upgrades.packLevel * 1.4));
-        const weatherCur = Math.min(48, Math.round((this.upgrades.weatherLevel - 1) * 3.0));
-        const weatherNext = Math.min(48, Math.round(this.upgrades.weatherLevel * 3.0));
+        const shoeCur = Math.min(40, Math.round((this.upgrades.shoeLevel - 1) * 2.5));
+        const shoeNext = Math.min(40, Math.round(this.upgrades.shoeLevel * 2.5));
+        const cardioCurBpm = Math.min(9, Math.round((this.upgrades.cardioLevel - 1) * 0.6));
+        const cardioNextBpm = Math.min(9, Math.round(this.upgrades.cardioLevel * 0.6));
+        const cardioCurKm = ((this.upgrades.cardioLevel - 1) * 1.8).toFixed(1).replace('.0', '');
+        const packCur = Math.min(16, Math.round((this.upgrades.packLevel - 1) * 1.1));
+        const packNext = Math.min(16, Math.round(this.upgrades.packLevel * 1.1));
+        const weatherCur = Math.min(40, Math.round((this.upgrades.weatherLevel - 1) * 2.5));
+        const weatherNext = Math.min(40, Math.round(this.upgrades.weatherLevel * 2.5));
 
         const upgradeRows = [
             {
@@ -944,8 +949,8 @@ export class App {
                 desc: this.upgrades.cardioLevel >= MAX_UPGRADE_LEVEL
                     ? `MAX: -${cardioCurBpm} BPM & +${cardioCurKm} KM`
                     : (this.upgrades.cardioLevel === 1
-                        ? `+1 bringt: -${cardioNextBpm} BPM & +2,5 KM Ausdauer`
-                        : `Aktiv: -${cardioCurBpm} BPM (+${cardioCurKm} KM) ➔ +2,5 KM`)
+                        ? `+1 bringt: -${cardioNextBpm} BPM & +1,8 KM Ausdauer`
+                        : `Aktiv: -${cardioCurBpm} BPM (+${cardioCurKm} KM) ➔ +1,8 KM`)
             },
             {
                 key: 'packLevel' as keyof PlayerUpgrades,
@@ -966,7 +971,7 @@ export class App {
                 desc: this.upgrades.weatherLevel >= MAX_UPGRADE_LEVEL
                     ? `MAX: +${weatherCur}% Schutz & Bergab`
                     : (this.upgrades.weatherLevel === 1
-                        ? `+1 bringt: +${weatherNext}% Schutz & +2% Bergab`
+                        ? `+1 bringt: +${weatherNext}% Schutz & +1,5% Bergab`
                         : `Aktiv: +${weatherCur}% ➔ +1: +${weatherNext}% Schutz`)
             }
         ].map(u => {
@@ -1650,6 +1655,9 @@ export class App {
 
         const distanceTp = Math.max(5, Math.round(stats.distanceKm * 5));
         let finishBonusTp = 0;
+        let speedBonusTp = 0;
+        let pbBonusTp = 0;
+        let savedMinutes = 0;
         let finishNote = '';
         let earnedStars: 0 | 1 | 2 | 3 = 0;
 
@@ -1662,6 +1670,17 @@ export class App {
             const rawFinishTp = Math.round(eventConfig.baseRewardTp * starMult);
             finishBonusTp = isFirstClearOrUpgrade ? rawFinishTp : Math.round(rawFinishTp * 0.35);
             finishNote = isFirstClearOrUpgrade ? `(${starsStrForNote(earnedStars)})` : '(Wiederholung 35%)';
+
+            // Tempo-Prämie: Schneller ins Ziel = mehr Risiko = mehr TP!
+            const savedRatio = Math.max(0, 1 - stats.elapsedSeconds / Math.max(1, eventConfig.maxTimeSeconds));
+            savedMinutes = Math.max(0, Math.round((eventConfig.maxTimeSeconds - stats.elapsedSeconds) / 60));
+            speedBonusTp = Math.round(eventConfig.baseRewardTp * savedRatio * 0.85);
+
+            const prevBest = this.bestStageTimes[eventConfig.level];
+            if (prevBest === undefined || stats.elapsedSeconds < prevBest) {
+                if (prevBest !== undefined) pbBonusTp = 15;
+                this.bestStageTimes[eventConfig.level] = Math.round(stats.elapsedSeconds);
+            }
 
             this.stageStars[eventConfig.level] = Math.max(prevStars, earnedStars);
 
@@ -1677,7 +1696,8 @@ export class App {
 
         const karmaTp = stats.karmaTp || 0;
         const discoveryTp = stats.discoveryTp || 0;
-        const totalEarnedTp = distanceTp + finishBonusTp + karmaTp + discoveryTp;
+        const photoTp = stats.photoTp || 0;
+        const totalEarnedTp = distanceTp + finishBonusTp + speedBonusTp + pbBonusTp + karmaTp + discoveryTp + photoTp;
         this.trailPoints += totalEarnedTp;
         this.saveProgress();
 
@@ -1697,21 +1717,44 @@ export class App {
             ? EventGenerator.getEventForLevel(eventConfig.level + 1)
             : null;
 
+        const photosHtml = stats.capturedPhotos && stats.capturedPhotos.length > 0 ? `
+            <div class="pixel-panel" style="
+                background: #121a16;
+                border: 2px solid rgba(124,209,255,0.28);
+                padding: 12px 16px;
+                margin-bottom: 14px;
+            ">
+                <div style="font-size: 13px; font-weight: 700; color: #7cd1ff; margin-bottom: 8px; letter-spacing: 1px;">
+                    📸 DEIN ETAPPEN-ALBUM (${stats.photoCount} SCHNAPPSCHÜSSE):
+                </div>
+                <div style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px;">
+                    ${stats.capturedPhotos.map(ph => `
+                        <div style="flex-shrink: 0; width: 136px; background: #090d0b; border: 2px solid #cbd9de; padding: 4px; text-align: center;">
+                            ${ph.dataUrl ? `<img src="${ph.dataUrl}" style="width: 100%; height: 72px; object-fit: cover; image-rendering: pixelated; display: block;">` : ''}
+                            <div style="font-size: 10px; font-weight: 700; color: #ffd166; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${ph.label} (+${ph.bonusTp})</div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        ` : '';
+
         this.uiLayer.innerHTML = `
             <div class="menu-backdrop" style="background: rgba(0,0,0,0.84);">
                 <div class="pixel-panel" style="
                     background: #090d0b;
                     border: 4px solid ${borderColor};
-                    max-width: 660px;
+                    max-width: 680px;
                     width: 94%;
-                    padding: 28px 32px;
+                    max-height: 92vh;
+                    overflow-y: auto;
+                    padding: 24px 30px;
                     font-family: ${PIXEL_UI_FONT};
                     text-align: left;
                 ">
                     <div style="font-size: 16px; font-weight: 700; color: #a3d977; letter-spacing: 1px;">
                         ${eventName}
                     </div>
-                    <div style="font-size: 32px; font-weight: 700; color: ${borderColor}; margin: 4px 0 16px 0;">
+                    <div style="font-size: 32px; font-weight: 700; color: ${borderColor}; margin: 4px 0 14px 0;">
                         ${titleText}
                     </div>
 
@@ -1719,34 +1762,35 @@ export class App {
                     <div class="pixel-panel" style="
                         background: #121a16;
                         border: 2px solid rgba(255,255,255,0.18);
-                        padding: 14px 18px;
-                        margin-bottom: 14px;
+                        padding: 12px 16px;
+                        margin-bottom: 12px;
                         display: flex;
                         flex-wrap: wrap;
-                        gap: 14px;
+                        gap: 12px;
                         justify-content: space-between;
-                        font-size: 17px;
+                        font-size: 16px;
                         font-weight: 600;
                         color: #cbd9de;
                     ">
                         <span>⏱️ ${this.formatDuration(stats.elapsedSeconds)} (~${avgPace} km/h)</span>
                         <span>⛰️ +${stats.elevationHm} HM</span>
                         <span>💓 Max ${stats.maxHeartRate} BPM</span>
-                        <span>🦌 ${stats.wildlifeCount} Wildtiere</span>
+                        <span>🦌 ${stats.wildlifeCount} Tiere</span>
+                        <span>📱 ${stats.navSuccessCount} Navi${stats.offTrackCount > 0 ? ` (${stats.offTrackCount}× verlaufen)` : ''}</span>
                     </div>
 
                     <!-- TRANSPARENTE TRAIL-PUNKTE (TP) AUFSCHLÜSSELUNG -->
                     <div class="pixel-panel" style="
                         background: #121a16;
                         border: 2px solid rgba(255,255,255,0.18);
-                        padding: 16px 20px;
-                        margin-bottom: 20px;
-                        font-size: 19px;
+                        padding: 14px 18px;
+                        margin-bottom: 14px;
+                        font-size: 18px;
                         font-weight: 600;
                         color: #ffffff;
-                        line-height: 1.7;
+                        line-height: 1.65;
                     ">
-                        <div style="font-size: 14px; font-weight: 700; color: #ffd166; margin-bottom: 6px; letter-spacing: 1px;">
+                        <div style="font-size: 13px; font-weight: 700; color: #ffd166; margin-bottom: 6px; letter-spacing: 1px;">
                             TRAIL-PUNKTE (WÄHRUNG FÜR BASISLAGER-UPGRADES):
                         </div>
                         <div style="display: flex; justify-content: space-between;">
@@ -1758,6 +1802,16 @@ export class App {
                             <span>🏆 Ziel-Prämie ${finishNote}:</span>
                             <span style="color: #ffd166;">+${finishBonusTp} TP</span>
                         </div>` : ''}
+                        ${speedBonusTp > 0 ? `
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>⚡ Tempo-Prämie (${savedMinutes} Min. vor Limit):</span>
+                            <span style="color: #ffd166;">+${speedBonusTp} TP</span>
+                        </div>` : ''}
+                        ${pbBonusTp > 0 ? `
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>🥇 Neue Bestzeit-Prämie:</span>
+                            <span style="color: #ffd166;">+${pbBonusTp} TP</span>
+                        </div>` : ''}
                         ${karmaTp > 0 ? `
                         <div style="display: flex; justify-content: space-between;">
                             <span>🤝 Trail-Karma (${stats.karmaCount}× geholfen):</span>
@@ -1765,14 +1819,21 @@ export class App {
                         </div>` : ''}
                         ${discoveryTp > 0 ? `
                         <div style="display: flex; justify-content: space-between;">
-                            <span>🏔️ Entdeckungen (${stats.discoveryCount}× Gipfel/Quelle/Beeren):</span>
+                            <span>🏔️ Entdeckungen (${stats.discoveryCount}× Gipfel/Quelle/Navi):</span>
                             <span style="color: #a3d977;">+${discoveryTp} TP</span>
                         </div>` : ''}
-                        <div style="border-top: 2px solid rgba(255,255,255,0.18); margin-top: 10px; padding-top: 10px; display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; color: #ffd166;">
+                        ${photoTp > 0 ? `
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>📸 Foto-Ausbeute (${stats.photoCount} Fotos):</span>
+                            <span style="color: #7cd1ff;">+${photoTp} TP</span>
+                        </div>` : ''}
+                        <div style="border-top: 2px solid rgba(255,255,255,0.18); margin-top: 8px; padding-top: 8px; display: flex; justify-content: space-between; font-size: 21px; font-weight: 700; color: #ffd166;">
                             <span>🏅 Gesamt erhalten:</span>
                             <span>+${totalEarnedTp} TP (Konto: ${this.trailPoints} TP)</span>
                         </div>
                     </div>
+
+                    ${photosHtml}
 
                     <div style="display: flex; flex-direction: column; gap: 10px;">
                         ${nextEvent ? `
@@ -1814,7 +1875,7 @@ export class App {
                 this.game.pause();
                 const g = this.game as any;
                 const walkedKm = g.terrain ? (g.terrain.getOffset() / 1000) : 0;
-                const bonusTp = g.player ? ((g.player.karmaBonusTp || 0) + (g.player.discoveryBonusTp || 0)) : 0;
+                const bonusTp = g.player ? ((g.player.karmaBonusTp || 0) + (g.player.discoveryBonusTp || 0) + (g.player.photoBonusTp || 0)) : 0;
                 const earnedNow = Math.round(walkedKm * 5) + bonusTp;
 
                 this.uiLayer.innerHTML = `

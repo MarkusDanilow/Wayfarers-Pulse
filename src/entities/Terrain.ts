@@ -1,10 +1,11 @@
-import { GAME_CONFIG } from '../config';
+import { GAME_CONFIG, getLandscapeThemeForLevel, type LandscapeTheme } from '../config';
 import { SoundManager } from '../core/SoundManager';
 import { Player } from './Player';
 import { PixelFont } from '../ui/PixelFont';
 
 export interface BiomeConfig {
     name: string;
+    theme: LandscapeTheme;
     freqMult: number;
     ampMult: number;
     jaggedness: number;
@@ -64,6 +65,7 @@ export interface HikerNPC {
     thankYouText: string;
     interacted: boolean;
     greetedSoundPlayed: boolean;
+    celebratingFinish?: boolean;
 }
 
 interface ForegroundCardData {
@@ -89,6 +91,7 @@ export class Terrain {
     private triggeredSpots = new Set<number>();
     private cuePlayedSpots = new Set<number>();
     private collectedSpots = new Set<number>();
+    private photoCapturedSectors = new Set<number>();
 
     private wildlifeStates = new Map<number, WildlifeState>();
     private runSeed = Math.floor(Math.random() * 1_000_000) + 1;
@@ -126,6 +129,7 @@ export class Terrain {
         this.triggeredSpots.clear();
         this.cuePlayedSpots.clear();
         this.collectedSpots.clear();
+        this.photoCapturedSectors.clear();
         this.wildlifeStates.clear();
 
         const maxKm = distanceKm ?? 75;
@@ -238,15 +242,76 @@ export class Terrain {
 
     public setLevel(level: number) {
         this.level = level;
-        if (level >= 50) {
+        const theme = getLandscapeThemeForLevel(level);
+
+        const baseFreq = level >= 50 ? 1.10 : (level >= 25 ? 1.04 : (level >= 10 ? 1.00 : 0.96));
+        const baseAmp = level >= 50 ? 1.04 : (level >= 25 ? 0.92 : (level >= 10 ? 0.78 : 0.66));
+        const baseJag = level >= 50 ? 1.20 : (level >= 25 ? 1.12 : (level >= 10 ? 1.04 : 0.96));
+
+        if (theme === 'CITY') {
             this.biome = {
-                name: 'GLETSCHER-GRAT & HOCHTAL',
-                freqMult: 1.10,
-                ampMult: 1.04,
-                jaggedness: 1.20,
-                treeDensity: 0.48,
+                name: 'ALTSTADT & STADTPARK',
+                theme: 'CITY',
+                freqMult: baseFreq * 0.92,
+                ampMult: baseAmp * 0.76,
+                jaggedness: baseJag * 0.88,
+                treeDensity: 0.16,
+                hasSnowCaps: level >= 45,
+                hasSnowPatches: false,
+                farPeakCol: '#17202b',
+                farSnowCol: '#9eb2c4',
+                midHillCol: '#1f2833',
+                nearMeadowCol: '#29382e',
+                deepGroundCol: '#090b0e',
+                crustCol: '#262b30',
+                rockCol: '#59636e'
+            };
+        } else if (theme === 'VILLAGE') {
+            this.biome = {
+                name: 'DÖRFER & FACHWERK-WEG',
+                theme: 'VILLAGE',
+                freqMult: baseFreq,
+                ampMult: baseAmp * 0.88,
+                jaggedness: baseJag * 0.94,
+                treeDensity: 0.36,
+                hasSnowCaps: level >= 35,
+                hasSnowPatches: false,
+                farPeakCol: '#13242b',
+                farSnowCol: '#c8dce3',
+                midHillCol: '#1c3328',
+                nearMeadowCol: '#2e5438',
+                deepGroundCol: '#080b09',
+                crustCol: '#262e23',
+                rockCol: '#52574f'
+            };
+        } else if (theme === 'MEADOW') {
+            this.biome = {
+                name: 'SONNIGE WIESEN & ALM',
+                theme: 'MEADOW',
+                freqMult: baseFreq * 0.98,
+                ampMult: baseAmp * 0.94,
+                jaggedness: baseJag * 0.92,
+                treeDensity: 0.22,
+                hasSnowCaps: level >= 35,
+                hasSnowPatches: false,
+                farPeakCol: '#11262e',
+                farSnowCol: '#d5e6eb',
+                midHillCol: '#1d4029',
+                nearMeadowCol: '#31633b',
+                deepGroundCol: '#080c08',
+                crustCol: '#1f3622',
+                rockCol: '#475948'
+            };
+        } else if (theme === 'ALPINE') {
+            this.biome = {
+                name: level >= 55 ? 'GLETSCHER-GRAT & HOCHTAL' : 'ALPIN-PANORAMA',
+                theme: 'ALPINE',
+                freqMult: baseFreq,
+                ampMult: baseAmp,
+                jaggedness: baseJag,
+                treeDensity: level >= 55 ? 0.38 : 0.50,
                 hasSnowCaps: true,
-                hasSnowPatches: true,
+                hasSnowPatches: level >= 50,
                 farPeakCol: '#122230',
                 farSnowCol: '#dceef2',
                 midHillCol: '#162b28',
@@ -255,53 +320,20 @@ export class Terrain {
                 crustCol: '#1d2d24',
                 rockCol: '#4a6470'
             };
-        } else if (level >= 25) {
-            this.biome = {
-                name: 'ALPIN-PANORAMA',
-                freqMult: 1.04,
-                ampMult: 0.92,
-                jaggedness: 1.12,
-                treeDensity: 0.62,
-                hasSnowCaps: true,
-                hasSnowPatches: false,
-                farPeakCol: '#142430',
-                farSnowCol: '#d5e6eb',
-                midHillCol: '#183028',
-                nearMeadowCol: '#264734',
-                deepGroundCol: '#090d0a',
-                crustCol: '#1f3326',
-                rockCol: '#4f5e56'
-            };
-        } else if (level >= 10) {
-            this.biome = {
-                name: 'MITTELGEBIRGE & AUEN',
-                freqMult: 1.00,
-                ampMult: 0.78,
-                jaggedness: 1.04,
-                treeDensity: 0.78,
-                hasSnowCaps: false,
-                hasSnowPatches: false,
-                farPeakCol: '#112226',
-                farSnowCol: '#243b40',
-                midHillCol: '#193327',
-                nearMeadowCol: '#294d36',
-                deepGroundCol: '#080c09',
-                crustCol: '#1c3022',
-                rockCol: '#3d4f44'
-            };
         } else {
             this.biome = {
-                name: 'MISCHWALD & WIESEN-TRAIL',
-                freqMult: 0.96,
-                ampMult: 0.66,
-                jaggedness: 0.96,
-                treeDensity: 0.85,
-                hasSnowCaps: false,
+                name: 'TIEFER WALD & FORST-TRAIL',
+                theme: 'FOREST',
+                freqMult: baseFreq,
+                ampMult: baseAmp,
+                jaggedness: baseJag,
+                treeDensity: 0.94,
+                hasSnowCaps: level >= 45,
                 hasSnowPatches: false,
                 farPeakCol: '#102024',
                 farSnowCol: '#1c3338',
-                midHillCol: '#173024',
-                nearMeadowCol: '#284f36',
+                midHillCol: '#163022',
+                nearMeadowCol: '#234a31',
                 deepGroundCol: '#070b08',
                 crustCol: '#182b1e',
                 rockCol: '#334538'
@@ -409,7 +441,14 @@ export class Terrain {
         this.offset += stepMeters;
         this.bgOffset += (speed * 0.22) * dtScale;
 
+        const finishWorldX = this.targetDistanceKm !== undefined
+            ? GAME_CONFIG.player.startX + this.targetDistanceKm * 1000
+            : null;
+
         while (this.nextNpcSpawnWorldX < this.offset + 2200) {
+            if (finishWorldX !== null && this.nextNpcSpawnWorldX >= finishWorldX - 240) {
+                break;
+            }
             const startXOffset = GAME_CONFIG.player.startX;
             const distFrom5KmSign = Math.abs(((this.nextNpcSpawnWorldX - startXOffset) % 5000) - 2500);
             if (distFrom5KmSign < 2320) {
@@ -421,10 +460,21 @@ export class Terrain {
         this.nextOvertakerTimer -= dtSeconds;
         if (this.nextOvertakerTimer <= 0) {
             this.nextOvertakerTimer = 42 + Math.random() * 35;
-            this.spawnHikerNPC(this.offset - 80, true);
+            if (finishWorldX === null || this.offset < finishWorldX - 350) {
+                this.spawnHikerNPC(this.offset - 80, true);
+            }
         }
 
         for (const npc of this.hikerNpcs) {
+            if (finishWorldX !== null && npc.worldX >= finishWorldX - 15) {
+                const slotOffset = 20 + (npc.id % 5) * 28;
+                npc.worldX = Math.min(npc.worldX, finishWorldX + slotOffset);
+                npc.celebratingFinish = true;
+                npc.isResting = false;
+                npc.needType = 'NONE';
+                continue;
+            }
+
             npc.stateTimer -= dtSeconds;
             if (npc.stateTimer <= 0) {
                 if (npc.needType !== 'NONE' && !npc.interacted) {
@@ -441,6 +491,10 @@ export class Terrain {
                 const slopeMod = Math.max(0.68, Math.min(1.18, 1.0 - slope * 0.014));
                 const actualNpcSpeed = npc.baseSpeed * slopeMod;
                 npc.worldX += actualNpcSpeed * dtScale;
+                if (finishWorldX !== null && npc.worldX >= finishWorldX - 15) {
+                    npc.worldX = finishWorldX + 20 + (npc.id % 5) * 28;
+                    npc.celebratingFinish = true;
+                }
                 npc.stepPhase += actualNpcSpeed * 0.14 * dtScale;
             }
         }
@@ -539,6 +593,12 @@ export class Terrain {
 
     private getSectorHighlight(sectorIndex: number): { worldX: number, type: HighlightType } | null {
         if (sectorIndex <= 0) return null;
+        if (this.targetDistanceKm !== undefined) {
+            const finishWx = GAME_CONFIG.player.startX + this.targetDistanceKm * 1000;
+            if (sectorIndex * this.SECTOR_SIZE + 160 >= finishWx - 220) {
+                return null;
+            }
+        }
         if (this.sectorHighlightCache.has(sectorIndex)) {
             return this.sectorHighlightCache.get(sectorIndex) ?? null;
         }
@@ -677,6 +737,74 @@ export class Terrain {
         return null;
     }
 
+    /**
+     * Analysiert für die Foto-Funktion ([F]) das lohnendste Motiv im aktuellen Bildausschnitt.
+     */
+    public inspectPhotoSubject(
+        playerScreenX: number,
+        isNight: boolean,
+        hasRainbow: boolean,
+        weather: 'CLEAR' | 'MIST' | 'RAIN' | 'STORM'
+    ): { label: string; bonusTp: number } {
+        const playerWorldX = this.offset + playerScreenX;
+
+        if (this.targetDistanceKm !== undefined) {
+            const finishWx = GAME_CONFIG.player.startX + this.targetDistanceKm * 1000;
+            if (Math.abs(finishWx - playerWorldX) < 320 && !this.photoCapturedSectors.has(-999)) {
+                this.photoCapturedSectors.add(-999);
+                return { label: 'ZIEL-PANORAMA', bonusTp: 18 };
+            }
+        }
+
+        const currentSector = Math.floor(playerWorldX / this.SECTOR_SIZE);
+        for (let s = currentSector - 1; s <= currentSector + 1; s++) {
+            const hl = this.getSectorHighlight(s);
+            if (!hl) continue;
+            if (Math.abs(hl.worldX - playerWorldX) < 340 && !this.photoCapturedSectors.has(s)) {
+                this.photoCapturedSectors.add(s);
+                switch (hl.type) {
+                    case 'OWL_TREE': return { label: 'WALDKAUZ-PORTRÄT', bonusTp: 20 };
+                    case 'WOODPECKER_TREE': return { label: 'SPECHT AM STAMM', bonusTp: 20 };
+                    case 'SQUIRREL_TREE': return { label: 'EICHHÖRNCHEN-KLICK', bonusTp: 18 };
+                    case 'WILDLIFE': return { label: 'WILDTIER-SCHNAPPSCHUSS', bonusTp: 20 };
+                    case 'WATERFALL_CLIFF': return { label: 'WASSERFALL-MOTIV', bonusTp: 15 };
+                    case 'MOUNTAIN_LAKE': return { label: 'BERGSEE-SPIEGELUNG', bonusTp: 15 };
+                    case 'SUMMIT_VISTA': return { label: 'GIPFEL-PANORAMA', bonusTp: 15 };
+                    case 'SPRING_FOUNTAIN': return { label: 'ALPEN-BRUNNEN', bonusTp: 12 };
+                    case 'TRAIL_SHRINE': return { label: 'STEMPEL-IDYLLE', bonusTp: 12 };
+                    case 'BERRY_PATCH': return { label: 'WALDBEEREN-MAKRO', bonusTp: 10 };
+                    case 'WIDE_RIVER':
+                    case 'STREAM_BRIDGE': return { label: 'FLUSSBRÜCKEN-BLICK', bonusTp: 12 };
+                    default: break;
+                }
+            }
+        }
+
+        if (hasRainbow && !this.photoCapturedSectors.has(-777)) {
+            this.photoCapturedSectors.add(-777);
+            return { label: 'REGENBOGEN-WUNDER', bonusTp: 20 };
+        }
+        if (isNight && !this.photoCapturedSectors.has(-555)) {
+            this.photoCapturedSectors.add(-555);
+            return { label: 'STERNENHIMMEL-TOUR', bonusTp: 12 };
+        }
+        if (weather === 'MIST' && !this.photoCapturedSectors.has(-444)) {
+            this.photoCapturedSectors.add(-444);
+            return { label: 'MYSTISCHER NEBEL', bonusTp: 10 };
+        }
+
+        const urbanKey = -1000 - Math.floor(playerWorldX / 1500);
+        if ((this.biome.theme === 'CITY' || this.biome.theme === 'VILLAGE') && !this.photoCapturedSectors.has(urbanKey)) {
+            this.photoCapturedSectors.add(urbanKey);
+            return {
+                label: this.biome.theme === 'CITY' ? 'ALTSTADT-KULISSE' : 'FACHWERK-IDYLLE',
+                bonusTp: 10
+            };
+        }
+
+        return { label: 'TRAIL-ERINNERUNG', bonusTp: 3 };
+    }
+
     public draw(
         ctx: CanvasRenderingContext2D,
         width: number,
@@ -696,24 +824,36 @@ export class Terrain {
         this.pendingCards = [];
         this.pendingFloatingTexts = [];
 
-        // 1. PARALLAX-PANORAMA
+        // 1. PARALLAX-PANORAMA (angepasst an CITY / VILLAGE / MEADOW / FOREST / ALPINE)
         const stepBg = P * 2;
         const farScroll = this.bgOffset * 0.5;
         const startFarWx = Math.floor(farScroll / stepBg) * stepBg;
         for (let wx = startFarWx - stepBg; wx <= startFarWx + width + stepBg * 2; wx += stepBg) {
             const sx = Math.floor(wx - farScroll);
-            const mountainScale = this.biome.hasSnowCaps ? 280 : 190;
-            const sharpPeak = Math.pow(Math.abs(Math.sin(wx * 0.00032)), 0.75) * mountainScale;
-            const rawY = loweredRefY - 195 - sharpPeak + (Math.sin(wx * 0.0011) * 35);
-            const py = Math.floor(rawY / P) * P;
+            if (this.biome.theme === 'CITY') {
+                const blockIdx = Math.floor(wx / (stepBg * 3));
+                const bH = 85 + Math.floor(this.hash(blockIdx * 9.3) * 190);
+                const py = Math.floor((loweredRefY - 170 - bH) / P) * P;
+                ctx.fillStyle = blockIdx % 3 === 0 ? '#1b2430' : this.biome.farPeakCol;
+                ctx.fillRect(sx, py, stepBg, height - py);
+                if (nightFactor > 0.12 && this.hash(blockIdx * 4.1) > 0.45 && (wx % (stepBg * 2) === 0)) {
+                    ctx.fillStyle = '#ffd166';
+                    ctx.fillRect(sx + Math.floor(P * 0.5), py + P * 3, P, P);
+                }
+            } else {
+                const mountainScale = this.biome.hasSnowCaps ? 280 : (this.biome.theme === 'MEADOW' ? 140 : 190);
+                const sharpPeak = Math.pow(Math.abs(Math.sin(wx * 0.00032)), 0.75) * mountainScale;
+                const rawY = loweredRefY - 195 - sharpPeak + (Math.sin(wx * 0.0011) * 35);
+                const py = Math.floor(rawY / P) * P;
 
-            ctx.fillStyle = this.biome.farPeakCol;
-            ctx.fillRect(sx, py, stepBg, height - py);
+                ctx.fillStyle = this.biome.farPeakCol;
+                ctx.fillRect(sx, py, stepBg, height - py);
 
-            if (this.biome.hasSnowCaps && sharpPeak > 140) {
-                const snowDepth = Math.floor(((sharpPeak - 140) * 0.45) / P) * P;
-                ctx.fillStyle = this.biome.farSnowCol;
-                ctx.fillRect(sx, py, stepBg, Math.max(P, snowDepth));
+                if (this.biome.hasSnowCaps && sharpPeak > 140) {
+                    const snowDepth = Math.floor(((sharpPeak - 140) * 0.45) / P) * P;
+                    ctx.fillStyle = this.biome.farSnowCol;
+                    ctx.fillRect(sx, py, stepBg, Math.max(P, snowDepth));
+                }
             }
         }
 
@@ -722,20 +862,24 @@ export class Terrain {
         for (let wx = startMidWx - stepBg; wx <= startMidWx + width + stepBg * 2; wx += stepBg) {
             const sx = Math.floor(wx - midScroll);
             const hillWave = Math.sin(wx * 0.0008) * 75 + Math.cos(wx * 0.0019) * 35;
-            const treeTops = (Math.floor(wx / stepBg) % 2 === 0) ? P * 3 : P;
+            const treeTops = (this.biome.theme === 'MEADOW' || this.biome.theme === 'CITY')
+                ? P
+                : ((Math.floor(wx / stepBg) % 2 === 0) ? P * 3 : P);
             const py = Math.floor((loweredRefY - 140 - hillWave - treeTops) / P) * P;
 
             ctx.fillStyle = this.biome.midHillCol;
             ctx.fillRect(sx, py, stepBg, height - py);
 
-            // Cozy Detail: Warm leuchtende Berghütten-Fenster in der Ferne bei Dämmerung/Nacht!
-            const hutSlot = Math.floor(wx / (stepBg * 18));
-            if (wx % (stepBg * 18) === 0 && this.hash(hutSlot * 7.3) > 0.62) {
-                ctx.fillStyle = '#101c16';
-                ctx.fillRect(sx, py - P * 2, P * 4, P * 2);
+            const hutSlot = Math.floor(wx / (stepBg * 14));
+            if (wx % (stepBg * 14) === 0 && (this.biome.theme === 'VILLAGE' || this.biome.theme === 'CITY' || this.hash(hutSlot * 7.3) > 0.65)) {
+                const roofCol = this.biome.theme === 'CITY' ? '#2c3947' : '#5e2b22';
+                ctx.fillStyle = '#182124';
+                ctx.fillRect(sx, py - P * 3, P * 4, P * 3);
+                ctx.fillStyle = roofCol;
+                ctx.fillRect(sx - P, py - P * 4, P * 6, P);
                 if (nightFactor > 0.15) {
                     ctx.fillStyle = '#ffd166';
-                    ctx.fillRect(sx + P, py - P, P, P);
+                    ctx.fillRect(sx + P, py - P * 2, P, P);
                 }
             }
         }
@@ -750,11 +894,11 @@ export class Terrain {
             ctx.fillStyle = this.biome.nearMeadowCol;
             ctx.fillRect(sx, py, stepBg, height - py);
 
-            ctx.fillStyle = '#386b48';
+            ctx.fillStyle = this.biome.theme === 'CITY' ? '#49545e' : '#386b48';
             ctx.fillRect(sx, py, stepBg, P * 2);
 
             const bgTreeSlot = Math.floor(wx / stepBg);
-            if (bgTreeSlot % 6 === 0 && this.hash(bgTreeSlot) > 0.35) {
+            if (bgTreeSlot % 6 === 0 && this.hash(bgTreeSlot) > (this.biome.theme === 'MEADOW' ? 0.72 : 0.35)) {
                 ctx.fillStyle = '#1e3d2b';
                 ctx.fillRect(sx, py - P * 6, P * 3, P * 6);
                 ctx.fillRect(sx - P, py - P * 4, P * 5, P * 3);
@@ -764,7 +908,7 @@ export class Terrain {
         const startWorldX = Math.floor(this.offset / P) * P;
         const endWorldX = startWorldX + width + P * 2;
 
-        // 2. BÄUME & FELSEN
+        // 2. LANDSCHAFTS-REQUISITEN (Bäume, Felsen, Weidezäune, Dörfer, Stadthäuser)
         for (let wx = startWorldX - 140; wx <= endWorldX + 140; wx += P) {
             const gridIndex = Math.floor(wx / P);
             if (gridIndex % 6 === 0) {
@@ -772,27 +916,39 @@ export class Terrain {
                 const sx = Math.floor(wx - this.offset);
                 const groundY = this.getPixelHeightAt(wx, rawBaseHeight);
 
+                if (this.biome.theme === 'CITY' && gridIndex % 24 === 0 && roll < 0.72) {
+                    this.drawCityBuilding(ctx, sx, groundY, gridIndex, nightFactor);
+                    continue;
+                }
+                if (this.biome.theme === 'VILLAGE' && gridIndex % 24 === 0 && roll < 0.56) {
+                    this.drawVillageHouse(ctx, sx, groundY, gridIndex, nightFactor);
+                    continue;
+                }
+                if (this.biome.theme === 'MEADOW' && gridIndex % 18 === 0 && roll < 0.55) {
+                    this.drawPastureFence(ctx, sx, groundY);
+                }
+
                 const zoneWave = (Math.sin(wx * 0.0004) + 1) * 0.5;
                 const routeFactor = this.getSpatialRouteFactorAt(wx);
                 const routeTreeMod = -routeFactor * 0.38;
-                const effectiveTreeChance = Math.max(0.12, Math.min(0.95, this.biome.treeDensity + zoneWave * 0.2 + routeTreeMod));
+                const effectiveTreeChance = Math.max(0.08, Math.min(0.96, this.biome.treeDensity + zoneWave * 0.18 + routeTreeMod));
 
                 if (roll < effectiveTreeChance) {
                     const speciesRoll = this.hash(gridIndex * 11.3);
-                    if (speciesRoll < 0.38 || routeFactor < -0.3) {
+                    if (speciesRoll < 0.38 || routeFactor < -0.3 || this.biome.theme === 'CITY' || this.biome.theme === 'MEADOW') {
                         this.drawDeciduousTree(ctx, sx, groundY, gridIndex);
-                    } else if (speciesRoll < 0.58) {
+                    } else if (speciesRoll < 0.60) {
                         this.drawBirchTree(ctx, sx, groundY, gridIndex);
                     } else {
                         this.drawGiantConifer(ctx, sx, groundY, gridIndex);
                     }
-                } else if (roll > 0.65 || routeFactor > 0.3) {
+                } else if (this.biome.theme === 'ALPINE' && (roll > 0.62 || routeFactor > 0.3)) {
                     this.drawAlpineFeature(ctx, sx, groundY, gridIndex);
                 }
             }
         }
 
-        // 3. ERDREICH & WIESENBODEN
+        // 3. ERDREICH, WIESENBODEN & KOPFSTEINPFLASTER IN DORF/STADT
         for (let wx = startWorldX; wx <= endWorldX; wx += P) {
             const sx = Math.floor(wx - this.offset);
             const y = this.getPixelHeightAt(wx, rawBaseHeight);
@@ -808,7 +964,7 @@ export class Terrain {
             ctx.fillRect(sx, y + P * 2, P, crustDepth);
 
             const subDepth = (14 + Math.floor(this.hash(colIndex * 3) * 12)) * P;
-            ctx.fillStyle = '#121f17';
+            ctx.fillStyle = this.biome.theme === 'CITY' ? '#171b20' : '#121f17';
             ctx.fillRect(sx, y + crustDepth, P, subDepth);
 
             if (colHash > 0.55) {
@@ -817,20 +973,35 @@ export class Terrain {
                 ctx.fillRect(sx, rockY, P * 2, P * 2);
             }
 
-            ctx.fillStyle = this.getColorForSlope(slope, colHash);
-            ctx.fillRect(sx, y, P, P * 2);
-            ctx.fillStyle = '#3d6642';
-            ctx.fillRect(sx, y + P * 2, P, P * 2);
+            const urbanZone = Math.sin(wx * 0.0012);
+            const isCobble =
+                this.biome.theme === 'CITY'
+                    ? urbanZone > -0.35
+                    : (this.biome.theme === 'VILLAGE' && urbanZone > 0.25);
 
-            if (colHash > 0.42) {
-                const grassHeight = (colHash > 0.78) ? P * 2 : P;
-                ctx.fillStyle = (colHash > 0.7) ? '#6ea15a' : '#497848';
-                ctx.fillRect(sx, y - grassHeight, P, grassHeight);
+            if (isCobble) {
+                ctx.fillStyle = (colIndex % 2 === 0) ? '#636c75' : '#4a5259';
+                ctx.fillRect(sx, y, P, P * 2);
+                ctx.fillStyle = '#333940';
+                ctx.fillRect(sx, y + P * 2, P, P * 2);
+            } else {
+                ctx.fillStyle = this.getColorForSlope(slope, colHash);
+                ctx.fillRect(sx, y, P, P * 2);
+                ctx.fillStyle = '#3d6642';
+                ctx.fillRect(sx, y + P * 2, P, P * 2);
 
-                if (colHash > 0.88) {
-                    const flowerColors = ['#ffd166', '#e05a47', '#68b5e8', '#f2e8cf'];
-                    ctx.fillStyle = flowerColors[colIndex % flowerColors.length];
-                    ctx.fillRect(sx, y - grassHeight - P, P, P);
+                const grassThreshold = this.biome.theme === 'MEADOW' ? 0.25 : 0.42;
+                if (colHash > grassThreshold) {
+                    const grassHeight = (colHash > 0.78) ? P * 2 : P;
+                    ctx.fillStyle = (colHash > 0.7) ? '#6ea15a' : '#497848';
+                    ctx.fillRect(sx, y - grassHeight, P, grassHeight);
+
+                    const flowerThreshold = this.biome.theme === 'MEADOW' ? 0.62 : 0.88;
+                    if (colHash > flowerThreshold) {
+                        const flowerColors = ['#ffd166', '#e05a47', '#68b5e8', '#f2e8cf', '#ff8fa3'];
+                        ctx.fillStyle = flowerColors[colIndex % flowerColors.length];
+                        ctx.fillRect(sx, y - grassHeight - P, P, P);
+                    }
                 }
             }
         }
@@ -923,11 +1094,12 @@ export class Terrain {
             }
         }
 
-        // 5. START-ARENA (0 KM), SCHILDER ALLE 5 KM, VPs & GROSSES ZIEL-STADION
+        // 5. START-ARENA (0 KM), SCHILDER ALLE 5 KM, VPs & GROSSES ZIEL-STADION (nach dem Ziel ist Ende!)
         const minKm = Math.max(0, Math.floor((this.offset - playerScreenX - 350) / 1000));
         const maxKm = Math.ceil((this.offset + (width - playerScreenX) + 350) / 1000);
 
         for (let km = minKm; km <= maxKm; km++) {
+            if (this.targetDistanceKm !== undefined && km > this.targetDistanceKm) continue;
             const wx = playerScreenX + km * 1000;
             const sx = Math.round(wx - this.offset);
             const y = this.getPixelHeightAt(wx, rawBaseHeight);
@@ -1416,11 +1588,15 @@ export class Terrain {
                 }
             }
 
-            const legOffsetPx = npc.isResting ? 0 : Math.round(Math.sin(npc.stepPhase) * 6);
-            const bob = (!npc.isResting && Math.abs(Math.sin(npc.stepPhase)) > 0.65) ? 3 : 0;
+            const isCelebrating = Boolean(npc.celebratingFinish);
+            const jumpPhase = Math.floor(Date.now() / 190 + npc.id) % 2;
+            const legOffsetPx = (npc.isResting || isCelebrating) ? 0 : Math.round(Math.sin(npc.stepPhase) * 6);
+            const bob = isCelebrating
+                ? (jumpPhase * 6)
+                : ((!npc.isResting && Math.abs(Math.sin(npc.stepPhase)) > 0.65) ? 3 : 0);
             const py = groundY - bob;
 
-            if (npc.isResting) {
+            if (npc.isResting && !isCelebrating) {
                 ctx.fillStyle = '#4a3525';
                 ctx.fillRect(px - HP * 2, groundY - HP * 2, HP * 4, HP * 2);
             }
@@ -1463,9 +1639,11 @@ export class Terrain {
                 ctx.fillRect(px - HP, py - HP * 11, HP * 3, HP);
             }
 
-            if (isEventNpc && !npc.interacted && Math.floor(Date.now() / 250) % 2 === 0) {
+            if (isCelebrating || (isEventNpc && !npc.interacted && Math.floor(Date.now() / 250) % 2 === 0)) {
                 ctx.fillStyle = npc.jacketCol;
-                ctx.fillRect(px + HP, py - HP * 10, HP, HP * 3);
+                const armOffset = isCelebrating ? jumpPhase : 0;
+                ctx.fillRect(px - HP * 2, py - HP * (9 + armOffset), HP, HP * 3);
+                ctx.fillRect(px + HP, py - HP * (10 + armOffset), HP, HP * 3);
             } else {
                 const poleX = px + HP * 2 - Math.round(legOffsetPx * 0.5);
                 ctx.fillStyle = '#b0bec5';
@@ -1488,7 +1666,14 @@ export class Terrain {
             }
 
             if (!isEventNpc) {
-                if (npc.shortMutter && absDist < 90) {
+                if (isCelebrating && absDist < 220) {
+                    this.pendingFloatingTexts.push({
+                        x: px,
+                        y: groundY - HP * 14,
+                        text: '🎉 Im Ziel!',
+                        color: '#ffd166'
+                    });
+                } else if (npc.shortMutter && absDist < 90) {
                     this.pendingFloatingTexts.push({
                         x: px,
                         y: groundY - HP * 14,
@@ -1550,8 +1735,8 @@ export class Terrain {
                 line2Text = c <= 0
                     ? `Vorrat leer (${wpShort})`
                     : (c === 1
-                        ? `⚠️ DEIN LETZTES! (${wpShort}) ➔ +6% MAX & FLOW`
-                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +6% MAX & FLOW`);
+                        ? `⚠️ DEIN LETZTES! (${wpShort}) ➔ +4% MAX & FLOW`
+                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`);
                 line2Col = c <= 1 ? '#ff6b5b' : '#a3d977';
             } else if (npc.needType === 'NEED_SNACK') {
                 const c = player.snackCharges;
@@ -1561,8 +1746,8 @@ export class Terrain {
                 line2Text = c <= 0
                     ? `Vorrat leer (${wpShort})`
                     : (c === 1
-                        ? `⚠️ DEIN LETZTER! (${wpShort}) ➔ +5% MAX & FLOW`
-                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +5% MAX & FLOW`);
+                        ? `⚠️ DEIN LETZTER! (${wpShort}) ➔ +4% MAX & FLOW`
+                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`);
                 line2Col = c <= 1 ? '#ff6b5b' : '#a3d977';
             } else if (npc.needType === 'NEED_WATER') {
                 const c = player.waterCharges;
@@ -1572,8 +1757,8 @@ export class Terrain {
                 line2Text = c <= 0
                     ? `Vorrat leer (${wpShort})`
                     : (c === 1
-                        ? `⚠️ LETZTER SCHLUCK! (${wpShort}) ➔ +4% MAX & +15 TP`
-                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & +15 TP`);
+                        ? `⚠️ LETZTER SCHLUCK! (${wpShort}) ➔ +3% MAX & +15 TP`
+                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +3% MAX & +15 TP`);
                 line2Col = c <= 1 ? '#ff6b5b' : '#7cd1ff';
             } else if (npc.needType === 'NEED_DIRECTIONS') {
                 line1Text = '[LEERTASTE] WEG WEISEN (GRATIS)';
@@ -2254,6 +2439,85 @@ export class Terrain {
         ctx.fillStyle = crownCol;
         ctx.fillRect(sx - P * 2, y - trunkH - P * 5, P * 5, P * 5);
         ctx.fillRect(sx - P, y - trunkH - P * 7, P * 3, P * 2);
+    }
+
+    private drawPastureFence(ctx: CanvasRenderingContext2D, sx: number, y: number) {
+        const P = 8;
+        ctx.fillStyle = '#5c3d28';
+        ctx.fillRect(sx - P * 4, y - P * 3, P, P * 3);
+        ctx.fillRect(sx + P * 4, y - P * 3, P, P * 3);
+        ctx.fillStyle = '#7a5438';
+        ctx.fillRect(sx - P * 5, y - P * 2, P * 11, Math.max(3, Math.floor(P * 0.6)));
+        ctx.fillRect(sx - P * 5, y - P, P * 11, Math.max(3, Math.floor(P * 0.6)));
+    }
+
+    private drawVillageHouse(ctx: CanvasRenderingContext2D, sx: number, y: number, seed: number, nightFactor: number) {
+        const P = 8;
+        const w = P * 12;
+        const h = P * 8;
+        const x0 = sx - Math.floor(w / 2);
+
+        // Fachwerk-Fassade (cremeweiß mit Holzbalken)
+        ctx.fillStyle = '#d9d2c5';
+        ctx.fillRect(x0, y - h, w, h);
+        ctx.fillStyle = '#4a3222';
+        ctx.fillRect(x0, y - h, P, h);
+        ctx.fillRect(x0 + w - P, y - h, P, h);
+        ctx.fillRect(x0, y - P * 4, w, P);
+        ctx.fillRect(x0 + P * 5, y - h, P, P * 4);
+
+        // Holztür + Fenster
+        ctx.fillStyle = '#6b442b';
+        ctx.fillRect(x0 + P * 2, y - P * 4, P * 2, P * 4);
+        ctx.fillStyle = nightFactor > 0.15 ? '#ffd166' : '#3a5766';
+        ctx.fillRect(x0 + P * 7, y - P * 7, P * 2, P * 2);
+        ctx.fillRect(x0 + P * 2, y - P * 7, P * 2, P * 2);
+
+        // Satteldach + kleiner Schornstein (variiert je Haus)
+        const roofCol = seed % 3 === 0 ? '#6e4c36' : (seed % 2 === 0 ? '#7d2f24' : '#4a555e');
+        ctx.fillStyle = roofCol;
+        ctx.fillRect(x0 - P, y - h - P * 2, w + P * 2, P * 2);
+        ctx.fillStyle = seed % 2 === 0 ? '#993a2c' : '#5e402c';
+        ctx.fillRect(x0 + P, y - h - P * 4, w - P * 2, P * 2);
+        ctx.fillStyle = '#474f57';
+        ctx.fillRect(x0 + P * 8, y - h - P * 6, P * 2, P * 3);
+    }
+
+    private drawCityBuilding(ctx: CanvasRenderingContext2D, sx: number, y: number, seed: number, nightFactor: number) {
+        const P = 8;
+        const stories = 2 + (seed % 3);
+        const w = P * 14;
+        const h = stories * P * 5;
+        const x0 = sx - Math.floor(w / 2);
+        const palettes = ['#5e6973', '#8a5243', '#7d7263', '#465461'];
+        const wallCol = palettes[seed % palettes.length];
+
+        ctx.fillStyle = wallCol;
+        ctx.fillRect(x0, y - h, w, h);
+        ctx.fillStyle = '#252b30';
+        ctx.fillRect(x0 - P, y - h - P, w + P * 2, P);
+
+        // Ladenmarkise im Erdgeschoss
+        ctx.fillStyle = seed % 2 === 0 ? '#b84235' : '#3b7a57';
+        ctx.fillRect(x0 + P, y - P * 4, w - P * 2, P);
+        ctx.fillStyle = '#1b2024';
+        ctx.fillRect(x0 + P * 2, y - P * 3, P * 3, P * 3);
+
+        // Fensterreihen in den Stockwerken
+        for (let st = 1; st < stories; st++) {
+            const wy = y - st * P * 5 - P * 3;
+            for (let wx = x0 + P * 2; wx < x0 + w - P * 3; wx += P * 4) {
+                const lit = nightFactor > 0.12 && this.hash(seed + st * 7 + wx) > 0.35;
+                ctx.fillStyle = lit ? '#ffd166' : '#263642';
+                ctx.fillRect(wx, wy, P * 2, P * 2);
+            }
+        }
+
+        // Straßenlaterne davor
+        ctx.fillStyle = '#1c2126';
+        ctx.fillRect(x0 - P * 2, y - P * 6, 4, P * 6);
+        ctx.fillStyle = nightFactor > 0.1 ? '#ffd166' : '#a8bcc4';
+        ctx.fillRect(x0 - P * 2 - 2, y - P * 7, P, P);
     }
 
     private drawGiantConifer(ctx: CanvasRenderingContext2D, sx: number, y: number, seed: number) {

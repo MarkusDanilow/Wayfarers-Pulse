@@ -1,8 +1,8 @@
 import { Terrain } from '../entities/Terrain';
-import { Player } from '../entities/Player';
+import { Player, type CapturedPhoto } from '../entities/Player';
 import { Atmosphere } from '../entities/Atmosphere';
 import { HUD } from '../ui/HUD';
-import { GAME_CONFIG, PIXEL_UI_FONT } from '../config';
+import { GAME_CONFIG, getLandscapeThemeForLevel, PIXEL_UI_FONT } from '../config';
 import { SoundManager } from './SoundManager';
 
 export interface GameOverStats {
@@ -15,6 +15,11 @@ export interface GameOverStats {
     discoveryTp: number;
     wildlifeCount: number;
     maxHeartRate: number;
+    photoCount: number;
+    photoTp: number;
+    capturedPhotos: CapturedPhoto[];
+    navSuccessCount: number;
+    offTrackCount: number;
     reason: 'EXHAUSTED' | 'TIMEOUT' | 'FINISHED';
 }
 
@@ -63,9 +68,18 @@ export class Game {
     private isCoachPopupOpen = false;
     private coachOpenedTimestamp = 0;
 
+    // Smartphone-Navi ([N]) & Foto-Modus ([F])
+    private stageLevel = 1;
+    private nextNavCheckKm = 3.2;
+    private navJunctionActive = false;
+    private navJunctionMetersLeft = 0;
+    private navTrueDirection: 'LEFT' | 'RIGHT' = 'LEFT';
+    private pendingPhotoCapture = false;
+
     public onGameOver?: (stats: GameOverStats) => void;
 
     constructor(canvasId: string, playerLevel = 1) {
+        this.stageLevel = playerLevel;
         this.canvas = document.getElementById(canvasId) as HTMLCanvasElement;
         this.ctx = this.canvas.getContext('2d')!;
 
@@ -293,6 +307,12 @@ export class Game {
                 this.soundManager.playJacketZip(nowOn);
             } else if (e.key === '4') {
                 if (this.player.usePlaster()) this.soundManager.playPlasterSound();
+            } else if (e.key === 'n' || e.key === 'N') {
+                e.preventDefault();
+                this.handlePhoneNavigationPress();
+            } else if (e.key === 'f' || e.key === 'F') {
+                e.preventDefault();
+                this.requestTrailPhoto();
             } else if (e.key === 'h' || e.key === 'H') {
                 this.showCurrentSituationHelp();
             } else if (e.code === 'Space') {
@@ -358,7 +378,7 @@ export class Game {
                 icon: '🥾',
                 title: 'STEUERUNG AUF EINEN BLICK',
                 bullet1: '🖱️ MAUSRAD oder ↑ / ↓ (W/S) = Tempo & Puls steuern (Ebene 80%, Berg 65%)',
-                bullet2: '[1] Wasser • [2] Riegel • [3] Regenjacke • [4] Pflaster',
+                bullet2: '[1] Wasser • [2] Riegel • [3] Jacke • [4] Pflaster • [N] Handy-Navi • [F] Foto',
                 actionRule: '[LEERTASTE] an Quellen, Gipfeln, Beeren & bei Hilfesuchenden!',
                 borderCol: '#a3d977'
             }, true);
@@ -463,6 +483,182 @@ export class Game {
         this.terrain.setActiveVpList(this.activeVpKmList);
         this.terrain.randomizeStageSpecials(distanceKm);
         this.nextForkKm = 5 + Math.floor(Math.random() * 4);
+        const theme = getLandscapeThemeForLevel(this.stageLevel);
+        this.nextNavCheckKm = (theme === 'CITY' || theme === 'VILLAGE')
+            ? 2.2 + Math.random() * 1.4
+            : 3.1 + Math.random() * 1.8;
+    }
+
+    public getNavStatus() {
+        return {
+            activeJunction: this.navJunctionActive,
+            junctionMeters: Math.max(0, Math.round(this.navJunctionMetersLeft)),
+            offTrackMeters: Math.max(0, Math.round(this.player.offTrackMeters)),
+            battery: Math.round(this.player.phoneBattery)
+        };
+    }
+
+    public requestTrailPhoto() {
+        if (this.player.capturedPhotos.length >= this.player.maxPhotosPerStage) {
+            this.player.notifySimple(`📷 ALBUM VOLL (${this.player.maxPhotosPerStage}/${this.player.maxPhotosPerStage})!`, '#ffd166', 2.2);
+            return;
+        }
+        if (this.player.phoneBattery < 2) {
+            this.player.notifySimple('🪫 HANDY-AKKU LEER! AM VP LADEN!', '#ff6b5b', 2.4);
+            return;
+        }
+        this.pendingPhotoCapture = true;
+    }
+
+    private executePhotoCapture(isNight: boolean) {
+        try {
+            const thumbCanvas = document.createElement('canvas');
+            thumbCanvas.width = 220;
+            thumbCanvas.height = 124;
+            const tCtx = thumbCanvas.getContext('2d');
+            let dataUrl = '';
+            if (tCtx) {
+                tCtx.imageSmoothingEnabled = false;
+                const srcW = Math.min(this.canvas.width, Math.max(460, Math.round(this.canvas.width * 0.56)));
+                const srcH = Math.round(srcW * (124 / 220));
+                const sx = Math.max(0, Math.min(this.canvas.width - srcW, Math.round(this.player.x - srcW * 0.36)));
+                const sy = Math.max(0, Math.min(this.canvas.height - srcH, Math.round(this.canvas.height * 0.64 - srcH * 0.68)));
+                tCtx.drawImage(this.canvas, sx, sy, srcW, srcH, 0, 0, 220, 124);
+                dataUrl = thumbCanvas.toDataURL('image/png');
+            }
+            const subj = this.terrain.inspectPhotoSubject(
+                this.player.x,
+                isNight,
+                this.atmosphere.isRainbowVisible(),
+                this.atmosphere.getWeather()
+            );
+            this.player.recordPhoto(dataUrl, subj.label, subj.bonusTp);
+            this.soundManager.playCameraShutter();
+        } catch { }
+    }
+
+    public handlePhoneNavigationPress() {
+        if (this.player.offTrackMeters > 0) {
+            if (this.player.snapBackOnTrack()) {
+                this.soundManager.playPhonePing();
+            } else {
+                this.player.notifySimple('🪫 HANDY-AKKU LEER! LAUF DEN UMWEG AB!', '#ff6b5b', 2.5);
+                this.soundManager.playNegativeEventSound();
+            }
+            return;
+        }
+
+        if (this.navJunctionActive) {
+            this.triggerPhoneNaviModal();
+            return;
+        }
+
+        this.player.notifySimple(`📱 HANDY-NAVI (${Math.round(this.player.phoneBattery)}%): GENAU AUF GPX-KURS!`, '#a3d977', 2.2);
+        this.soundManager.playPhonePing();
+    }
+
+    private triggerPhoneNaviModal() {
+        if (this.player.phoneBattery < 3) {
+            this.navJunctionActive = false;
+            this.player.triggerLostDetour(380);
+            this.soundManager.playNegativeEventSound();
+            return;
+        }
+        this.pause();
+        this.soundManager.playPhonePing();
+        const uiLayer = document.getElementById('ui-layer')!;
+        const isLeft = this.navTrueDirection === 'LEFT';
+
+        uiLayer.innerHTML = `
+            <div class="menu-backdrop" style="background: rgba(0,0,0,0.80);">
+                <div class="pixel-panel" style="
+                    background: #10171b;
+                    border: 4px solid #7cd1ff;
+                    max-width: 420px;
+                    width: 92%;
+                    padding: 22px 24px;
+                    font-family: ${PIXEL_UI_FONT};
+                    text-align: center;
+                ">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px; font-weight: 700; color: #7cd1ff;">
+                        <span>📱 TRAIL-NAVI GPX</span>
+                        <span>🔋 ${Math.round(this.player.phoneBattery)}%</span>
+                    </div>
+                    <div style="font-size: 24px; font-weight: 700; color: #ffffff; margin-bottom: 6px;">
+                        UNKLARE ABZWEIGUNG!
+                    </div>
+                    <div style="font-size: 15px; font-weight: 600; color: #a3d977; margin-bottom: 14px;">
+                        Folge der grünen GPX-Linie (-3% Akku):
+                    </div>
+
+                    <!-- Mini-GPX-Kartenanzeige -->
+                    <div class="pixel-panel" style="
+                        background: #0a1410;
+                        border: 3px solid #3d5943;
+                        padding: 16px;
+                        margin-bottom: 16px;
+                        display: flex;
+                        justify-content: space-around;
+                        align-items: center;
+                        font-size: 20px;
+                        font-weight: 700;
+                    ">
+                        <div style="color: ${isLeft ? '#a3d977' : '#ff6b5b'};">
+                            ${isLeft ? '⬅️ GPX-ROUTE' : '⬅️ IRRWEG'}
+                        </div>
+                        <div style="width: 14px; height: 14px; background: #7cd1ff; border: 2px solid #ffffff;"></div>
+                        <div style="color: ${!isLeft ? '#a3d977' : '#ff6b5b'};">
+                            ${!isLeft ? 'GPX-ROUTE ➡️' : 'IRRWEG ➡️'}
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 12px;">
+                        <button id="btn-nav-left" class="pixel-btn" style="
+                            flex: 1; padding: 14px; cursor: pointer;
+                            background: ${isLeft ? '#182b1e' : '#241616'};
+                            border: 3px solid ${isLeft ? '#a3d977' : '#6b4c30'};
+                            color: #ffffff; font-size: 19px; font-weight: 700;
+                        ">⬅️ LINKS [1]</button>
+                        <button id="btn-nav-right" class="pixel-btn" style="
+                            flex: 1; padding: 14px; cursor: pointer;
+                            background: ${!isLeft ? '#182b1e' : '#241616'};
+                            border: 3px solid ${!isLeft ? '#a3d977' : '#6b4c30'};
+                            color: #ffffff; font-size: 19px; font-weight: 700;
+                        ">RECHTS [2] ➡️</button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const choose = (dir: 'LEFT' | 'RIGHT') => {
+            window.removeEventListener('keydown', keyHandler);
+            this.navJunctionActive = false;
+            this.player.phoneBattery = Math.max(0, this.player.phoneBattery - 3);
+            uiLayer.innerHTML = '';
+            if (dir === this.navTrueDirection) {
+                this.player.navSuccessCount++;
+                this.player.recordDiscovery(10);
+                this.player.notifySimple('📱 RICHTIG ABGEBOGEN! +10 TP!', '#a3d977', 2.5);
+                this.soundManager.playSpotAvailableCue(0);
+            } else {
+                this.player.triggerLostDetour(380);
+                this.soundManager.playNegativeEventSound();
+            }
+            this.resume();
+        };
+
+        const keyHandler = (ev: KeyboardEvent) => {
+            if (ev.key === '1' || ev.key === 'ArrowLeft') {
+                ev.preventDefault();
+                choose('LEFT');
+            } else if (ev.key === '2' || ev.key === 'ArrowRight') {
+                ev.preventDefault();
+                choose('RIGHT');
+            }
+        };
+        window.addEventListener('keydown', keyHandler);
+        document.getElementById('btn-nav-left')?.addEventListener('click', () => choose('LEFT'));
+        document.getElementById('btn-nav-right')?.addEventListener('click', () => choose('RIGHT'));
     }
 
     public getTargetDistance() { return this.targetDistanceKm; }
@@ -607,6 +803,7 @@ export class Game {
         document.getElementById('btn-express-vp')?.addEventListener('click', () => {
             this.player.addStamina(12);
             this.player.waterCharges = Math.min(this.player.maxWaterCharges, this.player.waterCharges + 1);
+            this.player.phoneBattery = Math.min(100, this.player.phoneBattery + 15);
             this.soundManager.playDrinkSound();
             uiLayer.innerHTML = '';
             this.resume();
@@ -616,6 +813,7 @@ export class Game {
             this.player.addStamina(35);
             this.player.waterCharges = this.player.maxWaterCharges;
             this.player.snackCharges = this.player.maxSnackCharges;
+            this.player.phoneBattery = Math.min(100, this.player.phoneBattery + 50);
             this.player.mentalSlumpMeters = 0;
             this.player.heartRate = 85;
             this.player.elapsedSeconds += 1200;
@@ -629,6 +827,7 @@ export class Game {
             this.player.restoreFatigueCap(8);
             this.player.waterCharges = this.player.maxWaterCharges;
             this.player.snackCharges = this.player.maxSnackCharges;
+            this.player.phoneBattery = 100;
             this.player.plasterCharges = Math.min(this.player.maxPlasterCharges, this.player.plasterCharges + 1);
             this.player.hasBlister = false;
             this.player.blisterRisk = 0;
@@ -743,7 +942,20 @@ export class Game {
                 () => this.soundManager.playNegativeEventSound(),
                 (intensity) => this.soundManager.playHeartbeat(intensity)
             );
-            this.terrain.update(this.player.currentSpeed, dtScale);
+            const forwardSpeed = this.player.offTrackMeters > 0
+                ? this.player.currentSpeed * 0.15
+                : this.player.currentSpeed;
+            this.terrain.update(forwardSpeed, dtScale);
+
+            if (this.navJunctionActive) {
+                this.navJunctionMetersLeft -= forwardSpeed * dtScale;
+                if (this.navJunctionMetersLeft <= 0) {
+                    this.navJunctionActive = false;
+                    const detour = 320 + Math.floor(Math.random() * 200);
+                    this.player.triggerLostDetour(detour);
+                    this.soundManager.playNegativeEventSound();
+                }
+            }
 
             this.soundManager.updateAmbience(
                 dt,
@@ -785,6 +997,20 @@ export class Game {
                 return;
             }
 
+            if (currentDist >= this.nextNavCheckKm && !this.navJunctionActive && this.player.offTrackMeters <= 0) {
+                const theme = getLandscapeThemeForLevel(this.stageLevel);
+                this.nextNavCheckKm = currentDist + ((theme === 'CITY' || theme === 'VILLAGE') ? 2.5 + Math.random() * 1.8 : 3.6 + Math.random() * 2.2);
+                const farFromFinish = !this.targetDistanceKm || (this.targetDistanceKm - currentDist > 1.2);
+                const farFromVp = !this.activeVpKmList.some(vp => Math.abs(vp - currentDist) < 0.7);
+                if (farFromFinish && farFromVp) {
+                    this.navJunctionActive = true;
+                    this.navJunctionMetersLeft = 230;
+                    this.navTrueDirection = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
+                    this.player.notifySimple('📱 ABZWEIGUNG! [N] HANDY-NAVI CHECKEN!', '#7cd1ff', 3.0);
+                    this.soundManager.playPhonePing();
+                }
+            }
+
             if (currentDist >= this.nextForkKm && this.nextForkKm !== this.hasVisitedForkAtKm) {
                 const forkKm = this.nextForkKm;
                 this.hasVisitedForkAtKm = forkKm;
@@ -808,6 +1034,11 @@ export class Game {
                 discoveryTp: this.player.discoveryBonusTp,
                 wildlifeCount: this.player.wildlifeSpottedCount,
                 maxHeartRate: this.player.maxHeartRate,
+                photoCount: this.player.capturedPhotos.length,
+                photoTp: this.player.photoBonusTp,
+                capturedPhotos: [...this.player.capturedPhotos],
+                navSuccessCount: this.player.navSuccessCount,
+                offTrackCount: this.player.offTrackCount,
                 reason
             });
 
@@ -863,6 +1094,10 @@ export class Game {
         if (!this.isDemoMode) {
             this.player.draw(this.ctx, this.terrain, this.canvas.height, nightFactor);
             this.terrain.drawForegroundPrompts(this.ctx, this.canvas.width, this.canvas.height, this.player);
+            if (this.pendingPhotoCapture) {
+                this.pendingPhotoCapture = false;
+                this.executePhotoCapture(nightFactor > 0.35);
+            }
             this.hud.draw(this.ctx, this.player, this.terrain, this.canvas.width, this.canvas.height, this);
         }
     }

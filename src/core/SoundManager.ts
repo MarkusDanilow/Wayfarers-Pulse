@@ -1281,4 +1281,60 @@ export class SoundManager {
             }
         } catch (e) { }
     }
+
+    /**
+     * Kamera-Auslöser (mechanischer Doppel-Klick + kurzes Auslöser-Surren)
+     */
+    public playCameraShutter() {
+        if (!this.ctx) this.initAudio();
+        if (this.isMuted || !this.ctx || !this.masterGain || !this.pinkNoiseBuffer) return;
+        try {
+            if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { });
+            const now = this.ctx.currentTime;
+
+            [0, 0.065].forEach((offset, idx) => {
+                const src = this.ctx!.createBufferSource();
+                src.buffer = this.pinkNoiseBuffer!;
+                const filter = this.ctx!.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = idx === 0 ? 3200 : 2100;
+                filter.Q.value = 1.8;
+
+                const gain = this.ctx!.createGain();
+                gain.gain.setValueAtTime(0.001, now + offset);
+                gain.gain.linearRampToValueAtTime(idx === 0 ? 0.22 : 0.16, now + offset + 0.005);
+                gain.gain.exponentialRampToValueAtTime(0.0005, now + offset + 0.05);
+
+                src.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.masterGain!);
+                src.start(now + offset, idx * 0.4, 0.06);
+            });
+        } catch (e) { }
+    }
+
+    /**
+     * Sanfter Smartphone-Navi-Ping bei Abzweigungs-Warnung
+     */
+    public playPhonePing() {
+        if (!this.ctx) this.initAudio();
+        if (this.isMuted || !this.ctx || !this.masterGain || this.ctx.state !== 'running') return;
+        try {
+            const now = this.ctx.currentTime;
+            [880, 1174.66].forEach((freq, idx) => {
+                const t = now + idx * 0.08;
+                const osc = this.ctx!.createOscillator();
+                const gain = this.ctx!.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, t);
+                gain.gain.setValueAtTime(0.001, t);
+                gain.gain.linearRampToValueAtTime(0.065, t + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.16);
+                osc.connect(gain);
+                gain.connect(this.masterGain!);
+                osc.start(t);
+                osc.stop(t + 0.18);
+            });
+        } catch (e) { }
+    }
 }
