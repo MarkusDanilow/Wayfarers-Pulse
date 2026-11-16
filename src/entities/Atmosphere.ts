@@ -62,10 +62,13 @@ export class Atmosphere {
     private rainIntensity = 0;
     private mistIntensity = 0;
 
-    // NEU: Gelegentliche Sternschnuppe in klaren Nächten
+    // NEU: Gelegentliche Sternschnuppe in klaren Nächten & Pixel-Regenbogen nach Schauern!
     private shootingStarX = -100;
     private shootingStarY = -100;
     private shootingStarTimer = 14;
+    private rainbowTimer = 0;
+    private rainbowJustAppeared = false;
+    private butterflies: { x: number; y: number; phase: number; color: string; speed: number }[] = [];
 
     constructor(width: number, height: number) {
         const leafColors = ['#6b9071', '#d4b86a', '#c47335', '#8c4a32', '#4a6b53'];
@@ -112,6 +115,17 @@ export class Atmosphere {
         }
 
         this.spawnBirds(width, height);
+
+        const butterflyCols = ['#ffd166', '#ff8fa3', '#7cd1ff', '#f4a261'];
+        for (let i = 0; i < 8; i++) {
+            this.butterflies.push({
+                x: Math.random() * width,
+                y: height * (0.48 + Math.random() * 0.2),
+                phase: Math.random() * 10,
+                color: butterflyCols[i % butterflyCols.length],
+                speed: 0.35 + Math.random() * 0.45
+            });
+        }
     }
 
     private spawnBirds(width: number, height: number) {
@@ -150,6 +164,11 @@ export class Atmosphere {
                 this.isWindyPhase = false;
                 this.windTimer = 22 + Math.random() * 12;
                 this.weatherTimer = 38 + Math.random() * 25;
+                // Nach Regen/Gewitter bei Tag erscheint oft ein Pixel-Regenbogen!
+                if (this.getNightFactor() < 0.4 && Math.random() < 0.75) {
+                    this.rainbowTimer = 26;
+                    this.rainbowJustAppeared = true;
+                }
             } else {
                 const roll = Math.random();
                 if (roll < 0.38) {
@@ -205,6 +224,17 @@ export class Atmosphere {
             this.shootingStarX -= 650 * dtSeconds;
             this.shootingStarY += 220 * dtSeconds;
         }
+        if (this.rainbowTimer > 0) {
+            this.rainbowTimer = Math.max(0, this.rainbowTimer - dtSeconds);
+        }
+    }
+
+    public consumeRainbowAppearance(): boolean {
+        if (this.rainbowJustAppeared) {
+            this.rainbowJustAppeared = false;
+            return true;
+        }
+        return false;
     }
 
     public getWeather(): WeatherType {
@@ -270,7 +300,7 @@ export class Atmosphere {
         return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
     }
 
-    public draw(ctx: CanvasRenderingContext2D, width: number, height: number, player: Player, game: Game, dtScale = 1.0) {
+    public draw(ctx: CanvasRenderingContext2D, width: number, height: number, player: Player, _game: Game, dtScale = 1.0) {
         const sun = this.getSunElevation();
         const nightFactor = this.getNightFactor();
 
@@ -350,6 +380,29 @@ export class Atmosphere {
             }
         }
 
+        // NEU: Pixel-Regenbogen nach Schauern!
+        if (this.rainbowTimer > 0 && nightFactor < 0.45) {
+            const fade = Math.min(1, this.rainbowTimer / 4) * Math.min(1, (26 - this.rainbowTimer) / 2.5) * (1 - nightFactor * 1.5);
+            if (fade > 0.04) {
+                const bowCols = ['#ff595e', '#ff924c', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93'];
+                const cx = Math.floor((width * 0.68) / 8) * 8;
+                const cy = Math.floor((height * 0.62) / 8) * 8;
+                const baseR = Math.min(width, height) * 0.42;
+                ctx.save();
+                ctx.globalAlpha = 0.28 * fade;
+                for (let b = 0; b < bowCols.length; b++) {
+                    const r = baseR - b * 8;
+                    ctx.fillStyle = bowCols[b];
+                    for (let a = Math.PI; a <= Math.PI * 2; a += 0.045) {
+                        const rx = Math.floor((cx + Math.cos(a) * r) / 8) * 8;
+                        const ry = Math.floor((cy + Math.sin(a) * r) / 8) * 8;
+                        ctx.fillRect(rx, ry, 8, 8);
+                    }
+                }
+                ctx.restore();
+            }
+        }
+
         // NEU: Geschichtete Pixel-Art-Wolken am Himmel
         const isGoldenHour = Math.abs(sun) < 0.28;
         const cloudCol = this.rainIntensity > 0.3
@@ -421,6 +474,25 @@ export class Atmosphere {
                 ctx.fillRect(px + tilt, py + 5, 5, 5);
             }
         });
+        // Tagsüber bei gutem Wetter bunte Pixel-Schmetterlinge über der Wiese
+        if (nightFactor < 0.3 && this.rainIntensity < 0.2) {
+            for (const bf of this.butterflies) {
+                bf.x -= (player.currentSpeed * 0.6 + bf.speed) * dtScale;
+                bf.phase += 0.16 * dtScale;
+                const by = bf.y + Math.sin(bf.phase * 0.5) * 14;
+                if (bf.x < -20) {
+                    bf.x = width + 20 + Math.random() * 140;
+                    bf.y = height * (0.46 + Math.random() * 0.22);
+                }
+                const bx = Math.round(bf.x / 2) * 2;
+                const py = Math.round(by / 2) * 2;
+                const flap = Math.sin(bf.phase) > 0;
+                ctx.globalAlpha = 0.85;
+                ctx.fillStyle = bf.color;
+                ctx.fillRect(bx, py, 4, 4);
+                ctx.fillRect(bx + (flap ? 4 : 2), py - (flap ? 3 : 1), 4, 4);
+            }
+        }
         ctx.globalAlpha = 1.0;
     }
 

@@ -1,3 +1,5 @@
+export const PIXEL_UI_FONT = "'TrailPixel', 'Cascadia Mono', 'Consolas', monospace";
+
 export const GAME_CONFIG = {
     terrain: {
         frequency: 0.0018,
@@ -15,7 +17,7 @@ export const GAME_CONFIG = {
         startX: 420,          // Wird in Game.ts dynamisch auf 33% der Screenbreite gesetzt
         baseStamina: 100,
         baseSpeed: 1.00,
-        baseDrain: 0.0122,    // Knackig: Auf Level 1 sind damit max. ~12-15 km drin!
+        baseDrain: 0.0138,    // Knackig: Auf Level 1 muss man auf Kraft, Puls & Steigungen achten!
         slopeInfluence: 0.015,
     },
     ui: {

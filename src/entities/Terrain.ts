@@ -1,6 +1,7 @@
 import { GAME_CONFIG } from '../config';
 import { SoundManager } from '../core/SoundManager';
 import { Player } from './Player';
+import { PixelFont } from '../ui/PixelFont';
 
 export interface BiomeConfig {
     name: string;
@@ -27,7 +28,12 @@ export type HighlightType =
     | 'RUSTLING_BUSH'
     | 'WILDLIFE'
     | 'SPRING_FOUNTAIN'
-    | 'SUMMIT_VISTA';
+    | 'SUMMIT_VISTA'
+    | 'BERRY_PATCH'
+    | 'TRAIL_SHRINE'
+    | 'OWL_TREE'
+    | 'SQUIRREL_TREE'
+    | 'WOODPECKER_TREE';
 
 export type RouteOverrideType = 'NORMAL' | 'RIDGE' | 'VALLEY';
 
@@ -35,9 +41,10 @@ interface WildlifeState {
     fleeOffset: number;
     isFleeing: boolean;
     species: 'DEER' | 'RABBIT' | 'IBEX';
+    spotted?: boolean;
 }
 
-export type HikerNeedType = 'NONE' | 'NEED_WATER' | 'NEED_SNACK' | 'NEED_PLASTER';
+export type HikerNeedType = 'NONE' | 'NEED_WATER' | 'NEED_SNACK' | 'NEED_PLASTER' | 'NEED_DIRECTIONS';
 
 export interface HikerNPC {
     id: number;
@@ -63,7 +70,7 @@ interface ForegroundCardData {
     anchorX: number;
     anchorY: number;
     distToPlayer: number;
-    iconType: 'WATER' | 'SNACK' | 'PLASTER' | 'SUMMIT' | 'LAKE' | 'SPRING';
+    iconType: 'WATER' | 'SNACK' | 'PLASTER' | 'SUMMIT' | 'LAKE' | 'SPRING' | 'BERRY' | 'SHRINE' | 'DIRECTIONS';
     borderCol: string;
     line1Text: string;
     line1Col: string;
@@ -84,6 +91,9 @@ export class Terrain {
     private collectedSpots = new Set<number>();
 
     private wildlifeStates = new Map<number, WildlifeState>();
+    private runSeed = Math.floor(Math.random() * 1_000_000) + 1;
+    private randomSpecialSectors = new Map<number, HighlightType>();
+    private sectorHighlightCache = new Map<number, { worldX: number; type: HighlightType } | null>();
 
     private hikerNpcs: HikerNPC[] = [];
     private nextNpcSpawnWorldX = 700;
@@ -102,6 +112,50 @@ export class Terrain {
 
     constructor(level = 1) {
         this.setLevel(level);
+        this.randomizeStageSpecials();
+    }
+
+    /**
+     * Verteilt Beerensträucher und Wanderstempel pro Lauf zufällig (0..N mal)
+     * über die gesamte Etappe, statt sie berechenbar direkt am Start zu spawnen.
+     */
+    public randomizeStageSpecials(distanceKm?: number) {
+        this.runSeed = Math.floor(Math.random() * 1_000_000) + 1;
+        this.randomSpecialSectors.clear();
+        this.sectorHighlightCache.clear();
+        this.triggeredSpots.clear();
+        this.cuePlayedSpots.clear();
+        this.collectedSpots.clear();
+        this.wildlifeStates.clear();
+
+        const maxKm = distanceKm ?? 75;
+        const maxSector = Math.max(3, Math.floor(((maxKm * 1000) - 600) / this.SECTOR_SIZE));
+        const candidates: number[] = [];
+
+        for (let s = 1; s <= maxSector; s++) {
+            const approxKm = Math.round((s * this.SECTOR_SIZE + 410 - GAME_CONFIG.player.startX) / 1000);
+            if (approxKm > 0 && (this.activeVpList.includes(approxKm) || approxKm % 5 === 0)) continue;
+            candidates.push(s);
+        }
+
+        // Fisher-Yates-Shuffle für komplett unvorhersehbare Verteilung
+        for (let i = candidates.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+        }
+
+        const maxBerries = distanceKm !== undefined ? Math.min(6, 1 + Math.floor(distanceKm / 7)) : 5;
+        const maxShrines = distanceKm !== undefined ? Math.min(4, 1 + Math.floor(distanceKm / 10)) : 4;
+        const berryCount = Math.floor(Math.random() * (maxBerries + 1));   // 0..N
+        const shrineCount = Math.floor(Math.random() * (maxShrines + 1));  // 0..N
+
+        let cursor = 0;
+        for (let i = 0; i < berryCount && cursor < candidates.length; i++, cursor++) {
+            this.randomSpecialSectors.set(candidates[cursor], 'BERRY_PATCH');
+        }
+        for (let i = 0; i < shrineCount && cursor < candidates.length; i++, cursor++) {
+            this.randomSpecialSectors.set(candidates[cursor], 'TRAIL_SHRINE');
+        }
     }
 
     public static calculateStageElevationHm(level: number, distanceKm: number): number {
@@ -187,9 +241,9 @@ export class Terrain {
         if (level >= 50) {
             this.biome = {
                 name: 'GLETSCHER-GRAT & HOCHTAL',
-                freqMult: 1.08,
-                ampMult: 0.98,
-                jaggedness: 1.18,
+                freqMult: 1.10,
+                ampMult: 1.04,
+                jaggedness: 1.20,
                 treeDensity: 0.48,
                 hasSnowCaps: true,
                 hasSnowPatches: true,
@@ -204,9 +258,9 @@ export class Terrain {
         } else if (level >= 25) {
             this.biome = {
                 name: 'ALPIN-PANORAMA',
-                freqMult: 1.02,
-                ampMult: 0.85,
-                jaggedness: 1.08,
+                freqMult: 1.04,
+                ampMult: 0.92,
+                jaggedness: 1.12,
                 treeDensity: 0.62,
                 hasSnowCaps: true,
                 hasSnowPatches: false,
@@ -221,9 +275,9 @@ export class Terrain {
         } else if (level >= 10) {
             this.biome = {
                 name: 'MITTELGEBIRGE & AUEN',
-                freqMult: 0.95,
-                ampMult: 0.68,
-                jaggedness: 0.98,
+                freqMult: 1.00,
+                ampMult: 0.78,
+                jaggedness: 1.04,
                 treeDensity: 0.78,
                 hasSnowCaps: false,
                 hasSnowPatches: false,
@@ -238,9 +292,9 @@ export class Terrain {
         } else {
             this.biome = {
                 name: 'MISCHWALD & WIESEN-TRAIL',
-                freqMult: 0.90,
-                ampMult: 0.50,
-                jaggedness: 0.85,
+                freqMult: 0.96,
+                ampMult: 0.66,
+                jaggedness: 0.96,
                 treeDensity: 0.85,
                 hasSnowCaps: false,
                 hasSnowPatches: false,
@@ -295,24 +349,30 @@ export class Terrain {
         } else {
             const eventRoll = this.hash(seed * 17.3);
 
-            if (eventRoll < 0.07) {
+            if (eventRoll < 0.065) {
                 needType = 'NEED_PLASTER';
                 isResting = true;
                 baseSpeed = 0.48;
                 shortCallout = 'BLASE! PFLASTER?';
-                thankYouText = '+6% MAX-CAP & 1.6 KM FLOW!';
-            } else if (eventRoll < 0.14) {
+                thankYouText = '+4% MAX-CAP, FLOW & +15 TP!';
+            } else if (eventRoll < 0.13) {
                 needType = 'NEED_SNACK';
                 isResting = true;
                 baseSpeed = 0.50;
                 shortCallout = 'HUNGERAST! RIEGEL?';
-                thankYouText = '+5% MAX-CAP & 1.5 KM FLOW!';
-            } else if (eventRoll < 0.20) {
+                thankYouText = '+4% MAX-CAP, FLOW & +15 TP!';
+            } else if (eventRoll < 0.19) {
                 needType = 'NEED_WATER';
                 isResting = true;
                 baseSpeed = 0.52;
                 shortCallout = 'DURST! WASSER?';
-                thankYouText = '+4% MAX-CAP & 1.4 KM FLOW!';
+                thankYouText = '+3% MAX-CAP, FLOW & +15 TP!';
+            } else if (eventRoll < 0.25) {
+                needType = 'NEED_DIRECTIONS';
+                isResting = true;
+                baseSpeed = 0.62;
+                shortCallout = 'VERLAUFEN! WEG?';
+                thankYouText = '0.7 KM FLOW & +15 TP KARMA!';
             } else {
                 needType = 'NONE';
                 isResting = eventRoll > 0.86;
@@ -351,8 +411,8 @@ export class Terrain {
 
         while (this.nextNpcSpawnWorldX < this.offset + 2200) {
             const startXOffset = GAME_CONFIG.player.startX;
-            const distFromKmSign = Math.abs(((this.nextNpcSpawnWorldX - startXOffset) % 1000) - 500);
-            if (distFromKmSign < 340) {
+            const distFrom5KmSign = Math.abs(((this.nextNpcSpawnWorldX - startXOffset) % 5000) - 2500);
+            if (distFrom5KmSign < 2320) {
                 this.spawnHikerNPC(this.nextNpcSpawnWorldX, false);
             }
             this.nextNpcSpawnWorldX += 750 + Math.floor(Math.random() * 500);
@@ -479,46 +539,76 @@ export class Terrain {
 
     private getSectorHighlight(sectorIndex: number): { worldX: number, type: HighlightType } | null {
         if (sectorIndex <= 0) return null;
-        const roll = this.hash(sectorIndex * 19.37);
-        if (roll > 0.50) return null;
-
-        const { peakX, valleyX } = this.findSectorPeakOrValley(sectorIndex);
-        const typeRoll = this.hash(sectorIndex * 41.9);
+        if (this.sectorHighlightCache.has(sectorIndex)) {
+            return this.sectorHighlightCache.get(sectorIndex) ?? null;
+        }
 
         const startXOffset = GAME_CONFIG.player.startX;
-
-        if (peakX !== null && typeRoll < 0.42) {
-            const distFromAnyKmSign = Math.abs(((peakX - startXOffset) % 1000) - 500);
-            if (distFromAnyKmSign <= 390) {
-                return { worldX: peakX, type: 'SUMMIT_VISTA' };
+        const isClearOf5KmSign = (wx: number) => {
+            const distFromMid = Math.abs(((wx - startXOffset) % 5000) - 2500);
+            if (distFromMid > 2320) return false;
+            const nearKm = Math.round((wx - startXOffset) / 1000);
+            if (this.activeVpList.includes(nearKm) && Math.abs(wx - (startXOffset + nearKm * 1000)) < 190) {
+                return false;
             }
+            return true;
+        };
+
+        const specialType = this.randomSpecialSectors.get(sectorIndex);
+        if (specialType) {
+            const wx = sectorIndex * this.SECTOR_SIZE + 170 + Math.floor(this.hash(sectorIndex * 7.1 + this.runSeed) * 430);
+            const res = isClearOf5KmSign(wx) ? { worldX: wx, type: specialType } : { worldX: sectorIndex * this.SECTOR_SIZE + 360, type: specialType };
+            this.sectorHighlightCache.set(sectorIndex, res);
+            return res;
         }
 
-        if (valleyX !== null && typeRoll >= 0.42 && typeRoll < 0.60) {
-            const distFromAnyKmSign = Math.abs(((valleyX - startXOffset) % 1000) - 500);
-            if (distFromAnyKmSign <= 380) {
-                return { worldX: valleyX, type: 'MOUNTAIN_LAKE' };
-            }
+        const roll = this.hash(sectorIndex * 19.37 + this.runSeed);
+        if (roll > 0.56) {
+            this.sectorHighlightCache.set(sectorIndex, null);
+            return null;
         }
 
-        const worldX = sectorIndex * this.SECTOR_SIZE + 180 + Math.floor(this.hash(sectorIndex * 7.1) * 420);
-        if (Math.abs(((worldX - startXOffset) % 1000) - 500) > 380) return null;
+        const { peakX, valleyX } = this.findSectorPeakOrValley(sectorIndex);
+        const typeRoll = this.hash(sectorIndex * 41.9 + this.runSeed * 0.73);
+
+        if (peakX !== null && typeRoll < 0.34 && isClearOf5KmSign(peakX)) {
+            const res = { worldX: peakX, type: 'SUMMIT_VISTA' as HighlightType };
+            this.sectorHighlightCache.set(sectorIndex, res);
+            return res;
+        }
+
+        if (valleyX !== null && typeRoll >= 0.34 && typeRoll < 0.50 && isClearOf5KmSign(valleyX)) {
+            const res = { worldX: valleyX, type: 'MOUNTAIN_LAKE' as HighlightType };
+            this.sectorHighlightCache.set(sectorIndex, res);
+            return res;
+        }
+
+        const worldX = sectorIndex * this.SECTOR_SIZE + 180 + Math.floor(this.hash(sectorIndex * 7.1 + this.runSeed) * 420);
+        if (!isClearOf5KmSign(worldX)) {
+            this.sectorHighlightCache.set(sectorIndex, null);
+            return null;
+        }
 
         let type: HighlightType = 'WILDLIFE';
-        if (typeRoll < 0.16) type = 'STREAM_BRIDGE';
-        else if (typeRoll < 0.26) type = 'WIDE_RIVER';
-        else if (typeRoll < 0.35) type = 'WATERFALL_CLIFF';
-        else if (typeRoll < 0.44) type = 'SPRING_FOUNTAIN';
-        else if (typeRoll < 0.76) type = 'WILDLIFE';
+        if (typeRoll < 0.14) type = 'STREAM_BRIDGE';
+        else if (typeRoll < 0.24) type = 'WIDE_RIVER';
+        else if (typeRoll < 0.33) type = 'WATERFALL_CLIFF';
+        else if (typeRoll < 0.43) type = 'SPRING_FOUNTAIN';
+        else if (typeRoll < 0.62) type = 'WILDLIFE';
+        else if (typeRoll < 0.74) type = 'SQUIRREL_TREE';
+        else if (typeRoll < 0.84) type = 'OWL_TREE';
+        else if (typeRoll < 0.93) type = 'WOODPECKER_TREE';
         else type = 'RUSTLING_BUSH';
 
-        return { worldX, type };
+        const res = { worldX, type };
+        this.sectorHighlightCache.set(sectorIndex, res);
+        return res;
     }
 
     public tryInteractAtPlayer(
         playerScreenX: number,
         player?: Player
-    ): 'SPRING_FOUNTAIN' | 'SUMMIT_VISTA' | 'MOUNTAIN_LAKE' | 'NPC_HELPED' | 'NPC_NO_ITEM' | null {
+    ): 'SPRING_FOUNTAIN' | 'SUMMIT_VISTA' | 'MOUNTAIN_LAKE' | 'BERRY_PATCH' | 'TRAIL_SHRINE' | 'NPC_HELPED' | 'NPC_NO_ITEM' | null {
         const playerWorldX = this.offset + playerScreenX;
 
         if (player) {
@@ -530,8 +620,9 @@ export class Terrain {
                         npc.interacted = true;
                         npc.isResting = false;
                         npc.baseSpeed = 0.88;
-                        player.restoreFatigueCap(6);
-                        player.triggerFlowBoost(1600, 18, '★ PFLASTER GEGEBEN: +6% MAX & FLOW!');
+                        player.restoreFatigueCap(4);
+                        player.recordKarmaHelp(15);
+                        player.triggerFlowBoost(900, 10, '★ PFLASTER GEGEBEN: +4% MAX & +15 TP!');
                         return 'NPC_HELPED';
                     } else if (npc.needType === 'NEED_SNACK') {
                         if (player.snackCharges <= 0) return 'NPC_NO_ITEM';
@@ -539,8 +630,9 @@ export class Terrain {
                         npc.interacted = true;
                         npc.isResting = false;
                         npc.baseSpeed = 0.88;
-                        player.restoreFatigueCap(5);
-                        player.triggerFlowBoost(1500, 20, '★ RIEGEL GETEILT: +5% MAX & FLOW!');
+                        player.restoreFatigueCap(4);
+                        player.recordKarmaHelp(15);
+                        player.triggerFlowBoost(900, 12, '★ RIEGEL GETEILT: +4% MAX & +15 TP!');
                         return 'NPC_HELPED';
                     } else if (npc.needType === 'NEED_WATER') {
                         if (player.waterCharges <= 0) return 'NPC_NO_ITEM';
@@ -548,8 +640,16 @@ export class Terrain {
                         npc.interacted = true;
                         npc.isResting = false;
                         npc.baseSpeed = 0.88;
-                        player.restoreFatigueCap(4);
-                        player.triggerFlowBoost(1400, 16, '★ WASSER GETEILT: +4% MAX & FLOW!');
+                        player.restoreFatigueCap(3);
+                        player.recordKarmaHelp(15);
+                        player.triggerFlowBoost(800, 10, '★ WASSER GETEILT: +3% MAX & +15 TP!');
+                        return 'NPC_HELPED';
+                    } else if (npc.needType === 'NEED_DIRECTIONS') {
+                        npc.interacted = true;
+                        npc.isResting = false;
+                        npc.baseSpeed = 0.92;
+                        player.recordKarmaHelp(15);
+                        player.triggerFlowBoost(700, 5, '🗺️ WEG GEWIESEN: FLOW & +15 TP!');
                         return 'NPC_HELPED';
                     }
                 }
@@ -561,7 +661,13 @@ export class Terrain {
             if (this.collectedSpots.has(s)) continue;
             const hl = this.getSectorHighlight(s);
             if (!hl) continue;
-            if (hl.type === 'SPRING_FOUNTAIN' || hl.type === 'SUMMIT_VISTA' || hl.type === 'MOUNTAIN_LAKE') {
+            if (
+                hl.type === 'SPRING_FOUNTAIN' ||
+                hl.type === 'SUMMIT_VISTA' ||
+                hl.type === 'MOUNTAIN_LAKE' ||
+                hl.type === 'BERRY_PATCH' ||
+                hl.type === 'TRAIL_SHRINE'
+            ) {
                 if (Math.abs(hl.worldX - playerWorldX) < 185) {
                     this.collectedSpots.add(s);
                     return hl.type;
@@ -575,7 +681,7 @@ export class Terrain {
         ctx: CanvasRenderingContext2D,
         width: number,
         height: number,
-        timeOfDay: number,
+        _timeOfDay: number,
         soundManager?: SoundManager,
         playerScreenX = Math.floor(width * 0.33),
         dtScale = 1.0,
@@ -765,7 +871,7 @@ export class Terrain {
             }
 
             if (
-                (hl.type === 'SPRING_FOUNTAIN' || hl.type === 'SUMMIT_VISTA' || hl.type === 'MOUNTAIN_LAKE') &&
+                (hl.type === 'SPRING_FOUNTAIN' || hl.type === 'SUMMIT_VISTA' || hl.type === 'MOUNTAIN_LAKE' || hl.type === 'BERRY_PATCH' || hl.type === 'TRAIL_SHRINE') &&
                 absDist < 190 &&
                 !this.cuePlayedSpots.has(s)
             ) {
@@ -788,10 +894,20 @@ export class Terrain {
                     this.drawSpringFountain(ctx, sx, y, entityP, absDist, s);
                 } else if (hl.type === 'SUMMIT_VISTA') {
                     this.drawSummitVista(ctx, sx, y, entityP, absDist, s);
+                } else if (hl.type === 'BERRY_PATCH') {
+                    this.drawBerryPatch(ctx, sx, y, entityP, absDist, s);
+                } else if (hl.type === 'TRAIL_SHRINE') {
+                    this.drawTrailShrine(ctx, sx, y, entityP, absDist, s);
+                } else if (hl.type === 'OWL_TREE') {
+                    this.drawOwlTree(ctx, sx, y, entityP, signedDx, s, nightFactor, soundManager, player);
+                } else if (hl.type === 'SQUIRREL_TREE') {
+                    this.drawSquirrelTree(ctx, sx, y, entityP, signedDx, s, soundManager, player);
+                } else if (hl.type === 'WOODPECKER_TREE') {
+                    this.drawWoodpeckerTree(ctx, sx, y, entityP, signedDx, s, soundManager, player);
                 } else if (hl.type === 'RUSTLING_BUSH') {
                     this.drawRustlingBush(ctx, sx, y, entityP, signedDx, s, soundManager);
                 } else if (hl.type === 'WILDLIFE') {
-                    this.drawFleeingWildlife(ctx, hl.worldX, rawBaseHeight, entityP, signedDx, s, dtScale, soundManager);
+                    this.drawFleeingWildlife(ctx, hl.worldX, rawBaseHeight, entityP, signedDx, s, dtScale, soundManager, player);
                 }
             }
         }
@@ -807,7 +923,7 @@ export class Terrain {
             }
         }
 
-        // 5. NEU: START-ARENA (0 KM), 500M-WEGMARKIERUNGEN, VPs & GROSSES ZIEL-STADION
+        // 5. START-ARENA (0 KM), SCHILDER ALLE 5 KM, VPs & GROSSES ZIEL-STADION
         const minKm = Math.max(0, Math.floor((this.offset - playerScreenX - 350) / 1000));
         const maxKm = Math.ceil((this.offset + (width - playerScreenX) + 350) / 1000);
 
@@ -817,16 +933,6 @@ export class Terrain {
             const y = this.getPixelHeightAt(wx, rawBaseHeight);
             const isFinish = this.targetDistanceKm !== undefined && km === this.targetDistanceKm;
 
-            // Rot-weiße 500m-Wanderweg-Markierung auf halbem Kilometer
-            if (km > 0) {
-                const halfWx = wx - 500;
-                const halfSx = Math.round(halfWx - this.offset);
-                if (halfSx > -100 && halfSx < width + 100) {
-                    const halfY = this.getPixelHeightAt(halfWx, rawBaseHeight);
-                    this.drawTrailBlazePost(ctx, halfSx, halfY, entityP);
-                }
-            }
-
             if (km === 0) {
                 this.drawPixelStartArch(ctx, wx, sx, y, entityP, rawBaseHeight);
             } else if (isFinish) {
@@ -834,7 +940,7 @@ export class Terrain {
             } else if (this.isVerpflegungspostenKm(km)) {
                 const vpNum = this.getVpNumber(km);
                 this.drawBustlingVP(ctx, wx, sx, y, km, vpNum, entityP, rawBaseHeight, nightFactor);
-            } else {
+            } else if (km > 0 && km % 5 === 0) {
                 this.drawStandardKmSign(ctx, sx, y, km, entityP);
             }
         }
@@ -946,7 +1052,7 @@ export class Terrain {
             if (this.pendingCards.length > 0) {
                 this.pendingCards.sort((a, b) => a.distToPlayer - b.distToPlayer);
                 for (const card of this.pendingCards) {
-                    const { bw, bh } = this.measureGlanceableCard(ctx, card);
+                    const { bw, bh } = this.measureGlanceableCard(card);
                     const rect = placeRect(card.anchorX - bw / 2, card.anchorY - bh, bw, bh);
                     this.renderGlanceableCard(ctx, card, rect.x, rect.y, bw, bh);
                 }
@@ -957,11 +1063,11 @@ export class Terrain {
             if (player) {
                 const notifs = player.getNotifications();
                 const anchor = player.getDrawAnchor(this, screenHeight);
-                ctx.font = '900 20px system-ui, -apple-system, sans-serif';
 
                 for (let i = notifs.length - 1; i >= 0; i--) {
                     const n = notifs[i];
-                    const tw = Math.ceil(ctx.measureText(n.text).width) + 28;
+                    const tm = PixelFont.measureText(n.text, { pixelSize: 2, bold: true });
+                    const tw = tm.width + 28;
                     const th = 36;
                     const rect = placeRect(anchor.x - tw / 2, anchor.y - th, tw, th);
 
@@ -973,36 +1079,41 @@ export class Terrain {
                     ctx.fillStyle = n.color;
                     ctx.fillRect(rect.x, rect.y, rect.w, 3);
                     ctx.fillRect(rect.x, rect.y + rect.h - 2, rect.w, 2);
-                    ctx.font = '900 20px system-ui, -apple-system, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(n.text, rect.x + Math.floor(rect.w / 2), rect.y + 25);
+                    PixelFont.drawText(ctx, n.text, rect.x + Math.floor(rect.w / 2), rect.y + 9, {
+                        pixelSize: 2,
+                        bold: true,
+                        color: n.color,
+                        align: 'center'
+                    });
                     ctx.restore();
                 }
             }
 
             // 3. Schwebende Welt-Zurufe (Durst-Warnung, VP-Sprüche, Ziel-Anfeuerung)
             for (const ft of this.pendingFloatingTexts) {
-                ctx.font = '900 18px system-ui, -apple-system, sans-serif';
-                const tw = Math.ceil(ctx.measureText(ft.text).width) + 22;
-                const th = 30;
+                const tm = PixelFont.measureText(ft.text, { pixelSize: 2, bold: false });
+                const tw = tm.width + 22;
+                const th = 32;
                 const rect = placeRect(ft.x - tw / 2, ft.y - 22, tw, th);
 
                 ctx.fillStyle = 'rgba(9, 13, 11, 0.94)';
                 ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
                 ctx.fillStyle = ft.color;
                 ctx.fillRect(rect.x, rect.y, rect.w, 3);
-                ctx.textAlign = 'center';
-                ctx.fillText(ft.text, rect.x + Math.floor(rect.w / 2), rect.y + 21);
+                PixelFont.drawText(ctx, ft.text, rect.x + Math.floor(rect.w / 2), rect.y + 7, {
+                    pixelSize: 2,
+                    bold: false,
+                    color: ft.color,
+                    align: 'center'
+                });
             }
 
             ctx.restore();
         }
 
-    private measureGlanceableCard(ctx: CanvasRenderingContext2D, card: ForegroundCardData): { bw: number; bh: number } {
-        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
-        const w1 = ctx.measureText(card.line1Text).width;
-        ctx.font = '800 18px system-ui, -apple-system, sans-serif';
-        const w2 = ctx.measureText(card.line2Text).width;
+    private measureGlanceableCard(card: ForegroundCardData): { bw: number; bh: number } {
+        const w1 = PixelFont.measureText(card.line1Text, { pixelSize: 2, bold: true }).width;
+        const w2 = PixelFont.measureText(card.line2Text, { pixelSize: 2, bold: false }).width;
 
         const iconSpace = 68;
         const paddingX = 28;
@@ -1012,8 +1123,7 @@ export class Terrain {
 
     /**
      * ÜBERARBEITETE VORDERGRUND-INTERAKTIONSKARTE:
-     * - Große 22px & 18px System-Schrift auf tiefschwarzem #090d0b Grund
-     * - Sofort aus den Augenwinkeln lesbar!
+     * - Eigener gestochen scharfer Pixel-Font auf tiefschwarzem #090d0b Grund
      */
     private renderGlanceableCard(
         ctx: CanvasRenderingContext2D,
@@ -1052,22 +1162,27 @@ export class Terrain {
         this.drawCardIcon(ctx, iconBoxX + 10, iconBoxY + 8, card.iconType);
 
         const textCenterX = bx + iconSpace + Math.floor((bw - iconSpace) / 2);
-        ctx.textAlign = 'center';
 
-        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
-        ctx.fillStyle = card.line1Col;
-        ctx.fillText(card.line1Text, textCenterX, by + 39);
+        PixelFont.drawText(ctx, card.line1Text, textCenterX, by + 21, {
+            pixelSize: 2,
+            bold: true,
+            color: card.line1Col,
+            align: 'center'
+        });
 
-        ctx.font = '800 18px system-ui, -apple-system, sans-serif';
-        ctx.fillStyle = card.line2Col;
-        ctx.fillText(card.line2Text, textCenterX, by + 69);
+        PixelFont.drawText(ctx, card.line2Text, textCenterX, by + 51, {
+            pixelSize: 2,
+            bold: false,
+            color: card.line2Col,
+            align: 'center'
+        });
     }
 
     private drawCardIcon(
         ctx: CanvasRenderingContext2D,
         ix: number,
         iy: number,
-        type: 'WATER' | 'SNACK' | 'PLASTER' | 'SUMMIT' | 'LAKE' | 'SPRING'
+        type: ForegroundCardData['iconType']
     ) {
         if (type === 'WATER' || type === 'SPRING') {
             ctx.fillStyle = '#8c583a';
@@ -1098,24 +1213,33 @@ export class Terrain {
             ctx.fillStyle = '#a6e1ff';
             ctx.fillRect(ix + 6, iy + 18, 12, 4);
             ctx.fillRect(ix + 14, iy + 24, 12, 4);
+        } else if (type === 'BERRY') {
+            ctx.fillStyle = '#38663a';
+            ctx.fillRect(ix + 4, iy + 14, 24, 16);
+            ctx.fillStyle = '#e63946';
+            ctx.fillRect(ix + 8, iy + 10, 7, 7);
+            ctx.fillRect(ix + 18, iy + 16, 7, 7);
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(ix + 12, iy + 22, 6, 6);
+        } else if (type === 'SHRINE') {
+            ctx.fillStyle = '#6b4c30';
+            ctx.fillRect(ix + 6, iy + 6, 20, 24);
+            ctx.fillStyle = '#f2e8cf';
+            ctx.fillRect(ix + 9, iy + 9, 14, 16);
+            ctx.fillStyle = '#e63946';
+            ctx.fillRect(ix + 12, iy + 13, 8, 8);
+        } else if (type === 'DIRECTIONS') {
+            ctx.fillStyle = '#f2e8cf';
+            ctx.fillRect(ix + 4, iy + 6, 24, 22);
+            ctx.fillStyle = '#38663a';
+            ctx.fillRect(ix + 8, iy + 10, 16, 14);
+            ctx.fillStyle = '#e63946';
+            ctx.fillRect(ix + 14, iy + 14, 5, 5);
         }
     }
 
     /**
-     * NEU: Rot-weiß markierter Wanderweg-Pfosten alle 500 Meter
-     */
-    private drawTrailBlazePost(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number) {
-        ctx.fillStyle = '#3d271d';
-        ctx.fillRect(sx - Math.floor(P / 2), y - P * 5, P, P * 5);
-        // Rot-weißes Wanderzeichen
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(sx - Math.floor(P / 2), y - P * 4, P, P * 2);
-        ctx.fillStyle = '#e63946';
-        ctx.fillRect(sx - Math.floor(P / 2), y - P * 3, P, P);
-    }
-
-    /**
-     * NEU: Belebter Start-Torbogen bei 0.00 KM mit winkenden Helfenden & Wimpeln!
+     * Belebter Start-Torbogen bei 0.00 KM mit winkenden Helfenden & Wimpeln!
      */
     private drawPixelStartArch(ctx: CanvasRenderingContext2D, centerWx: number, sx: number, y: number, P: number, rawBaseHeight: number) {
         // Startmatte am Boden
@@ -1127,10 +1251,9 @@ export class Terrain {
         ctx.fillRect(sx - P * 9, y - P * 20, P * 2, P * 20);
         ctx.fillRect(sx + P * 8, y - P * 20, P * 2, P * 20);
 
-        // Start-Banner oben (dynamisch an Textbreite angepasst!)
+        // Start-Banner oben (dynamisch an Pixel-Textbreite angepasst!)
         const startLabel = '★ START • VIEL ERFOLG! ★';
-        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
-        const startTextW = ctx.measureText(startLabel).width;
+        const startTextW = PixelFont.measureText(startLabel, { pixelSize: 2, bold: true }).width;
         const bw = Math.max(P * 23, Math.ceil(startTextW) + 40);
         const bx = sx - Math.floor(bw / 2);
         const by = y - P * 24;
@@ -1144,9 +1267,12 @@ export class Terrain {
         ctx.fillRect(bx, by, 4, bh);
         ctx.fillRect(bx + bw - 4, by, 4, bh);
 
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffd166';
-        ctx.fillText(startLabel, sx, by + P * 4 + 4);
+        PixelFont.drawText(ctx, startLabel, sx, by + Math.floor((bh - 20) / 2), {
+            pixelSize: 2,
+            bold: true,
+            color: '#ffd166',
+            align: 'center'
+        });
 
         // Zwei winkende Helfende links neben dem Startbogen
         const wave = Math.floor(Date.now() / 240) % 2;
@@ -1223,10 +1349,9 @@ export class Terrain {
             ctx.fillRect(sx - P * 16, y - P * 22, P * 34, P * 22);
         }
 
-        // 4. Großes Finisher-Hauptbanner oben + wehende Fahnen (Breite dynamisch am Text gemessen!)
+        // 4. Großes Finisher-Hauptbanner oben + wehende Fahnen (Breite dynamisch am Pixel-Text gemessen!)
         const finishLabel = '★ ZIEL • FINISHER ★';
-        ctx.font = '900 28px system-ui, -apple-system, sans-serif';
-        const finishTextW = ctx.measureText(finishLabel).width;
+        const finishTextW = PixelFont.measureText(finishLabel, { pixelSize: 3, bold: true }).width;
         const bw = Math.max(P * 27, Math.ceil(finishTextW) + 52);
         const bx = sx - Math.floor(bw / 2);
         const by = y - P * 29;
@@ -1248,9 +1373,12 @@ export class Terrain {
         ctx.fillRect(bx, by, 5, bh);
         ctx.fillRect(bx + bw - 5, by, 5, bh);
 
-        ctx.fillStyle = '#ffd166';
-        ctx.textAlign = 'center';
-        ctx.fillText(finishLabel, sx, by + P * 6);
+        PixelFont.drawText(ctx, finishLabel, sx, by + Math.floor((bh - 30) / 2) + 2, {
+            pixelSize: 3,
+            bold: true,
+            color: '#ffd166',
+            align: 'center'
+        });
 
         this.pendingFloatingTexts.push({
             x: sx,
@@ -1386,9 +1514,10 @@ export class Terrain {
     }
 
     private queueNpcCard(npc: HikerNPC, px: number, anchorY: number, absDist: number, player?: Player) {
-        const iconType =
+        const iconType: ForegroundCardData['iconType'] =
             npc.needType === 'NEED_PLASTER' ? 'PLASTER' :
-                npc.needType === 'NEED_SNACK' ? 'SNACK' : 'WATER';
+                npc.needType === 'NEED_SNACK' ? 'SNACK' :
+                    npc.needType === 'NEED_DIRECTIONS' ? 'DIRECTIONS' : 'WATER';
 
         if (npc.interacted) {
             this.pendingCards.push({
@@ -1443,9 +1572,15 @@ export class Terrain {
                 line2Text = c <= 0
                     ? `Vorrat leer (${wpShort})`
                     : (c === 1
-                        ? `⚠️ LETZTER SCHLUCK! (${wpShort}) ➔ +4% MAX & FLOW`
-                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`);
+                        ? `⚠️ LETZTER SCHLUCK! (${wpShort}) ➔ +4% MAX & +15 TP`
+                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & +15 TP`);
                 line2Col = c <= 1 ? '#ff6b5b' : '#7cd1ff';
+            } else if (npc.needType === 'NEED_DIRECTIONS') {
+                line1Text = '[LEERTASTE] WEG WEISEN (GRATIS)';
+                line1Col = '#ffffff';
+                borderCol = '#a3d977';
+                line2Text = 'Kurzer Tipp auf der Karte ➔ FLOW & +15 TP KARMA';
+                line2Col = '#a3d977';
             }
         }
 
@@ -1614,18 +1749,34 @@ export class Terrain {
             color: '#a3d977'
         });
 
+        // Süßer kleiner Hütten-Hund links an der Bank, der schwanzwedelnd begrüßt!
+        const tailWag = animStep === 0 ? -P : 0;
+        const dogX = leftBenchSx + P * 12;
+        const dogY = leftY;
+        ctx.fillStyle = '#a86b38';
+        ctx.fillRect(dogX, dogY - P * 2, P * 3, P);
+        ctx.fillRect(dogX, dogY - P, P, P);
+        ctx.fillRect(dogX + P * 2, dogY - P, P, P);
+        ctx.fillStyle = '#d49a5a';
+        ctx.fillRect(dogX + P * 2, dogY - P * 3, P * 2, P * 2);
+        ctx.fillStyle = '#5c3824';
+        ctx.fillRect(dogX - P, dogY - P * 2 + tailWag, P, P);
+        ctx.fillRect(dogX + P * 2, dogY - P * 3, P, P);
+
         const label = `VP ${vpNum} (${km} KM)`;
-        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
-        const labelW = Math.max(P * 20, Math.ceil(ctx.measureText(label).width) + 32);
+        const labelW = Math.max(P * 20, Math.ceil(PixelFont.measureText(label, { pixelSize: 2, bold: true }).width) + 32);
         const labelX = sx - Math.floor(labelW / 2);
         ctx.fillStyle = '#090d0b';
         ctx.fillRect(labelX, by - P * 5, labelW, P * 5);
         ctx.fillStyle = '#ffd166';
         ctx.fillRect(labelX, by - P * 5, labelW, 4);
 
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffd166';
-        ctx.fillText(label, sx, by - P - 2);
+        PixelFont.drawText(ctx, label, sx, by - P * 5 + Math.floor((P * 5 - 20) / 2) + 2, {
+            pixelSize: 2,
+            bold: true,
+            color: '#ffd166',
+            align: 'center'
+        });
     }
 
     private drawFleeingWildlife(
@@ -1636,20 +1787,32 @@ export class Terrain {
         signedDx: number,
         sector: number,
         dtScale: number,
-        soundManager?: SoundManager
+        soundManager?: SoundManager,
+        player?: Player
     ) {
         let state = this.wildlifeStates.get(sector);
         if (!state) {
             const sRoll = this.hash(sector * 13.7);
             const species = this.level >= 25 && sRoll > 0.5 ? 'IBEX' : (sRoll < 0.45 ? 'RABBIT' : 'DEER');
-            state = { fleeOffset: 0, isFleeing: false, species };
+            state = { fleeOffset: 0, isFleeing: false, species, spotted: false };
             this.wildlifeStates.set(sector, state);
         }
 
-        if (signedDx < 145 && signedDx > -60 && !state.isFleeing) {
+        if (signedDx < 220 && signedDx > -100 && !state.spotted) {
+            state.spotted = true;
+            player?.recordWildlifeSpot();
+        }
+
+        if (signedDx < 165 && signedDx > -70 && !state.isFleeing) {
             state.isFleeing = true;
             if (soundManager) {
-                soundManager.playLeafRustle(0.35);
+                const pan = Math.max(-0.8, Math.min(0.8, signedDx / 250));
+                soundManager.playLeafRustle(pan);
+                if (state.species === 'RABBIT') {
+                    soundManager.playRabbitHop(pan);
+                } else {
+                    soundManager.playDeerAlert(pan, state.species === 'IBEX');
+                }
             }
         }
 
@@ -1756,7 +1919,7 @@ export class Terrain {
                 borderCol: collected ? '#8cb369' : '#7cd1ff',
                 line1Text: collected ? '✓ BERGQUELLE GENUTZT!' : '[LEERTASTE] BERGQUELLE',
                 line1Col: '#ffffff',
-                line2Text: '+8% KRAFT  •  +1 WASSERFLASCHE',
+                line2Text: '+5% KRAFT • +1 WASSER • +10 TP',
                 line2Col: collected ? '#a3d977' : '#7cd1ff'
             });
         }
@@ -1788,7 +1951,7 @@ export class Terrain {
                 borderCol: '#ffd166',
                 line1Text: collected ? '★ GIPFEL-FLOW AKTIV!' : '[LEERTASTE] GIPFELKREUZ',
                 line1Col: '#ffd166',
-                line2Text: '+7% KRAFT  •  1.0 KM SPAR-MODUS',
+                line2Text: '+4% KRAFT • 600M FLOW • +10 TP',
                 line2Col: '#a3d977'
             });
         }
@@ -1832,8 +1995,223 @@ export class Terrain {
                 borderCol: collected ? '#8cb369' : '#7cd1ff',
                 line1Text: collected ? '★ SEE-FRISCHE AKTIV!' : '[LEERTASTE] BERGSEE-RAST',
                 line1Col: '#ffffff',
-                line2Text: '+7% KRAFT  •  0.9 KM FLOW-BOOST',
+                line2Text: '+4% KRAFT • 500M FLOW • +10 TP',
                 line2Col: collected ? '#a3d977' : '#7cd1ff'
+            });
+        }
+    }
+
+    /**
+     * NEU: Süßer Waldbeeren-Strauch am Wegesrand (+8% Kraft & +5 TP Entdecker-Bonus)
+     */
+    private drawBerryPatch(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, absDist: number, sector: number) {
+        const collected = this.collectedSpots.has(sector);
+        ctx.fillStyle = '#17331e';
+        ctx.fillRect(sx - P * 3, y - P * 3, P * 7, P * 3);
+        ctx.fillStyle = '#2d5938';
+        ctx.fillRect(sx - P * 2, y - P * 4, P * 5, P * 3);
+
+        if (!collected) {
+            ctx.fillStyle = '#e63946';
+            ctx.fillRect(sx - P * 2, y - P * 3, P, P);
+            ctx.fillRect(sx, y - P * 4, P, P);
+            ctx.fillRect(sx + P * 2, y - P * 2, P, P);
+            ctx.fillStyle = '#ff99ac';
+            ctx.fillRect(sx - P, y - P * 2, P, P);
+        }
+
+        if (absDist < 190) {
+            this.pendingCards.push({
+                anchorX: sx,
+                anchorY: y - P * 6,
+                distToPlayer: absDist,
+                iconType: 'BERRY',
+                borderCol: collected ? '#8cb369' : '#ff6b7a',
+                line1Text: collected ? '✓ WALDBEEREN GENASCHT!' : '[LEERTASTE] WALDBEEREN NASCHEN',
+                line1Col: '#ffffff',
+                line2Text: '+4% KRAFT • +5 TP ENTDECKER-BONUS',
+                line2Col: collected ? '#a3d977' : '#ffd166'
+            });
+        }
+    }
+
+    /**
+     * NEU: Urige Wander-Stempelstelle / Gipfelbuch-Häuschen (+10% Kraft, Flow & +10 TP)
+     */
+    private drawTrailShrine(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, absDist: number, sector: number) {
+        const collected = this.collectedSpots.has(sector);
+        ctx.fillStyle = '#3d271d';
+        ctx.fillRect(sx - Math.floor(P / 2), y - P * 6, P, P * 6);
+        ctx.fillStyle = '#5c4028';
+        ctx.fillRect(sx - P * 2, y - P * 10, P * 4, P * 4);
+        ctx.fillStyle = '#2b1b12';
+        ctx.fillRect(sx - P * 3, y - P * 11, P * 6, P * 2);
+        ctx.fillStyle = collected ? '#a3d977' : '#ffd166';
+        ctx.fillRect(sx - P, y - P * 9, P * 2, P * 2);
+
+        if (absDist < 190) {
+            this.pendingCards.push({
+                anchorX: sx,
+                anchorY: y - P * 12,
+                distToPlayer: absDist,
+                iconType: 'SHRINE',
+                borderCol: collected ? '#8cb369' : '#ffd166',
+                line1Text: collected ? '✓ WANDERSTEMPEL IM PASS!' : '[LEERTASTE] WANDER-STEMPEL',
+                line1Col: '#ffd166',
+                line2Text: '+5% KRAFT • 400M FLOW • +10 TP',
+                line2Col: '#a3d977'
+            });
+        }
+    }
+
+    /**
+     * NEU: Waldkauz im alten Baum (leuchtende Augen in Dämmerung/Nacht & leiser Ruf)
+     */
+    private drawOwlTree(
+        ctx: CanvasRenderingContext2D,
+        sx: number,
+        y: number,
+        P: number,
+        signedDx: number,
+        sector: number,
+        nightFactor: number,
+        soundManager?: SoundManager,
+        player?: Player
+    ) {
+        const treeH = P * 14;
+        ctx.fillStyle = '#291c15';
+        ctx.fillRect(sx - P, y - treeH, P * 3, treeH);
+        ctx.fillStyle = '#163020';
+        ctx.fillRect(sx - P * 5, y - treeH - P * 4, P * 11, P * 6);
+        ctx.fillStyle = '#24472c';
+        ctx.fillRect(sx - P * 3, y - treeH - P * 8, P * 7, P * 5);
+
+        // Kleine Eule sitzt auf einem Seitenast
+        const owlX = sx + P * 2;
+        const owlY = y - treeH + P * 2;
+        ctx.fillStyle = '#6b4c30';
+        ctx.fillRect(owlX, owlY - P * 3, P * 2, P * 3);
+        ctx.fillStyle = '#9c7350';
+        ctx.fillRect(owlX, owlY - P * 2, P * 2, P);
+        ctx.fillStyle = nightFactor > 0.25 ? '#ffd166' : '#f2e8cf';
+        ctx.fillRect(owlX, owlY - P * 3, Math.max(2, Math.floor(P * 0.45)), Math.max(2, Math.floor(P * 0.45)));
+        ctx.fillRect(owlX + P, owlY - P * 3, Math.max(2, Math.floor(P * 0.45)), Math.max(2, Math.floor(P * 0.45)));
+
+        if (Math.abs(signedDx) < 220 && !this.triggeredSpots.has(sector)) {
+            this.triggeredSpots.add(sector);
+            player?.recordWildlifeSpot();
+            if (soundManager) {
+                soundManager.playOwlHoot(Math.max(-0.8, Math.min(0.8, signedDx / 250)));
+            }
+        }
+        if (Math.abs(signedDx) < 200) {
+            this.pendingFloatingTexts.push({
+                x: owlX + P,
+                y: owlY - P * 4,
+                text: '🦉 Huhu!',
+                color: '#ffd166'
+            });
+        }
+    }
+
+    /**
+     * NEU: Flinkes Eichhörnchen am Baumstamm
+     */
+    private drawSquirrelTree(
+        ctx: CanvasRenderingContext2D,
+        sx: number,
+        y: number,
+        P: number,
+        signedDx: number,
+        sector: number,
+        soundManager?: SoundManager,
+        player?: Player
+    ) {
+        const treeH = P * 12;
+        ctx.fillStyle = '#332218';
+        ctx.fillRect(sx - P, y - treeH, P * 2, treeH);
+        ctx.fillStyle = '#1b3b28';
+        ctx.fillRect(sx - P * 4, y - treeH - P * 3, P * 8, P * 5);
+
+        const near = signedDx < 200 && signedDx > -120;
+        if (near && !this.triggeredSpots.has(sector)) {
+            this.triggeredSpots.add(sector);
+            player?.recordWildlifeSpot();
+            if (soundManager) {
+                const pan = Math.max(-0.8, Math.min(0.8, signedDx / 250));
+                soundManager.playLeafRustle(pan);
+                soundManager.playSquirrelChatter(pan);
+            }
+        }
+
+        const climb = near ? Math.min(P * 7, Math.max(0, Math.floor((200 - signedDx) * 0.35))) : 0;
+        const sqY = y - P * 2 - climb;
+        ctx.fillStyle = '#c45b28';
+        ctx.fillRect(sx + P, sqY - P * 2, P, P * 2);
+        ctx.fillStyle = '#d97a41';
+        ctx.fillRect(sx + P * 2, sqY - P * 2, P, P);
+
+        if (near && climb > P * 2) {
+            this.pendingFloatingTexts.push({
+                x: sx + P,
+                y: sqY - P * 3,
+                text: '🐿️ Husch!',
+                color: '#f4a261'
+            });
+        }
+    }
+
+    /**
+     * Buntspecht klopft rhythmisch am Baumstamm (visuell + authentisches Klopfen)
+     */
+    private drawWoodpeckerTree(
+        ctx: CanvasRenderingContext2D,
+        sx: number,
+        y: number,
+        P: number,
+        signedDx: number,
+        sector: number,
+        soundManager?: SoundManager,
+        player?: Player
+    ) {
+        const treeH = P * 14;
+        ctx.fillStyle = '#2d1e17';
+        ctx.fillRect(sx - P, y - treeH, P * 3, treeH);
+        ctx.fillStyle = '#183824';
+        ctx.fillRect(sx - P * 5, y - treeH - P * 4, P * 11, P * 6);
+        ctx.fillStyle = '#244d30';
+        ctx.fillRect(sx - P * 3, y - treeH - P * 8, P * 7, P * 5);
+
+        const peckPhase = Math.floor(Date.now() / 85) % 4;
+        const peckTilt = peckPhase === 0 ? Math.floor(P * 0.45) : 0;
+        const birdX = sx - P * 3 + peckTilt;
+        const birdY = y - P * 8;
+
+        // Körper (schwarz-weiß) + rote Kopfplatte
+        ctx.fillStyle = '#161b1e';
+        ctx.fillRect(birdX, birdY - P * 2, P * 2, P * 2);
+        ctx.fillStyle = '#f2f5f7';
+        ctx.fillRect(birdX, birdY - P, P, P);
+        ctx.fillStyle = '#d93829';
+        ctx.fillRect(birdX + P, birdY - P * 3, P, P);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(birdX + P * 2, birdY - P * 2, Math.max(2, Math.floor(P * 0.6)), Math.max(2, Math.floor(P * 0.35)));
+
+        const near = Math.abs(signedDx) < 250;
+        if (near && !this.triggeredSpots.has(sector)) {
+            this.triggeredSpots.add(sector);
+            player?.recordWildlifeSpot();
+            if (soundManager) {
+                soundManager.playWoodpeckerTap(Math.max(-0.8, Math.min(0.8, signedDx / 250)), 1.0);
+            }
+        }
+
+        if (near && Math.abs(signedDx) < 190) {
+            this.pendingFloatingTexts.push({
+                x: sx,
+                y: birdY - P * 4,
+                text: '🐦 Tock-tock!',
+                color: '#f4a261'
             });
         }
     }
@@ -2031,8 +2409,7 @@ export class Terrain {
         ctx.fillRect(sx - P, y - P * 10, P * 2, P * 10);
 
         const label = `${km} KM`;
-        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
-        const bw = Math.max(P * 12, Math.ceil(ctx.measureText(label).width) + 24);
+        const bw = Math.max(P * 12, Math.ceil(PixelFont.measureText(label, { pixelSize: 2, bold: true }).width) + 28);
         const bx = sx - Math.floor(bw / 2);
         const by = y - P * 16;
         const bh = P * 6;
@@ -2048,8 +2425,11 @@ export class Terrain {
         ctx.fillRect(bx, by, 3, bh);
         ctx.fillRect(bx + bw - 3, by, 3, bh);
 
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(label, sx, by + P * 4 + 2);
+        PixelFont.drawText(ctx, label, sx, by + Math.floor((bh - 20) / 2) + 2, {
+            pixelSize: 2,
+            bold: true,
+            color: '#ffffff',
+            align: 'center'
+        });
     }
 }

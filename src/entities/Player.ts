@@ -58,7 +58,7 @@ export function savePlayerUpgrades(u: PlayerUpgrades) {
 
 export function getUpgradeCost(currentLevel: number): number {
     const lvl = Math.max(1, currentLevel);
-    return Math.round(150 * Math.pow(1.22, lvl - 1) + (lvl - 1) * 50);
+    return Math.round(150 * Math.pow(1.20, lvl - 1) + (lvl - 1) * 45);
 }
 
 /**
@@ -218,7 +218,14 @@ export class Player {
     public totalElevationGainMeters = 0;
 
     public heartRate = 78;
+    public maxHeartRate = 78;
     public heartPhase = 0;
+
+    public karmaHelpsCount = 0;
+    public karmaBonusTp = 0;
+    public discoveriesCount = 0;
+    public discoveryBonusTp = 0;
+    public wildlifeSpottedCount = 0;
 
     public appearance: PlayerAppearance;
     public upgrades: PlayerUpgrades;
@@ -263,9 +270,9 @@ export class Player {
     }
 
     private applyUpgradeInventoryBonuses() {
-        this.snackCharges = this.upgrades.packLevel >= 6 ? 3 : (this.upgrades.packLevel >= 3 ? 2 : 1);
-        this.waterCharges = this.upgrades.packLevel >= 4 ? 3 : 2;
-        this.plasterCharges = this.upgrades.shoeLevel >= 4 ? 2 : 1;
+        this.snackCharges = this.upgrades.packLevel >= 9 ? 3 : (this.upgrades.packLevel >= 4 ? 2 : 1);
+        this.waterCharges = this.upgrades.packLevel >= 6 ? 3 : 2;
+        this.plasterCharges = this.upgrades.shoeLevel >= 5 ? 2 : 1;
     }
 
     public reloadAppearance() {
@@ -280,13 +287,13 @@ export class Player {
     }
 
     public getTrainedRangeKm(): number {
-        const stageBase = 15 + (this.level - 1) * 1.38;
-        const cardioBonus = (this.upgrades.cardioLevel - 1) * 4.5;
+        const stageBase = 13.5 + (this.level - 1) * 1.32;
+        const cardioBonus = (this.upgrades.cardioLevel - 1) * 2.5;
         return stageBase + cardioBonus;
     }
 
     public getPaceKmH(): number {
-        const shoeSpeedBonus = 1.0 + Math.min(0.14, (this.upgrades.shoeLevel - 1) * 0.008);
+        const shoeSpeedBonus = 1.0 + Math.min(0.09, (this.upgrades.shoeLevel - 1) * 0.005);
         return Math.max(1.4, this.currentSpeed * 5.35 * shoeSpeedBonus);
     }
 
@@ -325,9 +332,35 @@ export class Player {
         return { x: px, y: groundY - bob - P * 17 };
     }
 
-    public showKmSplitPopup(km: number, splitMinutes: number, splitSeconds: number) {
+    public recordKarmaHelp(tpBonus = 15) {
+        this.karmaHelpsCount++;
+        this.karmaBonusTp += tpBonus;
+    }
+
+    public recordDiscovery(tpBonus = 10) {
+        this.discoveriesCount++;
+        this.discoveryBonusTp += tpBonus;
+    }
+
+    public recordWildlifeSpot() {
+        this.wildlifeSpottedCount++;
+    }
+
+    public notifyRainbowBonus() {
+        this.addStamina(5);
+        this.mentalSlumpMeters = 0;
+        this.discoveryBonusTp += 10;
+        this.discoveriesCount++;
+        this.spawnActionFeedback('BOOST', '🌈 REGENBOGEN! +5% KRAFT & +10 TP!', '#ffd166', ['#ff595e', '#ffca3a', '#8ac926', '#1982c4']);
+    }
+
+    public notifySimple(text: string, color: string, duration = 2.8) {
+        this.addNotification(text, color, duration);
+    }
+
+    public showKmSplitPopup(km: number, paceMinutes: number, paceSeconds: number) {
         const pad = (n: number) => n.toString().padStart(2, '0');
-        this.addNotification(`⏱️ KM ${km}: ${splitMinutes}:${pad(splitSeconds)} MIN (+5 TP)`, '#a3d977', 2.8);
+        this.addNotification(`⏱️ ZWISCHENZEIT ${km} KM: ${paceMinutes}:${pad(paceSeconds)}/KM (+25 TP)`, '#a3d977', 3.0);
     }
 
     private spawnActionFeedback(
@@ -365,19 +398,19 @@ export class Player {
     public useWater(): boolean {
         if (this.waterCharges <= 0 || this.stamina >= this.maxStaminaCap - 1) return false;
         this.waterCharges--;
-        this.addStamina(14);
-        this.heartRate = Math.max(70, this.heartRate - 10);
+        this.addStamina(11);
+        this.heartRate = Math.max(70, this.heartRate - 8);
         if (this.thermalBalance > 0) this.thermalBalance = Math.max(0, this.thermalBalance - 35);
-        this.spawnActionFeedback('DRINK', '+14% WASSER!', '#7cd1ff', ['#4da6ff', '#a6e1ff', '#ffffff']);
+        this.spawnActionFeedback('DRINK', '+11% WASSER!', '#7cd1ff', ['#4da6ff', '#a6e1ff', '#ffffff']);
         return true;
     }
 
     public useSnack(): boolean {
         if (this.snackCharges <= 0) return false;
         this.snackCharges--;
-        this.addStamina(20);
-        this.flowMetersTotal = Math.max(this.flowMetersRemaining, 550);
-        this.flowMetersRemaining = Math.min(2000, this.flowMetersRemaining + 550);
+        this.addStamina(15);
+        this.flowMetersTotal = Math.max(this.flowMetersRemaining, 400);
+        this.flowMetersRemaining = Math.min(1500, this.flowMetersRemaining + 400);
 
         const curedSlump = this.mentalSlumpMeters > 0;
         this.mentalSlumpMeters = 0;
@@ -385,7 +418,7 @@ export class Player {
 
         this.spawnActionFeedback(
             'EAT',
-            curedSlump ? 'TIEF ÜBERWUNDEN (+20%)!' : '+20% RIEGEL & POWER!',
+            curedSlump ? 'TIEF ÜBERWUNDEN (+15%)!' : '+15% RIEGEL & FLOW!',
             '#ffd166',
             ['#e09f3e', '#ffd166', '#d67438']
         );
@@ -468,7 +501,7 @@ export class Player {
         });
         this.breathPuffs = this.breathPuffs.filter(bp => bp.alpha > 0.02);
 
-        const weatherResist = Math.max(0.45, 1.0 - (this.upgrades.weatherLevel - 1) * 0.038);
+        const weatherResist = Math.max(0.52, 1.0 - (this.upgrades.weatherLevel - 1) * 0.030);
         const isWetWeather = weather === 'RAIN' || weather === 'STORM';
         if (isWetWeather && !this.isWearingRainJacket) {
             const chillRate = (weather === 'STORM' ? 6.0 : 3.8) * weatherResist;
@@ -497,8 +530,8 @@ export class Player {
         }
 
         const fitnessBpmDiscount =
-            Math.min(10, (this.level - 1) * 0.12) +
-            Math.min(16, (this.upgrades.cardioLevel - 1) * 1.15);
+            Math.min(6, (this.level - 1) * 0.08) +
+            Math.min(11, (this.upgrades.cardioLevel - 1) * 0.75);
 
         let targetBpm = 62 + Math.pow(this.targetEffort, 1.35) * 68 - fitnessBpmDiscount;
 
@@ -519,6 +552,7 @@ export class Player {
 
         const bpmAdjustRate = targetBpm > this.heartRate ? 0.24 : 0.20;
         this.heartRate += (targetBpm - this.heartRate) * Math.min(1, dtSeconds * bpmAdjustRate * 2.2);
+        this.maxHeartRate = Math.max(this.maxHeartRate, Math.round(this.heartRate));
 
         const prevBeatCount = Math.floor(this.heartPhase / (Math.PI * 2));
         this.heartPhase += (this.heartRate / 60) * Math.PI * 2 * dtSeconds;
@@ -539,7 +573,7 @@ export class Player {
         if (this.isChilled) conditionSpeedMult *= 0.86;
         if (this.isOverheated) conditionSpeedMult *= 0.90;
 
-        const shoeSpeedMult = 1.0 + Math.min(0.12, (this.upgrades.shoeLevel - 1) * 0.007);
+        const shoeSpeedMult = 1.0 + Math.min(0.09, (this.upgrades.shoeLevel - 1) * 0.005);
         const effortMultiplier = (0.58 + (this.targetEffort * 0.46)) * conditionSpeedMult * shoeSpeedMult;
         const slopePenalty = Math.max(-0.22, this.currentSlope * GAME_CONFIG.player.slopeInfluence);
         const newSpeed = (GAME_CONFIG.player.baseSpeed * effortMultiplier) - slopePenalty;
@@ -581,7 +615,7 @@ export class Player {
             }
 
             if (!this.hasBlister && this.blisterImmunityMeters <= 0 && totalDistMetersWalked > 1200) {
-                const shoeFrictionDiscount = Math.max(0.42, 1.0 - (this.upgrades.shoeLevel - 1) * 0.042);
+                const shoeFrictionDiscount = Math.max(0.50, 1.0 - (this.upgrades.shoeLevel - 1) * 0.032);
                 let frictionPerMeter = 0.0075 * shoeFrictionDiscount;
 
                 if (isWetWeather && !this.isWearingRainJacket) frictionPerMeter *= 3.2;
@@ -621,9 +655,9 @@ export class Player {
                 }
             }
 
-            const stageStepDiscount = Math.min(0.24, (this.level - 1) * 0.003);
-            const packStepDiscount = Math.min(0.28, (this.upgrades.packLevel - 1) * 0.02);
-            const levelEfficiency = Math.max(0.50, 1.0 - stageStepDiscount - packStepDiscount);
+            const stageStepDiscount = Math.min(0.16, (this.level - 1) * 0.002);
+            const packStepDiscount = Math.min(0.20, (this.upgrades.packLevel - 1) * 0.014);
+            const levelEfficiency = Math.max(0.66, 1.0 - stageStepDiscount - packStepDiscount);
             const flowSave = hasFlow ? 0.62 : 1.0;
 
             let penaltyMult = 1.0;
@@ -646,7 +680,7 @@ export class Player {
                     const recoveryBell = (d * (10.0 - d)) / 25.0;
                     if (noCrisis && this.targetEffort <= 0.90 && this.heartRate < 155) {
                         const effortFactor = Math.max(0.25, 1.15 - this.targetEffort * 0.85);
-                        const maxDownhillRecovery = 0.020 * (1 + (this.upgrades.weatherLevel - 1) * 0.03);
+                        const maxDownhillRecovery = 0.015 * (1 + (this.upgrades.weatherLevel - 1) * 0.02);
                         const recovery = maxDownhillRecovery * recoveryBell * effortFactor * dtScale;
                         this.addStamina(recovery);
                     } else {
@@ -662,13 +696,13 @@ export class Player {
                 const canRecoverOnFlat = this.targetEffort <= 0.50 && this.currentSlope <= 1.5 && noCrisis && this.heartRate < 135;
 
                 if (canRecoverOnFlat) {
-                    const flatRecovery = 0.010 * (0.55 - this.targetEffort) * dtScale;
+                    const flatRecovery = 0.007 * (0.55 - this.targetEffort) * dtScale;
                     this.addStamina(flatRecovery);
                 } else {
                     let drain = flatDrain;
                     if (this.currentSlope > 0) {
                         const clampedSlope = Math.min(24, this.currentSlope);
-                        const uphillDrain = (clampedSlope * 0.00145) * Math.pow(this.targetEffort, 2.35);
+                        const uphillDrain = (clampedSlope * 0.00175) * Math.pow(this.targetEffort, 2.35);
                         drain += uphillDrain;
                     }
                     this.stamina = Math.max(0, this.stamina - (drain * levelEfficiency * flowSave * penaltyMult * dtScale));

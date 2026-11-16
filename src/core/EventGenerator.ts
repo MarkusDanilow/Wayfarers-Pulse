@@ -70,7 +70,7 @@ export class EventGenerator {
         const distanceKm = Math.round(12 + (lvl - 1) * 1.39);
         const elevationHm = Terrain.calculateStageElevationHm(lvl, distanceKm);
 
-        const reqSpeedKmH = 3.72;
+        const reqSpeedKmH = 3.95;
         const vpBufferHours = Math.floor(distanceKm / 10) * 0.25 + 0.25;
         const rawHours = (distanceKm / reqSpeedKmH) + vpBufferHours;
         const quarterHours = Math.ceil(rawHours * 4) / 4;
@@ -98,8 +98,8 @@ export class EventGenerator {
 
     public static calculateStars(elapsedSeconds: number, maxTimeSeconds: number): 1 | 2 | 3 {
         const timeRatio = elapsedSeconds / Math.max(1, maxTimeSeconds);
-        if (timeRatio <= 0.85) return 3;
-        if (timeRatio <= 0.92) return 2;
+        if (timeRatio <= 0.72) return 3;
+        if (timeRatio <= 0.86) return 2;
         return 1;
     }
 
@@ -113,7 +113,7 @@ export class EventGenerator {
             suffixes = this.TIER4_SUFFIX;
         } else if (level >= 35) {
             prefixes = this.TIER3_PREFIX;
-            suffixes = this.TIER4_SUFFIX;
+            suffixes = this.TIER3_SUFFIX;
         } else if (level >= 13) {
             prefixes = this.TIER2_PREFIX;
             suffixes = this.TIER2_SUFFIX;

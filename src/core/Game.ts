@@ -2,8 +2,21 @@ import { Terrain } from '../entities/Terrain';
 import { Player } from '../entities/Player';
 import { Atmosphere } from '../entities/Atmosphere';
 import { HUD } from '../ui/HUD';
-import { GAME_CONFIG } from '../config';
+import { GAME_CONFIG, PIXEL_UI_FONT } from '../config';
 import { SoundManager } from './SoundManager';
+
+export interface GameOverStats {
+    distanceKm: number;
+    elapsedSeconds: number;
+    elevationHm: number;
+    karmaCount: number;
+    karmaTp: number;
+    discoveryCount: number;
+    discoveryTp: number;
+    wildlifeCount: number;
+    maxHeartRate: number;
+    reason: 'EXHAUSTED' | 'TIMEOUT' | 'FINISHED';
+}
 
 const STORAGE_KEY_SEEN_TIPS = 'wanderer_seen_coach_tips_v2';
 
@@ -50,7 +63,7 @@ export class Game {
     private isCoachPopupOpen = false;
     private coachOpenedTimestamp = 0;
 
-    public onGameOver?: (stats: { distanceKm: number, elapsedSeconds: number, reason: 'EXHAUSTED' | 'TIMEOUT' | 'FINISHED' }) => void;
+    public onGameOver?: (stats: GameOverStats) => void;
 
     constructor(canvasId: string, playerLevel = 1) {
         this.canvas = document.getElementById(canvasId) as HTMLCanvasElement;
@@ -113,69 +126,64 @@ export class Game {
 
         uiLayer.innerHTML = `
             <div class="menu-backdrop" style="z-index: 40; background: rgba(0, 0, 0, 0.78);">
-                <div style="
+                <div class="pixel-panel" style="
                     background: #090d0b;
                     border: 4px solid ${tip.borderCol};
-                    border-radius: 16px;
                     max-width: 680px;
                     width: 94%;
-                    padding: 32px 36px;
+                    padding: 30px 34px;
                     text-align: left;
-                    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-                    box-shadow: 0 24px 60px rgba(0,0,0,0.95);
+                    font-family: ${PIXEL_UI_FONT};
                 ">
-                    <!-- KOPFZEILE: Großes Icon + 32px Titel -->
-                    <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 24px;">
-                        <div style="
-                            font-size: 46px;
+                    <!-- KOPFZEILE: Großes Icon + Pixel-Titel -->
+                    <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 22px;">
+                        <div class="pixel-panel" style="
+                            font-size: 44px;
                             background: #141c18;
                             border: 3px solid ${tip.borderCol};
-                            border-radius: 14px;
-                            width: 78px;
-                            height: 78px;
+                            width: 76px;
+                            height: 76px;
                             display: flex;
                             align-items: center;
                             justify-content: center;
                             flex-shrink: 0;
                         ">${tip.icon}</div>
                         <div>
-                            <div style="font-size: 16px; font-weight: 900; color: ${tip.borderCol}; letter-spacing: 1.5px; text-transform: uppercase;">
+                            <div style="font-size: 16px; font-weight: 700; color: ${tip.borderCol}; letter-spacing: 1.5px; text-transform: uppercase;">
                                 🧭 WANDER-COACH
                             </div>
-                            <div style="font-size: 32px; font-weight: 900; color: #ffffff; line-height: 1.15; margin-top: 4px;">
+                            <div style="font-size: 30px; font-weight: 700; color: #ffffff; line-height: 1.15; margin-top: 4px;">
                                 ${tip.title}
                             </div>
                         </div>
                     </div>
 
-                    <!-- 2 KURZE, KONTRASTSTARKE KERN-FAKTEN (22px, Reinweiß!) -->
-                    <div style="
+                    <!-- 2 KURZE, KONTRASTSTARKE KERN-FAKTEN -->
+                    <div class="pixel-panel" style="
                         background: #121a16;
-                        border: 2px solid rgba(255,255,255,0.15);
-                        border-radius: 12px;
-                        padding: 20px 24px;
-                        margin-bottom: 20px;
+                        border: 2px solid rgba(255,255,255,0.2);
+                        padding: 18px 22px;
+                        margin-bottom: 18px;
                         display: flex;
                         flex-direction: column;
-                        gap: 14px;
+                        gap: 12px;
                     ">
-                        <div style="font-size: 22px; font-weight: 800; color: #ffffff; line-height: 1.35;">
+                        <div style="font-size: 21px; font-weight: 600; color: #ffffff; line-height: 1.35;">
                             • ${tip.bullet1}
                         </div>
-                        <div style="font-size: 22px; font-weight: 800; color: #a3d977; line-height: 1.35;">
+                        <div style="font-size: 21px; font-weight: 600; color: #a3d977; line-height: 1.35;">
                             • ${tip.bullet2}
                         </div>
                     </div>
 
-                    <!-- 1 LEUCHTENDE FAUSTREGEL (23px, Gold auf Dunkel) -->
-                    <div style="
-                        background: rgba(255, 209, 102, 0.16);
+                    <!-- 1 LEUCHTENDE FAUSTREGEL -->
+                    <div class="pixel-panel" style="
+                        background: rgba(255, 209, 102, 0.14);
                         border: 3px solid #ffd166;
-                        border-radius: 12px;
-                        padding: 18px 22px;
-                        margin-bottom: 26px;
-                        font-size: 23px;
-                        font-weight: 900;
+                        padding: 16px 20px;
+                        margin-bottom: 22px;
+                        font-size: 22px;
+                        font-weight: 700;
                         color: #ffd166;
                         text-align: center;
                         line-height: 1.3;
@@ -184,34 +192,29 @@ export class Game {
                     </div>
 
                     <!-- RIESIGER WEITER-BUTTON -->
-                    <button id="btn-close-coach" style="
+                    <button id="btn-close-coach" class="pixel-btn" style="
                         width: 100%;
-                        padding: 18px;
-                        border-radius: 12px;
+                        padding: 16px;
                         border: 3px solid #fff3b0;
                         background: linear-gradient(180deg, #f4b942 0%, #c47335 100%);
                         color: #090d0b;
-                        font-family: inherit;
                         font-size: 22px;
-                        font-weight: 900;
+                        font-weight: 700;
                         cursor: pointer;
-                        box-shadow: 0 6px 0 #5c3412;
                     ">
                         👍 VERSTANDEN – WEITER [LEERTASTE]
                     </button>
 
                     ${forceShow ? `
-                        <button id="btn-reset-coach" style="
+                        <button id="btn-reset-coach" class="pixel-btn" style="
                             margin-top: 14px;
                             width: 100%;
                             padding: 12px;
-                            border-radius: 8px;
                             border: 2px solid #4a6b53;
-                            background: transparent;
+                            background: #121a16;
                             color: #a3d977;
-                            font-family: inherit;
                             font-size: 16px;
-                            font-weight: 800;
+                            font-weight: 700;
                             cursor: pointer;
                         ">
                             🔄 Alle Coach-Tipps noch einmal von vorn aktivieren
@@ -275,7 +278,13 @@ export class Game {
 
             if (this.isPaused) return;
 
-            if (e.key === '1') {
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+                e.preventDefault();
+                this.player.targetEffort = Math.min(2.0, this.player.targetEffort + 0.1);
+            } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+                e.preventDefault();
+                this.player.targetEffort = Math.max(0.3, this.player.targetEffort - 0.1);
+            } else if (e.key === '1') {
                 if (this.player.useWater()) this.soundManager.playDrinkSound();
             } else if (e.key === '2') {
                 if (this.player.useSnack()) this.soundManager.playEatSound();
@@ -295,14 +304,27 @@ export class Game {
                     this.soundManager.playNegativeEventSound();
                 } else if (hit === 'SPRING_FOUNTAIN') {
                     this.player.waterCharges = Math.min(this.player.maxWaterCharges, this.player.waterCharges + 1);
-                    this.player.triggerFlowBoost(450, 8, '+8% QUELLE & +1 WASSER!');
+                    this.player.addStamina(5);
+                    this.player.recordDiscovery(10);
+                    this.player.notifySimple('💧 QUELLE: +5% KRAFT, +1 WASSER & +10 TP!', '#7cd1ff', 2.8);
                     this.soundManager.playDrinkSound();
                 } else if (hit === 'SUMMIT_VISTA') {
-                    this.player.triggerFlowBoost(1000, 7, '+7% & 1.0 KM GIPFEL-FLOW!');
+                    this.player.recordDiscovery(10);
+                    this.player.triggerFlowBoost(600, 4, '+4% GIPFEL-FLOW & +10 TP!');
                     this.soundManager.playBoostFanfare();
                 } else if (hit === 'MOUNTAIN_LAKE') {
-                    this.player.triggerFlowBoost(900, 7, '+7% & 0.9 KM SEE-FRISCHE!');
+                    this.player.recordDiscovery(10);
+                    this.player.triggerFlowBoost(500, 4, '+4% SEE-FRISCHE & +10 TP!');
                     this.soundManager.playBoostFanfare();
+                } else if (hit === 'BERRY_PATCH') {
+                    this.player.recordDiscovery(5);
+                    this.player.addStamina(4);
+                    this.player.notifySimple('🍓 WALDBEEREN: +4% KRAFT & +5 TP!', '#ff8fa3', 2.8);
+                    this.soundManager.playDiscoveryChime();
+                } else if (hit === 'TRAIL_SHRINE') {
+                    this.player.recordDiscovery(10);
+                    this.player.triggerFlowBoost(400, 5, '📖 WANDERSTEMPEL: +5% & +10 TP!');
+                    this.soundManager.playDiscoveryChime();
                 }
             }
         });
@@ -335,9 +357,9 @@ export class Game {
                 id: 'manual_general',
                 icon: '🥾',
                 title: 'STEUERUNG AUF EINEN BLICK',
-                bullet1: '🖱️ MAUSRAD = Tempo & Puls steuern (Ebene 80%, Berg 65%)',
+                bullet1: '🖱️ MAUSRAD oder ↑ / ↓ (W/S) = Tempo & Puls steuern (Ebene 80%, Berg 65%)',
                 bullet2: '[1] Wasser • [2] Riegel • [3] Regenjacke • [4] Pflaster',
-                actionRule: '[LEERTASTE] an Quellen, Gipfeln & bei Hilfesuchenden!',
+                actionRule: '[LEERTASTE] an Quellen, Gipfeln, Beeren & bei Hilfesuchenden!',
                 borderCol: '#a3d977'
             }, true);
         }
@@ -351,7 +373,7 @@ export class Game {
                 id: 'tip_welcome_wheel',
                 icon: '🥾',
                 title: 'DAS MAUSRAD IST DEINE SCHALTUNG',
-                bullet1: 'Mit dem MAUSRAD regelst du deinen Krafteinsatz (30% – 200%).',
+                bullet1: 'Mit dem MAUSRAD (oder ↑ / ↓ bzw. W / S) regelst du deinen Krafteinsatz (30% – 200%).',
                 bullet2: 'Achte oben links auf deinen Puls (BPM) und rechts auf die Steigung (%).',
                 actionRule: 'Ebene: 75–85% Kraft  •  Am Berg: runter auf 65%!',
                 borderCol: '#a3d977'
@@ -439,6 +461,7 @@ export class Game {
             currentVp += 7 + Math.floor(Math.random() * 8);
         }
         this.terrain.setActiveVpList(this.activeVpKmList);
+        this.terrain.randomizeStageSpecials(distanceKm);
         this.nextForkKm = 5 + Math.floor(Math.random() * 4);
     }
 
@@ -479,7 +502,7 @@ export class Game {
     }
 
     /**
-     * ÜBERARBEITETES VP-MENÜ: Riesige Schrift, maximaler Kontrast, sofort erfassbare Zahlen!
+     * ÜBERARBEITETES VP-MENÜ: Pixel-Stil + Taktische Übersicht (Rest-KM, Zeit, Vorräte)!
      */
     private triggerVerpflegungsposten(km: number) {
         this.pause();
@@ -488,65 +511,92 @@ export class Game {
         const currentCap = Math.round(this.player.maxStaminaCap);
         const vpNum = this.terrain.getVpNumber(km);
 
+        const remKmText = this.targetDistanceKm !== undefined
+            ? `${Math.max(0, this.targetDistanceKm - km).toFixed(1)} KM bis Ziel`
+            : 'Freies Training';
+        const fmt = (s: number) => {
+            const h = Math.floor(s / 3600);
+            const m = Math.floor((s % 3600) / 60);
+            return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}h`;
+        };
+        const timeInfo = this.maxTimeSeconds
+            ? `Zeit: ${fmt(this.player.elapsedSeconds)} / Limit: ${fmt(this.maxTimeSeconds)}`
+            : `Marschzeit: ${fmt(this.player.elapsedSeconds)}`;
+
         uiLayer.innerHTML = `
-            <div class="menu-backdrop" style="background: rgba(0,0,0,0.8);">
-                <div style="
+            <div class="menu-backdrop" style="background: rgba(0,0,0,0.82);">
+                <div class="pixel-panel" style="
                     background: #090d0b;
                     border: 4px solid #ffd166;
-                    border-radius: 16px;
-                    max-width: 680px;
+                    max-width: 700px;
                     width: 94%;
-                    padding: 30px 34px;
-                    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+                    padding: 26px 30px;
+                    font-family: ${PIXEL_UI_FONT};
                     text-align: left;
-                    box-shadow: 0 24px 60px rgba(0,0,0,0.95);
                 ">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
-                        <div style="font-size: 34px; font-weight: 900; color: #ffd166;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+                        <div style="font-size: 32px; font-weight: 700; color: #ffd166;">
                             ⛺ VP ${vpNum} (${km} KM)
                         </div>
-                        <div style="background: #16221c; border: 2px solid #8cb369; padding: 8px 14px; border-radius: 8px; font-size: 18px; font-weight: 900; color: #a3d977;">
-                            MAX-AUSDAUER: ${currentCap}%
+                        <div class="pixel-panel" style="background: #16221c; border: 2px solid #8cb369; padding: 6px 14px; font-size: 17px; font-weight: 700; color: #a3d977;">
+                            MAX-AUSDAUER: ${currentCap}% • KRAFT: ${Math.round(this.player.stamina)}%
                         </div>
                     </div>
 
-                    <div style="display: flex; flex-direction: column; gap: 14px;">
-                        <button id="btn-express-vp" style="
-                            width: 100%; padding: 18px 22px; border-radius: 12px; cursor: pointer; text-align: left;
-                            background: #141c18; border: 3px solid #7cd1ff; color: #ffffff; font-family: inherit;
+                    <div class="pixel-panel" style="
+                        background: #121a16;
+                        border: 2px solid rgba(255,255,255,0.18);
+                        padding: 10px 14px;
+                        margin-bottom: 16px;
+                        display: flex;
+                        justify-content: space-between;
+                        flex-wrap: wrap;
+                        gap: 8px;
+                        font-size: 16px;
+                        font-weight: 600;
+                        color: #cbd9de;
+                    ">
+                        <span>📏 ${remKmText} • ⏱️ ${timeInfo}</span>
+                        <span>💧 ${this.player.waterCharges}/${this.player.maxWaterCharges} • 🍫 ${this.player.snackCharges}/${this.player.maxSnackCharges} • 🩹 ${this.player.plasterCharges}/${this.player.maxPlasterCharges}${this.player.hasBlister ? ' (BLASE!)' : ''}</span>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                        <button id="btn-express-vp" class="pixel-btn" style="
+                            width: 100%; padding: 16px 20px; cursor: pointer; text-align: left;
+                            background: #141c18; border: 3px solid #7cd1ff; color: #ffffff;
                         ">
-                            <div style="display: flex; justify-content: space-between; font-size: 22px; font-weight: 900; margin-bottom: 4px;">
+                            <div style="display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; margin-bottom: 4px;">
                                 <span>⚡ EXPRESS-STOPP</span>
                                 <span style="color: #7cd1ff;">⏱️ 0 MIN.</span>
                             </div>
-                            <div style="font-size: 18px; font-weight: 800; color: #cbd9de;">
-                                +18% Kraft  •  +1 Wasser  •  +1 Riegel
+                            <div style="font-size: 17px; font-weight: 600; color: #cbd9de;">
+                                +12% Kraft  •  +1 Wasser
                             </div>
                         </button>
 
-                        <button id="btn-medium-vp" style="
-                            width: 100%; padding: 18px 22px; border-radius: 12px; cursor: pointer; text-align: left;
-                            background: #16241b; border: 3px solid #8cb369; color: #ffffff; font-family: inherit;
+                        <button id="btn-medium-vp" class="pixel-btn" style="
+                            width: 100%; padding: 16px 20px; cursor: pointer; text-align: left;
+                            background: #16241b; border: 3px solid #8cb369; color: #ffffff;
                         ">
-                            <div style="display: flex; justify-content: space-between; font-size: 22px; font-weight: 900; margin-bottom: 4px;">
+                            <div style="display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; margin-bottom: 4px;">
                                 <span>🍲 WARME BRÜHE</span>
                                 <span style="color: #a3d977;">⏱️ +20 MIN.</span>
                             </div>
-                            <div style="font-size: 18px; font-weight: 800; color: #a3d977;">
-                                +45% Kraft  •  Wasser & Riegel komplett voll
+                            <div style="font-size: 17px; font-weight: 600; color: #a3d977;">
+                                +35% Kraft  •  Wasser & Riegel komplett voll
                             </div>
                         </button>
 
-                        <button id="btn-long-vp" style="
-                            width: 100%; padding: 18px 22px; border-radius: 12px; cursor: pointer; text-align: left;
-                            background: #241911; border: 3px solid #ffd166; color: #ffffff; font-family: inherit;
+                        <button id="btn-long-vp" class="pixel-btn" style="
+                            width: 100%; padding: 16px 20px; cursor: pointer; text-align: left;
+                            background: #241911; border: 3px solid #ffd166; color: #ffffff;
                         ">
-                            <div style="display: flex; justify-content: space-between; font-size: 22px; font-weight: 900; margin-bottom: 4px;">
+                            <div style="display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; margin-bottom: 4px;">
                                 <span style="color: #ffd166;">🩹 SANITÄTS-RAST & MASSAGE</span>
                                 <span style="color: #ff6b5b;">⏱️ +45 MIN.</span>
                             </div>
-                            <div style="font-size: 18px; font-weight: 800; color: #ffd166;">
-                                100% Kraft  •  +10% MAX-Cap  •  Blasen geheilt & +1 Pflaster
+                            <div style="font-size: 17px; font-weight: 600; color: #ffd166;">
+                                Kraft voll  •  +8% MAX-Cap  •  Blasen geheilt & +1 Pflaster
                             </div>
                         </button>
                     </div>
@@ -555,16 +605,15 @@ export class Game {
         `;
 
         document.getElementById('btn-express-vp')?.addEventListener('click', () => {
-            this.player.addStamina(18);
+            this.player.addStamina(12);
             this.player.waterCharges = Math.min(this.player.maxWaterCharges, this.player.waterCharges + 1);
-            this.player.snackCharges = Math.min(this.player.maxSnackCharges, this.player.snackCharges + 1);
             this.soundManager.playDrinkSound();
             uiLayer.innerHTML = '';
             this.resume();
         });
 
         document.getElementById('btn-medium-vp')?.addEventListener('click', () => {
-            this.player.addStamina(45);
+            this.player.addStamina(35);
             this.player.waterCharges = this.player.maxWaterCharges;
             this.player.snackCharges = this.player.maxSnackCharges;
             this.player.mentalSlumpMeters = 0;
@@ -577,7 +626,7 @@ export class Game {
         });
 
         document.getElementById('btn-long-vp')?.addEventListener('click', () => {
-            this.player.restoreFatigueCap(10);
+            this.player.restoreFatigueCap(8);
             this.player.waterCharges = this.player.maxWaterCharges;
             this.player.snackCharges = this.player.maxSnackCharges;
             this.player.plasterCharges = Math.min(this.player.maxPlasterCharges, this.player.plasterCharges + 1);
@@ -602,46 +651,44 @@ export class Game {
         const uiLayer = document.getElementById('ui-layer')!;
 
         uiLayer.innerHTML = `
-            <div class="menu-backdrop" style="background: rgba(0,0,0,0.8);">
-                <div style="
+            <div class="menu-backdrop" style="background: rgba(0,0,0,0.82);">
+                <div class="pixel-panel" style="
                     background: #090d0b;
                     border: 4px solid #8cb369;
-                    border-radius: 16px;
                     max-width: 660px;
                     width: 94%;
-                    padding: 30px 34px;
-                    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+                    padding: 28px 32px;
+                    font-family: ${PIXEL_UI_FONT};
                     text-align: left;
-                    box-shadow: 0 24px 60px rgba(0,0,0,0.95);
                 ">
-                    <div style="font-size: 32px; font-weight: 900; color: #ffffff; margin-bottom: 6px;">
-                        🪧 WEGGABELUNG (${km} KM)
+                    <div style="font-size: 30px; font-weight: 700; color: #ffffff; margin-bottom: 6px;">
+                        🔀 WEGGABELUNG (${km} KM)
                     </div>
-                    <div style="font-size: 19px; font-weight: 800; color: #a3d977; margin-bottom: 20px;">
+                    <div style="font-size: 19px; font-weight: 600; color: #a3d977; margin-bottom: 20px;">
                         Wähle deine Route für die nächsten 2,5 KM:
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: 14px;">
-                        <button id="btn-fork-ridge" style="
-                            width: 100%; padding: 20px 22px; border-radius: 12px; cursor: pointer; text-align: left;
-                            background: #241911; border: 3px solid #ffd166; color: #ffffff; font-family: inherit;
+                        <button id="btn-fork-ridge" class="pixel-btn" style="
+                            width: 100%; padding: 18px 20px; cursor: pointer; text-align: left;
+                            background: #241911; border: 3px solid #ffd166; color: #ffffff;
                         ">
-                            <div style="font-size: 23px; font-weight: 900; color: #ffd166; margin-bottom: 4px;">
+                            <div style="font-size: 22px; font-weight: 700; color: #ffd166; margin-bottom: 4px;">
                                 ⛰️ FELSGRAT-ABKÜRZUNG (STEIL!)
                             </div>
-                            <div style="font-size: 18px; font-weight: 800; color: #ffffff;">
+                            <div style="font-size: 17px; font-weight: 600; color: #ffffff;">
                                 +0,8 KM geschenkt & +120 HM  •  Kostet mehr Kraft am Berg
                             </div>
                         </button>
 
-                        <button id="btn-fork-valley" style="
-                            width: 100%; padding: 20px 22px; border-radius: 12px; cursor: pointer; text-align: left;
-                            background: #142219; border: 3px solid #8cb369; color: #ffffff; font-family: inherit;
+                        <button id="btn-fork-valley" class="pixel-btn" style="
+                            width: 100%; padding: 18px 20px; cursor: pointer; text-align: left;
+                            background: #142219; border: 3px solid #8cb369; color: #ffffff;
                         ">
-                            <div style="font-size: 23px; font-weight: 900; color: #a3d977; margin-bottom: 4px;">
+                            <div style="font-size: 22px; font-weight: 700; color: #a3d977; margin-bottom: 4px;">
                                 🌲 FLACHER UFERWEG (ERHOLSAM)
                             </div>
-                            <div style="font-size: 18px; font-weight: 800; color: #ffffff;">
+                            <div style="font-size: 17px; font-weight: 600; color: #ffffff;">
                                 +10% Kraft & +1 Wasser sofort  •  2,5 KM flaches Gelände
                             </div>
                         </button>
@@ -673,6 +720,11 @@ export class Game {
     private update(dt: number) {
         const dtScale = dt * 60;
         this.atmosphere.update(this.player.elapsedSeconds, dt);
+
+        if (!this.isDemoMode && this.atmosphere.consumeRainbowAppearance()) {
+            this.player.notifyRainbowBonus();
+            this.soundManager.playDiscoveryChime();
+        }
 
         if (this.isDemoMode) {
             this.player.currentSpeed = 0.8;
@@ -711,10 +763,11 @@ export class Game {
             const currentDist = this.terrain.getOffset() / 1000;
 
             const currentWholeKm = Math.floor(currentDist);
-            if (currentWholeKm > this.lastRecordedKm && currentWholeKm > 0) {
-                const splitSecsTotal = Math.max(60, Math.round(this.player.elapsedSeconds - this.lastKmElapsedSeconds));
-                const splitMins = Math.floor(splitSecsTotal / 60);
-                const splitRemSecs = splitSecsTotal % 60;
+            if (currentWholeKm > this.lastRecordedKm && currentWholeKm > 0 && currentWholeKm % 5 === 0) {
+                const blockSecsTotal = Math.max(60, Math.round(this.player.elapsedSeconds - this.lastKmElapsedSeconds));
+                const avgPaceSecs = Math.round(blockSecsTotal / 5);
+                const splitMins = Math.floor(avgPaceSecs / 60);
+                const splitRemSecs = avgPaceSecs % 60;
 
                 this.lastRecordedKm = currentWholeKm;
                 this.lastKmElapsedSeconds = this.player.elapsedSeconds;
@@ -745,10 +798,23 @@ export class Game {
             this.evaluateContextualOnboarding(currentDist);
             if (this.isPaused) return;
 
+            const buildStats = (reason: 'EXHAUSTED' | 'TIMEOUT' | 'FINISHED'): GameOverStats => ({
+                distanceKm: currentDist,
+                elapsedSeconds: this.player.elapsedSeconds,
+                elevationHm: Math.round(this.player.totalElevationGainMeters),
+                karmaCount: this.player.karmaHelpsCount,
+                karmaTp: this.player.karmaBonusTp,
+                discoveryCount: this.player.discoveriesCount,
+                discoveryTp: this.player.discoveryBonusTp,
+                wildlifeCount: this.player.wildlifeSpottedCount,
+                maxHeartRate: this.player.maxHeartRate,
+                reason
+            });
+
             if (this.player.stamina <= 0) {
                 this.stop();
                 this.soundManager.playNegativeEventSound();
-                if (this.onGameOver) this.onGameOver({ distanceKm: currentDist, elapsedSeconds: this.player.elapsedSeconds, reason: 'EXHAUSTED' });
+                if (this.onGameOver) this.onGameOver(buildStats('EXHAUSTED'));
                 return;
             }
 
@@ -756,13 +822,13 @@ export class Game {
                 if (this.player.elapsedSeconds >= this.maxTimeSeconds) {
                     this.stop();
                     this.soundManager.playNegativeEventSound();
-                    if (this.onGameOver) this.onGameOver({ distanceKm: currentDist, elapsedSeconds: this.player.elapsedSeconds, reason: 'TIMEOUT' });
+                    if (this.onGameOver) this.onGameOver(buildStats('TIMEOUT'));
                     return;
                 }
                 if (currentDist >= this.targetDistanceKm) {
                     this.stop();
                     this.soundManager.playVictoryFanfare();
-                    if (this.onGameOver) this.onGameOver({ distanceKm: currentDist, elapsedSeconds: this.player.elapsedSeconds, reason: 'FINISHED' });
+                    if (this.onGameOver) this.onGameOver(buildStats('FINISHED'));
                     return;
                 }
             }

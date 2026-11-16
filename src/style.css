@@ -4,13 +4,43 @@
   image-rendering: crisp-edges;
 }
 
+:root {
+  --pixel-font: "TrailPixel", "Cascadia Mono", "Consolas", ui-monospace, monospace;
+}
+
 body,
 html {
   margin: 0;
   padding: 0;
   overflow: hidden;
   background: #050807;
-  font-family: ui-monospace, "Cascadia Mono", "Segoe UI Mono", "Liberation Mono", Menlo, Consolas, monospace;
+  font-family: var(--pixel-font);
+  letter-spacing: 0.25px;
+}
+
+button,
+input {
+  font-family: var(--pixel-font);
+}
+
+.pixel-panel {
+  border-radius: 4px !important;
+  box-shadow: 6px 6px 0 #040705, inset 0 2px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+.pixel-btn {
+  border-radius: 4px !important;
+  box-shadow: 0 4px 0 #3d240c, 4px 4px 0 #040705 !important;
+  transition: transform 0.06s ease !important;
+}
+
+.pixel-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  filter: brightness(1.06);
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
 }
 
 canvas {

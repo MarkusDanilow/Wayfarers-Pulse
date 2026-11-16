@@ -1,4 +1,5 @@
-import { Game } from './Game';
+import { Game, type GameOverStats } from './Game';
+import { PIXEL_UI_FONT } from '../config';
 import { EventGenerator, type HikingEventConfig } from './EventGenerator';
 import { SoundManager } from './SoundManager';
 import {
@@ -275,69 +276,62 @@ export class App {
     private renderWelcomeScreen() {
         this.uiLayer.innerHTML = `
             <div class="menu-backdrop" style="background: rgba(5, 9, 7, 0.72); z-index: 45;">
-                <div style="
+                <div class="pixel-panel" style="
                     background: #090d0b;
                     border: 4px solid #ffd166;
-                    border-radius: 18px;
                     max-width: 680px;
                     width: 94%;
-                    padding: 34px 38px;
-                    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+                    padding: 32px 36px;
+                    font-family: ${PIXEL_UI_FONT};
                     text-align: center;
-                    box-shadow: 0 28px 70px rgba(0,0,0,0.95);
                 ">
-                    <div style="font-size: 15px; font-weight: 900; color: #a3d977; letter-spacing: 2px; margin-bottom: 6px;">
+                    <div style="font-size: 16px; font-weight: 700; color: #a3d977; letter-spacing: 2px; margin-bottom: 6px;">
                         WILLKOMMEN BEI
                     </div>
-                    <div style="font-size: 44px; font-weight: 900; color: #ffd166; letter-spacing: 3px; margin-bottom: 6px;">
+                    <div style="font-size: 44px; font-weight: 700; color: #ffd166; letter-spacing: 3px; margin-bottom: 6px;">
                         🥾 TRAILPULS
                     </div>
-                    <div style="font-size: 19px; font-weight: 800; color: #ffffff; margin-bottom: 22px;">
-                        Pixel, Puls & Blasenpflaster – Die Weitwander-Simulation
+                    <div style="font-size: 19px; font-weight: 600; color: #ffffff; margin-bottom: 22px;">
+                        Pixel, Puls & Blasenpflaster – Das Weitwander-Abenteuer
                     </div>
 
                     <!-- Animiertes Pixel-Art-Diorama im Welcome-Screen -->
-                    <div style="
+                    <div class="pixel-panel" style="
                         background: #121a16;
                         border: 3px solid #6b4c30;
-                        border-radius: 14px;
-                        padding: 12px;
-                        margin-bottom: 22px;
+                        padding: 10px;
+                        margin-bottom: 20px;
                         display: flex;
                         justify-content: center;
                     ">
-                        <canvas id="welcomeDioramaCanvas" width="560" height="170" style="width: 100%; max-width: 560px; height: auto; border-radius: 8px;"></canvas>
+                        <canvas id="welcomeDioramaCanvas" width="560" height="170" style="width: 100%; max-width: 560px; height: auto;"></canvas>
                     </div>
 
-                    <div style="
+                    <div class="pixel-panel" style="
                         background: #121a16;
-                        border: 2px solid rgba(255,255,255,0.14);
-                        border-radius: 12px;
+                        border: 2px solid rgba(255,255,255,0.16);
                         padding: 16px 20px;
-                        margin-bottom: 26px;
+                        margin-bottom: 24px;
                         text-align: left;
                         font-size: 18px;
-                        font-weight: 800;
+                        font-weight: 600;
                         color: #e2e8f0;
                         line-height: 1.55;
                     ">
                         <div>⛰️ Meistere <strong>100 Etappen</strong> von 12 KM bis zum 150-KM-Gletschermarsch.</div>
-                        <div>💓 Steuere deinen <strong>Puls & Krafteinsatz</strong> über das Mausrad.</div>
+                        <div>💓 Steuere <strong>Puls & Kraft</strong> per Mausrad (oder ↑ / ↓ bzw. W / S).</div>
                         <div>🎨 Erstelle jetzt zuerst <strong>deine eigene Wander-Figur</strong>!</div>
                     </div>
 
-                    <button id="btn-welcome-create" style="
+                    <button id="btn-welcome-create" class="pixel-btn" style="
                         width: 100%;
-                        padding: 20px;
-                        border-radius: 12px;
+                        padding: 18px;
                         border: 3px solid #fff3b0;
                         background: linear-gradient(180deg, #f4b942 0%, #c47335 100%);
                         color: #090d0b;
-                        font-family: inherit;
                         font-size: 23px;
-                        font-weight: 900;
+                        font-weight: 700;
                         cursor: pointer;
-                        box-shadow: 0 6px 0 #5c3412;
                     ">
                         🎨 CHARAKTER ERSTELLEN & STARTEN ➔
                     </button>
@@ -897,38 +891,38 @@ export class App {
                     transition: transform 0.12s ease;
                     z-index: 10;
                     user-select: none;
-                    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+                    font-family: ${PIXEL_UI_FONT};
                 ">
                     ${badgeAbove}
                     <div style="
                         min-width: 84px;
-                        padding: 8px 12px;
-                        border-radius: 8px;
+                        padding: 7px 12px;
+                        border-radius: 4px;
                         background: ${bgCol};
                         border: 3px solid ${borderCol};
-                        box-shadow: ${isSelected ? '0 0 24px rgba(255, 209, 102, 0.9), 0 6px 0 #291d17' : '0 6px 0 #120e0b'};
+                        box-shadow: ${isSelected ? '0 0 20px rgba(255, 209, 102, 0.85), 4px 4px 0 #120e0b' : '4px 4px 0 #120e0b'};
                         display: flex;
                         flex-direction: column;
                         align-items: center;
                         justify-content: center;
                     ">
-                        <span style="font-size: 22px; font-weight: 900; color: ${textCol}; line-height: 1.05;">#${lvl}</span>
-                        <span style="font-size: 13px; font-weight: 900; color: ${textCol};">${evt.distanceKm} KM</span>
+                        <span style="font-size: 22px; font-weight: 700; color: ${textCol}; line-height: 1.05;">#${lvl}</span>
+                        <span style="font-size: 13px; font-weight: 700; color: ${textCol};">${evt.distanceKm} KM</span>
                     </div>
                     <div style="width: 8px; height: 10px; background: #3d271d; border-left: 2px solid #5c4028;"></div>
                 </div>
             `;
         }).join('');
 
-        const shoeCur = Math.min(58, Math.round((this.upgrades.shoeLevel - 1) * 4.2));
-        const shoeNext = Math.min(58, Math.round(this.upgrades.shoeLevel * 4.2));
-        const cardioCurBpm = Math.min(16, Math.round((this.upgrades.cardioLevel - 1) * 1.15));
-        const cardioNextBpm = Math.min(16, Math.round(this.upgrades.cardioLevel * 1.15));
-        const cardioCurKm = ((this.upgrades.cardioLevel - 1) * 4.5).toFixed(1).replace('.0', '');
-        const packCur = Math.min(28, (this.upgrades.packLevel - 1) * 2);
-        const packNext = Math.min(28, this.upgrades.packLevel * 2);
-        const weatherCur = Math.min(55, Math.round((this.upgrades.weatherLevel - 1) * 3.8));
-        const weatherNext = Math.min(55, Math.round(this.upgrades.weatherLevel * 3.8));
+        const shoeCur = Math.min(50, Math.round((this.upgrades.shoeLevel - 1) * 3.2));
+        const shoeNext = Math.min(50, Math.round(this.upgrades.shoeLevel * 3.2));
+        const cardioCurBpm = Math.min(11, Math.round((this.upgrades.cardioLevel - 1) * 0.75));
+        const cardioNextBpm = Math.min(11, Math.round(this.upgrades.cardioLevel * 0.75));
+        const cardioCurKm = ((this.upgrades.cardioLevel - 1) * 2.5).toFixed(1).replace('.0', '');
+        const packCur = Math.min(20, Math.round((this.upgrades.packLevel - 1) * 1.4));
+        const packNext = Math.min(20, Math.round(this.upgrades.packLevel * 1.4));
+        const weatherCur = Math.min(48, Math.round((this.upgrades.weatherLevel - 1) * 3.0));
+        const weatherNext = Math.min(48, Math.round(this.upgrades.weatherLevel * 3.0));
 
         const upgradeRows = [
             {
@@ -950,8 +944,8 @@ export class App {
                 desc: this.upgrades.cardioLevel >= MAX_UPGRADE_LEVEL
                     ? `MAX: -${cardioCurBpm} BPM & +${cardioCurKm} KM`
                     : (this.upgrades.cardioLevel === 1
-                        ? `+1 bringt: -${cardioNextBpm} BPM & +4,5 KM Ausdauer`
-                        : `Aktiv: -${cardioCurBpm} BPM (+${cardioCurKm} KM) ➔ +4,5 KM`)
+                        ? `+1 bringt: -${cardioNextBpm} BPM & +2,5 KM Ausdauer`
+                        : `Aktiv: -${cardioCurBpm} BPM (+${cardioCurKm} KM) ➔ +2,5 KM`)
             },
             {
                 key: 'packLevel' as keyof PlayerUpgrades,
@@ -972,7 +966,7 @@ export class App {
                 desc: this.upgrades.weatherLevel >= MAX_UPGRADE_LEVEL
                     ? `MAX: +${weatherCur}% Schutz & Bergab`
                     : (this.upgrades.weatherLevel === 1
-                        ? `+1 bringt: +${weatherNext}% Schutz & +3% Bergab`
+                        ? `+1 bringt: +${weatherNext}% Schutz & +2% Bergab`
                         : `Aktiv: +${weatherCur}% ➔ +1: +${weatherNext}% Schutz`)
             }
         ].map(u => {
@@ -980,32 +974,29 @@ export class App {
             const cost = getUpgradeCost(u.lvl);
             const canAfford = !isMax && this.trailPoints >= cost;
             return `
-                <div style="
+                <div class="pixel-panel" style="
                     display: flex;
                     justify-content: space-between;
                     align-items: center;
                     gap: 10px;
                     background: #121c16;
-                    border: 2px solid ${canAfford ? '#8cb369' : 'rgba(255,255,255,0.16)'};
-                    border-radius: 10px;
+                    border: 2px solid ${canAfford ? '#8cb369' : 'rgba(255,255,255,0.18)'};
                     padding: 10px 14px;
                 ">
                     <div style="text-align: left;">
-                        <div style="font-size: 18px; font-weight: 900; color: #ffffff; margin-bottom: 2px;">
+                        <div style="font-size: 18px; font-weight: 700; color: #ffffff; margin-bottom: 2px;">
                             ${u.icon} ${u.name} <span style="color: #ffd166;">St.${u.lvl}</span>
                         </div>
-                        <div style="font-size: 14px; font-weight: 800; color: #a3d977;">${u.desc}</div>
+                        <div style="font-size: 14px; font-weight: 600; color: #a3d977;">${u.desc}</div>
                     </div>
-                    <button class="btn-buy-upgrade" data-ukey="${u.key}" ${canAfford ? '' : 'disabled'} style="
+                    <button class="btn-buy-upgrade pixel-btn" data-ukey="${u.key}" ${canAfford ? '' : 'disabled'} style="
                         white-space: nowrap;
-                        padding: 10px 14px;
-                        border-radius: 8px;
+                        padding: 9px 14px;
                         border: 2px solid ${canAfford ? '#ffd166' : '#3d4a41'};
                         background: ${canAfford ? '#f4b942' : '#18221c'};
                         color: ${canAfford ? '#090d0b' : '#7a8b99'};
-                        font-family: inherit;
                         font-size: 16px;
-                        font-weight: 900;
+                        font-weight: 700;
                         cursor: ${canAfford ? 'pointer' : 'not-allowed'};
                     ">
                         ${isMax ? 'MAX' : `+1 (${cost} TP)`}
@@ -1020,7 +1011,7 @@ export class App {
                 width: 100vw;
                 height: 100vh;
                 overflow: hidden;
-                font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+                font-family: ${PIXEL_UI_FONT};
                 pointer-events: auto;
             ">
                 <!-- OBEN: KOPFLEISTE MIT MUSIK-TOGGLE & CHARAKTER-EDITOR -->
@@ -1034,78 +1025,70 @@ export class App {
                     align-items: center;
                     z-index: 20;
                 ">
-                    <div style="
+                    <div class="pixel-panel" style="
                         background: #090d0b;
                         border: 3px solid #6b4c30;
-                        border-radius: 12px;
-                        padding: 12px 24px;
-                        box-shadow: 0 8px 0 #050706;
+                        padding: 12px 22px;
                         display: flex;
                         align-items: center;
                         gap: 20px;
                     ">
                         <div>
-                            <div style="font-size: 28px; font-weight: 900; color: #ffd166; letter-spacing: 1.5px;">
+                            <div style="font-size: 28px; font-weight: 700; color: #ffd166; letter-spacing: 1.5px;">
                                 🥾 TRAILPULS
                             </div>
-                            <div style="font-size: 16px; font-weight: 800; color: ${biomeInfo.color};">
+                            <div style="font-size: 16px; font-weight: 600; color: ${biomeInfo.color};">
                                 ${biomeInfo.icon} ${biomeInfo.name} • Etappe ${this.playerLevel}/100
                             </div>
                         </div>
 
-                        <div style="
+                        <div class="pixel-panel" style="
                             background: #18221c;
                             border: 2px solid #ffd166;
-                            border-radius: 10px;
-                            padding: 8px 18px;
+                            padding: 6px 16px;
                             text-align: center;
                         ">
-                            <div style="font-size: 12px; color: #ffffff; font-weight: 900;">TRAIL-PUNKTE</div>
-                            <div style="font-size: 24px; font-weight: 900; color: #ffd166;">🏅 ${this.trailPoints} TP</div>
+                            <div style="font-size: 12px; color: #ffffff; font-weight: 700;">TRAIL-PUNKTE</div>
+                            <div style="font-size: 24px; font-weight: 700; color: #ffd166;">🏅 ${this.trailPoints} TP</div>
                         </div>
 
-                        <button id="btn-toggle-music" style="
+                        <button id="btn-toggle-music" class="pixel-btn" style="
                             background: #141c18;
                             border: 2px solid ${musicMuted ? '#4a5661' : '#8cb369'};
-                            border-radius: 10px;
                             padding: 10px 14px;
                             color: ${musicMuted ? '#7a8b99' : '#a3d977'};
-                            font-family: inherit;
                             font-size: 16px;
-                            font-weight: 900;
+                            font-weight: 700;
                             cursor: pointer;
                         ">
                             ${musicMuted ? '🔇 MUSIK: AUS' : '🎵 MUSIK: AN'}
                         </button>
                     </div>
 
-                    <button id="btn-open-creator" style="
+                    <button id="btn-open-creator" class="pixel-panel pixel-btn" style="
                         display: flex;
                         align-items: center;
                         gap: 16px;
                         background: #090d0b;
                         border: 3px solid #ffd166;
-                        border-radius: 12px;
-                        padding: 12px 24px;
+                        padding: 12px 22px;
                         cursor: pointer;
                         color: #ffffff;
-                        font-family: inherit;
-                        box-shadow: 0 8px 0 #050706;
                     ">
                         <span style="
                             display: inline-block;
                             width: 40px;
                             height: 40px;
-                            border-radius: 8px;
+                            border-radius: 2px;
                             background: ${this.appearance.skinTone};
                             border: 4px solid ${this.appearance.jacketColor};
                             box-shadow: inset 0 9px 0 ${this.appearance.hairColor};
                         "></span>
                         <div style="text-align: left;">
-                            <div style="font-size: 15px; font-weight: 900; color: #ffd166; letter-spacing: 1px;">
+                            <div style="font-size: 15px; font-weight: 700; color: #ffd166; letter-spacing: 1px;">
                                 👕 CHARAKTER ANPASSEN
                             </div>
-                            <div style="font-size: 19px; font-weight: 900; color: #ffffff; margin-top: 2px;">
+                            <div style="font-size: 19px; font-weight: 700; color: #ffffff; margin-top: 2px;">
                                 ${bodyLabel} • ${hairLabel}
                             </div>
                         </div>
@@ -1127,23 +1110,21 @@ export class App {
                     z-index: 20;
                 ">
                     <!-- ZONE 1 (LINKS): BASISLAGER -->
-                    <div style="
+                    <div class="pixel-panel" style="
                         flex: 1.3;
                         background: #090d0b;
                         border: 4px solid #8cb369;
-                        border-radius: 14px;
                         padding: 18px 22px;
                         display: flex;
                         flex-direction: column;
                         justify-content: space-between;
-                        box-shadow: 0 10px 0 #050706;
                     ">
                         <div>
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                                <span style="font-size: 20px; font-weight: 900; color: #a3d977;">
+                                <span style="font-size: 20px; font-weight: 700; color: #a3d977;">
                                     🏕️ BASISLAGER & AUSRÜSTUNG
                                 </span>
-                                <span style="font-size: 16px; color: #a3d977; font-weight: 900;">
+                                <span style="font-size: 16px; color: #a3d977; font-weight: 700;">
                                     Training: +5 TP je KM
                                 </span>
                             </div>
@@ -1153,79 +1134,71 @@ export class App {
                             </div>
                         </div>
 
-                        <button id="btn-free-walk" style="
+                        <button id="btn-free-walk" class="pixel-btn" style="
                             white-space: nowrap;
                             width: 100%;
                             padding: 15px 18px;
-                            border-radius: 10px;
                             border: 3px solid #a3d977;
                             background: linear-gradient(180deg, #4a7c59 0%, #2b5238 100%);
                             color: #ffffff;
-                            font-family: inherit;
                             font-size: 19px;
-                            font-weight: 900;
+                            font-weight: 700;
                             cursor: pointer;
-                            box-shadow: 0 5px 0 #14261a;
                         ">
                             🌲 FREIES TRAINING STARTEN (OHNE ZEITLIMIT)
                         </button>
                     </div>
 
                     <!-- ZONE 2 (RECHTS): ETAPPEN-START -->
-                    <div style="
+                    <div class="pixel-panel" style="
                         flex: 1.25;
                         background: #090d0b;
                         border: 4px solid #ffd166;
-                        border-radius: 14px;
                         padding: 18px 26px;
                         display: flex;
                         flex-direction: column;
                         justify-content: space-between;
-                        box-shadow: 0 10px 0 #050706;
                     ">
                         <div>
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                                <span style="font-size: 18px; font-weight: 900; color: #ffd166;">
+                                <span style="font-size: 18px; font-weight: 700; color: #ffd166;">
                                     🏆 ETAPPE #${this.selectedMapLevel}
                                 </span>
-                                <span style="font-size: 20px; font-weight: 900; color: #ffd166;">
+                                <span style="font-size: 20px; font-weight: 700; color: #ffd166;">
                                     ${starDisplay}
                                 </span>
                             </div>
 
-                            <div style="font-size: 32px; font-weight: 900; color: #ffffff; margin-bottom: 16px;">
+                            <div style="font-size: 32px; font-weight: 700; color: #ffffff; margin-bottom: 14px;">
                                 ${activeEvent.title}
                             </div>
 
-                            <div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center;">
-                                <div style="background: #141c18; border: 2px solid rgba(255,255,255,0.2); padding: 10px 18px; border-radius: 10px; font-size: 21px; font-weight: 900; color: #ffffff;">
+                            <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+                                <div class="pixel-panel" style="background: #141c18; border: 2px solid rgba(255,255,255,0.22); padding: 9px 16px; font-size: 20px; font-weight: 700; color: #ffffff;">
                                     📏 ${activeEvent.distanceKm} KM
                                 </div>
-                                <div style="background: #141c18; border: 2px solid rgba(255,255,255,0.2); padding: 10px 18px; border-radius: 10px; font-size: 21px; font-weight: 900; color: #a3d977;">
+                                <div class="pixel-panel" style="background: #141c18; border: 2px solid rgba(255,255,255,0.22); padding: 9px 16px; font-size: 20px; font-weight: 700; color: #a3d977;">
                                     ⛰️ +${activeEvent.elevationHm} HM
                                 </div>
-                                <div style="background: rgba(255, 209, 102, 0.16); border: 2px solid #ffd166; padding: 10px 18px; border-radius: 10px; font-size: 21px; font-weight: 900; color: #ffd166;">
+                                <div class="pixel-panel" style="background: rgba(255, 209, 102, 0.16); border: 2px solid #ffd166; padding: 9px 16px; font-size: 20px; font-weight: 700; color: #ffd166;">
                                     ⏱️ LIMIT: ${cutoffStr}
                                 </div>
-                                <div style="background: #142219; border: 2px solid #8cb369; padding: 10px 16px; border-radius: 10px; font-size: 18px; font-weight: 900; color: #a3d977;">
+                                <div class="pixel-panel" style="background: #142219; border: 2px solid #8cb369; padding: 9px 14px; font-size: 18px; font-weight: 700; color: #a3d977;">
                                     🏅 +${activeEvent.baseRewardTp} TP Ziel-Bonus (+5 TP/KM)
                                 </div>
                             </div>
                         </div>
 
-                        <button id="btn-start-event" style="
+                        <button id="btn-start-event" class="pixel-btn" style="
                             margin-top: 14px;
                             width: 100%;
                             padding: 16px;
-                            border-radius: 10px;
                             border: 3px solid #fff3b0;
                             background: linear-gradient(180deg, #f4b942 0%, #c47335 100%);
                             color: #090d0b;
-                            font-family: inherit;
                             font-size: 22px;
-                            font-weight: 900;
+                            font-weight: 700;
                             cursor: pointer;
-                            box-shadow: 0 5px 0 #5c3412;
                         ">
                             🥾 ETAPPE #${this.selectedMapLevel} STARTEN (${activeEvent.distanceKm} KM)
                         </button>
@@ -1392,7 +1365,7 @@ export class App {
 
         this.uiLayer.innerHTML = `
             <div class="menu-backdrop" style="padding: 16px; z-index: 50; background: rgba(0,0,0,0.84);">
-                <div style="
+                <div class="pixel-panel" style="
                     max-width: 1080px;
                     width: 96%;
                     max-height: 94vh;
@@ -1400,11 +1373,9 @@ export class App {
                     overflow-x: hidden;
                     padding: 24px 28px;
                     border: 4px solid #ffd166;
-                    border-radius: 16px;
                     background: #090d0b;
-                    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+                    font-family: ${PIXEL_UI_FONT};
                     text-align: left;
-                    box-shadow: 0 24px 60px rgba(0,0,0,0.95);
                 ">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px;">
                         <div>
@@ -1673,12 +1644,13 @@ export class App {
 
     private showGameOverScreen(
         eventConfig: HikingEventConfig | null,
-        stats: { distanceKm: number; elapsedSeconds: number; reason: 'EXHAUSTED' | 'TIMEOUT' | 'FINISHED' }
+        stats: GameOverStats
     ) {
         const isSuccess = stats.reason === 'FINISHED';
 
         const distanceTp = Math.max(5, Math.round(stats.distanceKm * 5));
         let finishBonusTp = 0;
+        let finishNote = '';
         let earnedStars: 0 | 1 | 2 | 3 = 0;
 
         if (isSuccess && eventConfig) {
@@ -1689,6 +1661,7 @@ export class App {
             const starMult = earnedStars === 3 ? 1.35 : (earnedStars === 2 ? 1.15 : 1.0);
             const rawFinishTp = Math.round(eventConfig.baseRewardTp * starMult);
             finishBonusTp = isFirstClearOrUpgrade ? rawFinishTp : Math.round(rawFinishTp * 0.35);
+            finishNote = isFirstClearOrUpgrade ? `(${starsStrForNote(earnedStars)})` : '(Wiederholung 35%)';
 
             this.stageStars[eventConfig.level] = Math.max(prevStars, earnedStars);
 
@@ -1698,7 +1671,13 @@ export class App {
             }
         }
 
-        const totalEarnedTp = distanceTp + finishBonusTp;
+        function starsStrForNote(s: number) {
+            return '★'.repeat(s) + '☆'.repeat(3 - s);
+        }
+
+        const karmaTp = stats.karmaTp || 0;
+        const discoveryTp = stats.discoveryTp || 0;
+        const totalEarnedTp = distanceTp + finishBonusTp + karmaTp + discoveryTp;
         this.trailPoints += totalEarnedTp;
         this.saveProgress();
 
@@ -1714,55 +1693,113 @@ export class App {
             ? (stats.distanceKm / (stats.elapsedSeconds / 3600)).toFixed(1)
             : '0.0';
 
+        const nextEvent = (isSuccess && eventConfig && eventConfig.level < 100)
+            ? EventGenerator.getEventForLevel(eventConfig.level + 1)
+            : null;
+
         this.uiLayer.innerHTML = `
-            <div class="menu-backdrop" style="background: rgba(0,0,0,0.82);">
-                <div style="
+            <div class="menu-backdrop" style="background: rgba(0,0,0,0.84);">
+                <div class="pixel-panel" style="
                     background: #090d0b;
                     border: 4px solid ${borderColor};
-                    border-radius: 16px;
-                    max-width: 620px;
+                    max-width: 660px;
                     width: 94%;
-                    padding: 32px 36px;
-                    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+                    padding: 28px 32px;
+                    font-family: ${PIXEL_UI_FONT};
                     text-align: left;
-                    box-shadow: 0 24px 60px rgba(0,0,0,0.95);
                 ">
-                    <div style="font-size: 16px; font-weight: 900; color: #a3d977; letter-spacing: 1px;">
+                    <div style="font-size: 16px; font-weight: 700; color: #a3d977; letter-spacing: 1px;">
                         ${eventName}
                     </div>
-                    <div style="font-size: 34px; font-weight: 900; color: ${borderColor}; margin: 4px 0 20px 0;">
+                    <div style="font-size: 32px; font-weight: 700; color: ${borderColor}; margin: 4px 0 16px 0;">
                         ${titleText}
                     </div>
 
-                    <div style="
+                    <!-- ETAPPEN-BILANZ -->
+                    <div class="pixel-panel" style="
                         background: #121a16;
                         border: 2px solid rgba(255,255,255,0.18);
-                        border-radius: 12px;
-                        padding: 20px 24px;
-                        margin-bottom: 24px;
-                        font-size: 21px;
-                        font-weight: 800;
-                        color: #ffffff;
-                        line-height: 1.75;
+                        padding: 14px 18px;
+                        margin-bottom: 14px;
+                        display: flex;
+                        flex-wrap: wrap;
+                        gap: 14px;
+                        justify-content: space-between;
+                        font-size: 17px;
+                        font-weight: 600;
+                        color: #cbd9de;
                     ">
-                        <div>📏 Strecke: <span style="color: #a3d977;">${stats.distanceKm.toFixed(2)} KM</span> (+${distanceTp} TP)</div>
-                        ${isSuccess ? `<div>🏆 Ziel-Prämie: <span style="color: #ffd166;">+${finishBonusTp} TP (${starsStr})</span></div>` : ''}
-                        <div>⏱️ Zeit: ${this.formatDuration(stats.elapsedSeconds)} (~${avgPace} km/h)</div>
-                        <div style="border-top: 2px solid rgba(255,255,255,0.15); margin-top: 10px; padding-top: 10px; font-size: 24px; font-weight: 900; color: #ffd166;">
-                            🏅 +${totalEarnedTp} TP erhalten (Gesamt: ${this.trailPoints} TP)
+                        <span>⏱️ ${this.formatDuration(stats.elapsedSeconds)} (~${avgPace} km/h)</span>
+                        <span>⛰️ +${stats.elevationHm} HM</span>
+                        <span>💓 Max ${stats.maxHeartRate} BPM</span>
+                        <span>🦌 ${stats.wildlifeCount} Wildtiere</span>
+                    </div>
+
+                    <!-- TRANSPARENTE TRAIL-PUNKTE (TP) AUFSCHLÜSSELUNG -->
+                    <div class="pixel-panel" style="
+                        background: #121a16;
+                        border: 2px solid rgba(255,255,255,0.18);
+                        padding: 16px 20px;
+                        margin-bottom: 20px;
+                        font-size: 19px;
+                        font-weight: 600;
+                        color: #ffffff;
+                        line-height: 1.7;
+                    ">
+                        <div style="font-size: 14px; font-weight: 700; color: #ffd166; margin-bottom: 6px; letter-spacing: 1px;">
+                            TRAIL-PUNKTE (WÄHRUNG FÜR BASISLAGER-UPGRADES):
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>📏 Strecke (${stats.distanceKm.toFixed(2)} KM × 5 TP):</span>
+                            <span style="color: #a3d977;">+${distanceTp} TP</span>
+                        </div>
+                        ${isSuccess ? `
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>🏆 Ziel-Prämie ${finishNote}:</span>
+                            <span style="color: #ffd166;">+${finishBonusTp} TP</span>
+                        </div>` : ''}
+                        ${karmaTp > 0 ? `
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>🤝 Trail-Karma (${stats.karmaCount}× geholfen):</span>
+                            <span style="color: #7cd1ff;">+${karmaTp} TP</span>
+                        </div>` : ''}
+                        ${discoveryTp > 0 ? `
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>🏔️ Entdeckungen (${stats.discoveryCount}× Gipfel/Quelle/Beeren):</span>
+                            <span style="color: #a3d977;">+${discoveryTp} TP</span>
+                        </div>` : ''}
+                        <div style="border-top: 2px solid rgba(255,255,255,0.18); margin-top: 10px; padding-top: 10px; display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; color: #ffd166;">
+                            <span>🏅 Gesamt erhalten:</span>
+                            <span>+${totalEarnedTp} TP (Konto: ${this.trailPoints} TP)</span>
                         </div>
                     </div>
 
-                    <button id="btn-back-menu" style="
-                        width: 100%; padding: 18px; border-radius: 12px;
-                        border: 3px solid #fff3b0; background: linear-gradient(180deg, #f4b942 0%, #c47335 100%);
-                        color: #090d0b; font-family: inherit; font-size: 22px; font-weight: 900; cursor: pointer;
-                    ">
-                        🗺️ WEITER ZUR WANDERKARTE
-                    </button>
+                    <div style="display: flex; flex-direction: column; gap: 10px;">
+                        ${nextEvent ? `
+                        <button id="btn-next-stage" class="pixel-btn" style="
+                            width: 100%; padding: 15px;
+                            border: 3px solid #fff3b0; background: linear-gradient(180deg, #f4b942 0%, #c47335 100%);
+                            color: #090d0b; font-size: 21px; font-weight: 700; cursor: pointer;
+                        ">
+                            🥾 DIREKT ZUR ETAPPE #${nextEvent.level}: ${nextEvent.title.toUpperCase()} (${nextEvent.distanceKm} KM)
+                        </button>` : ''}
+
+                        <button id="btn-back-menu" class="pixel-btn" style="
+                            width: 100%; padding: 15px;
+                            border: 3px solid ${nextEvent ? '#8cb369' : '#fff3b0'};
+                            background: ${nextEvent ? '#142219' : 'linear-gradient(180deg, #f4b942 0%, #c47335 100%)'};
+                            color: ${nextEvent ? '#a3d977' : '#090d0b'}; font-size: 21px; font-weight: 700; cursor: pointer;
+                        ">
+                            🗺️ ZUR WANDERKARTE & AUSRÜSTUNG
+                        </button>
+                    </div>
                 </div>
             </div>
         `;
+
+        document.getElementById('btn-next-stage')?.addEventListener('click', () => {
+            if (nextEvent) this.startEvent(nextEvent);
+        });
 
         document.getElementById('btn-back-menu')?.addEventListener('click', () => {
             this.showMainMenu();
@@ -1775,34 +1812,35 @@ export class App {
                 if (this.uiLayer.innerHTML.trim() !== '') return;
 
                 this.game.pause();
-                const walkedKm = (this.game as any).terrain ? ((this.game as any).terrain.getOffset() / 1000) : 0;
-                const earnedNow = Math.round(walkedKm * 5);
+                const g = this.game as any;
+                const walkedKm = g.terrain ? (g.terrain.getOffset() / 1000) : 0;
+                const bonusTp = g.player ? ((g.player.karmaBonusTp || 0) + (g.player.discoveryBonusTp || 0)) : 0;
+                const earnedNow = Math.round(walkedKm * 5) + bonusTp;
 
                 this.uiLayer.innerHTML = `
                     <div class="menu-backdrop" style="background: rgba(0,0,0,0.82);">
-                        <div style="
+                        <div class="pixel-panel" style="
                             background: #090d0b;
                             border: 4px solid #8cb369;
-                            border-radius: 16px;
                             max-width: 520px;
                             width: 92%;
-                            padding: 32px;
-                            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+                            padding: 30px;
+                            font-family: ${PIXEL_UI_FONT};
                             text-align: center;
                         ">
-                            <div style="font-size: 34px; font-weight: 900; color: #ffffff; margin-bottom: 24px;">
+                            <div style="font-size: 32px; font-weight: 700; color: #ffffff; margin-bottom: 22px;">
                                 ⏸️ PAUSE
                             </div>
-                            <button id="btn-resume" style="
-                                width: 100%; padding: 18px; border-radius: 12px; margin-bottom: 14px;
+                            <button id="btn-resume" class="pixel-btn" style="
+                                width: 100%; padding: 16px; margin-bottom: 14px;
                                 border: 3px solid #fff3b0; background: linear-gradient(180deg, #f4b942 0%, #c47335 100%);
-                                color: #090d0b; font-family: inherit; font-size: 22px; font-weight: 900; cursor: pointer;
+                                color: #090d0b; font-size: 21px; font-weight: 700; cursor: pointer;
                             ">▶️ WEITERWANDERN</button>
 
-                            <button id="btn-abort" style="
-                                width: 100%; padding: 16px; border-radius: 12px;
+                            <button id="btn-abort" class="pixel-btn" style="
+                                width: 100%; padding: 15px;
                                 border: 3px solid #8cb369; background: #142219;
-                                color: #a3d977; font-family: inherit; font-size: 19px; font-weight: 900; cursor: pointer;
+                                color: #a3d977; font-size: 18px; font-weight: 700; cursor: pointer;
                             ">
                                 🏕️ ZUR KARTE (+${earnedNow} TP MITNEHMEN)
                             </button>

@@ -53,6 +53,11 @@ const PIXEL_FONT_5X7: Record<string, string[]> = {
     '(': ["00110", "01000", "01000", "01000", "01000", "01000", "00110"],
     ')': ["01100", "00010", "00010", "00010", "00010", "00010", "01100"],
     '!': ["00100", "00100", "00100", "00100", "00100", "00000", "00100"],
+    'Ä': ["01010", "00000", "01110", "10001", "11111", "10001", "10001"],
+    'Ö': ["01010", "00000", "01110", "10001", "10001", "10001", "01110"],
+    'Ü': ["01010", "00000", "10001", "10001", "10001", "10001", "01110"],
+    '↑': ["00100", "01110", "10101", "00100", "00100", "00100", "00100"],
+    '↓': ["00100", "00100", "00100", "00100", "10101", "01110", "00100"],
     ' ': ["00000", "00000", "00000", "00000", "00000", "00000", "00000"]
 };
 
@@ -307,7 +312,7 @@ export class HUD {
         const effortColor = effortPercent > 105 ? '#ff6b5b' : (effortPercent <= 65 ? '#8cb369' : '#ffffff');
         const bpmColor = isRedline ? '#ff4d4d' : (isElevated ? '#ffd166' : '#a3d977');
 
-        this.drawPixelText(ctx, 'KRAFT (RAD)', x, effortY, 2, '#fff8e7', 'left');
+        this.drawPixelText(ctx, 'KRAFT (↑/↓)', x, effortY, 2, '#fff8e7', 'left');
         this.drawPixelText(ctx, isRedline ? 'PULS (LAKTAT!)' : 'HERZFREQUENZ', x + 148, effortY, 2, isRedline ? '#ff6b5b' : '#fff8e7', 'left');
 
         this.drawNatureBox(ctx, x, effortY + 22, 136, 46, 202, '#6b4c30');
@@ -378,7 +383,7 @@ export class HUD {
 
         if (player.isChilled) {
             this.drawNatureBox(ctx, x, statusY, statusW, 38, 313, '#7cd1ff');
-            this.drawPixelText(ctx, 'UNTERKUEHLT! [3] JACKE AN!', statusCenterX, statusY + 12, 2, '#7cd1ff', 'center');
+            this.drawPixelText(ctx, 'UNTERKÜHLT! [3] JACKE AN!', statusCenterX, statusY + 12, 2, '#7cd1ff', 'center');
             statusY += 46;
         } else if (player.isOverheated) {
             this.drawNatureBox(ctx, x, statusY, statusW, 38, 314, '#ff6b5b');
@@ -392,7 +397,7 @@ export class HUD {
         }
     }
 
-    private drawDashboard(ctx: CanvasRenderingContext2D, terrain: Terrain, width: number, player: Player, game: Game, offsetX: number, uiWidth: number) {
+    private drawDashboard(ctx: CanvasRenderingContext2D, terrain: Terrain, _width: number, player: Player, game: Game, offsetX: number, uiWidth: number) {
         const { margin } = GAME_CONFIG.ui;
         const P = this.P;
         const now = Date.now();
@@ -465,7 +470,7 @@ export class HUD {
         this.drawPixelText(ctx, 'TEMPO', dashX + 196, currentY, 2, '#ffd166', 'left');
         this.drawPixelText(ctx, `~${this.cachedPace}`, dashX + 196, currentY + 22, 3, '#ffffff', 'left');
 
-        this.drawPixelText(ctx, 'HOEHENMETER', dashX + 310, currentY, 2, '#ffd166', 'left');
+        this.drawPixelText(ctx, 'HÖHENMETER', dashX + 310, currentY, 2, '#ffd166', 'left');
         this.drawPixelText(ctx, `+${this.cachedElevation}M`, dashX + 310, currentY + 22, 3, '#a3d977', 'left');
 
         if (hasEvent) {
@@ -521,20 +526,27 @@ export class HUD {
     private drawBottomBar(ctx: CanvasRenderingContext2D, width: number, height: number, player: Player, game: Game, offsetX: number, uiWidth: number) {
         const margin = 16;
         const P = this.P;
-        const smallBoxY = height - 62;
+        const pauseW = 148;
+        const pauseH = 56;
+        const pauseY = height - pauseH - 16;
 
-        this.drawNatureBox(ctx, offsetX + margin, smallBoxY, 224, 44, 707, '#4a6b53');
-        this.drawPixelText(ctx, '[ESC] PAUSE / [H]', offsetX + margin + 112, smallBoxY + 15, 2, '#ffffff', 'center');
+        this.drawNatureBox(ctx, offsetX + margin, pauseY, pauseW, pauseH, 707, '#4a6b53');
+        this.drawPixelText(ctx, '[ESC] PAUSE', offsetX + margin + pauseW / 2, pauseY + 13, 2, '#ffffff', 'center');
+        this.drawPixelText(ctx, '[H] HILFE', offsetX + margin + pauseW / 2, pauseY + 33, 2, '#a3d977', 'center');
 
         const fps = game.getFps();
         const fpsColor = fps >= 45 ? '#a3d977' : (fps >= 30 ? '#ffd166' : '#ff6b5b');
-        const fpsX = offsetX + uiWidth - margin - 132;
-        this.drawNatureBox(ctx, fpsX, smallBoxY, 132, 44, 808, '#4a6b53');
-        this.drawPixelText(ctx, `${fps} FPS`, fpsX + 66, smallBoxY + 15, 2, fpsColor, 'center');
+        const fpsW = 128;
+        const fpsX = offsetX + uiWidth - margin - fpsW;
+        const fpsY = height - 62;
+        this.drawNatureBox(ctx, fpsX, fpsY, fpsW, 44, 808, '#4a6b53');
+        this.drawPixelText(ctx, `${fps} FPS`, fpsX + fpsW / 2, fpsY + 15, 2, fpsColor, 'center');
 
-        const barW = 950;
+        const barW = 944;
         const barH = 74;
-        const barX = Math.floor((width - barW) / 2);
+        const availLeft = offsetX + margin + pauseW + 10;
+        const availRight = fpsX - 10;
+        const barX = Math.max(availLeft, Math.min(availRight - barW, Math.floor((width - barW) / 2)));
         const barY = height - barH - 16;
         const hasFlow = player.flowMetersRemaining > 0;
         const weather = game.getAtmosphere().getWeather();
@@ -563,7 +575,7 @@ export class HUD {
         ctx.fillRect(s1X, barY + 18, 16, 24);
 
         this.drawPixelText(ctx, '[1] WASSER', s1X + 22, barY + 13, 2, hasWater ? '#ffffff' : '#7a7267', 'left');
-        this.drawPixelText(ctx, hasWater ? `${player.waterCharges}/3 (+14%)` : 'LEER', s1X + 22, barY + 33, 2, hasWater ? '#7cd1ff' : '#e65c4f', 'left');
+        this.drawPixelText(ctx, hasWater ? `${player.waterCharges}/${player.maxWaterCharges} (+11%)` : 'LEER', s1X + 22, barY + 33, 2, hasWater ? '#7cd1ff' : '#e65c4f', 'left');
         for (let w = 0; w < player.maxWaterCharges; w++) {
             ctx.fillStyle = w < player.waterCharges ? '#4da6ff' : '#1c1815';
             ctx.fillRect(s1X + w * 50, barY + 55, 44, 6);
@@ -578,7 +590,7 @@ export class HUD {
         ctx.fillRect(s2X + 2, barY + 20, 12, 6);
 
         this.drawPixelText(ctx, '[2] RIEGEL', s2X + 22, barY + 13, 2, hasSnack ? '#ffffff' : '#7a7267', 'left');
-        this.drawPixelText(ctx, hasSnack ? `${player.snackCharges}/3 (+20%)` : 'LEER', s2X + 22, barY + 33, 2, hasSnack ? '#ffd166' : '#e65c4f', 'left');
+        this.drawPixelText(ctx, hasSnack ? `${player.snackCharges}/${player.maxSnackCharges} (+15%)` : 'LEER', s2X + 22, barY + 33, 2, hasSnack ? '#ffd166' : '#e65c4f', 'left');
         for (let s = 0; s < player.maxSnackCharges; s++) {
             ctx.fillStyle = s < player.snackCharges ? '#f4b942' : '#1c1815';
             ctx.fillRect(s2X + s * 50, barY + 55, 44, 6);
