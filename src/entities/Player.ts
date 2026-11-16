@@ -197,7 +197,16 @@ interface BreathPuff {
     size: number;
 }
 
+export interface PlayerNotification {
+    id: number;
+    text: string;
+    color: string;
+    timer: number;
+    maxTimer: number;
+}
+
 export class Player {
+    public static readonly SPRITE_P = 8;
     public x = GAME_CONFIG.player.startX;
     public stamina = GAME_CONFIG.player.baseStamina;
     public maxStaminaCap = GAME_CONFIG.player.baseStamina;
@@ -205,6 +214,7 @@ export class Player {
     public targetEffort = 0.8;
     public currentSlope = 0;
     public elapsedSeconds = 0;
+    public vpBreakSeconds = 0;
     public totalElevationGainMeters = 0;
 
     public heartRate = 78;
@@ -236,9 +246,8 @@ export class Player {
 
     private activeAction: 'NONE' | 'DRINK' | 'EAT' | 'BOOST' | 'PLASTER' | 'CRISIS' = 'NONE';
     private actionTimer = 0;
-    private popupText = '';
-    private popupColor = '#ffffff';
-    private popupTimer = 0;
+    private notifications: PlayerNotification[] = [];
+    private nextNotificationId = 1;
     private actionParticles: ActionParticle[] = [];
 
     private breathPuffs: BreathPuff[] = [];
@@ -290,11 +299,35 @@ export class Player {
         this.stamina = this.maxStaminaCap;
     }
 
+    private addNotification(text: string, color: string, duration = 2.8) {
+        this.notifications.push({
+            id: this.nextNotificationId++,
+            text,
+            color,
+            timer: duration,
+            maxTimer: duration
+        });
+        if (this.notifications.length > 6) {
+            this.notifications.shift();
+        }
+    }
+
+    public getNotifications(): readonly PlayerNotification[] {
+        return this.notifications;
+    }
+
+    public getDrawAnchor(terrain: Terrain, canvasHeight: number): { x: number; y: number } {
+        const P = Player.SPRITE_P;
+        const worldX = this.x + terrain.getOffset();
+        const groundY = Math.floor(terrain.getHeightAt(worldX, canvasHeight * 0.64) / P) * P;
+        const px = Math.floor(this.x / P) * P;
+        const bob = Math.abs(Math.sin(this.stepPhase)) > 0.65 ? P : 0;
+        return { x: px, y: groundY - bob - P * 17 };
+    }
+
     public showKmSplitPopup(km: number, splitMinutes: number, splitSeconds: number) {
         const pad = (n: number) => n.toString().padStart(2, '0');
-        this.popupText = `⏱️ KM ${km}: ${splitMinutes}:${pad(splitSeconds)} MIN (+5 TP)`;
-        this.popupColor = '#a3d977';
-        this.popupTimer = 2.4;
+        this.addNotification(`⏱️ KM ${km}: ${splitMinutes}:${pad(splitSeconds)} MIN (+5 TP)`, '#a3d977', 2.8);
     }
 
     private spawnActionFeedback(
@@ -305,9 +338,7 @@ export class Player {
     ) {
         this.activeAction = action;
         this.actionTimer = 1.25;
-        this.popupText = text;
-        this.popupColor = color;
-        this.popupTimer = 2.2;
+        this.addNotification(text, color, 2.8);
 
         for (let i = 0; i < 14; i++) {
             this.actionParticles.push({
@@ -363,18 +394,18 @@ export class Player {
 
     public toggleRainJacket(): boolean {
         this.isWearingRainJacket = !this.isWearingRainJacket;
-        this.popupText = this.isWearingRainJacket ? 'REGENJACKE AN!' : 'REGENJACKE AUS!';
-        this.popupColor = this.isWearingRainJacket ? '#ffd166' : '#a3d977';
-        this.popupTimer = 1.6;
+        this.addNotification(
+            this.isWearingRainJacket ? 'REGENJACKE AN!' : 'REGENJACKE AUS!',
+            this.isWearingRainJacket ? '#ffd166' : '#a3d977',
+            1.8
+        );
         return this.isWearingRainJacket;
     }
 
     public usePlaster(): boolean {
         if (this.plasterCharges <= 0) return false;
         if (!this.hasBlister && this.blisterRisk < 35) {
-            this.popupText = 'FÜSSE NOCH OK!';
-            this.popupColor = '#a3d977';
-            this.popupTimer = 1.5;
+            this.addNotification('FÜSSE NOCH OK!', '#a3d977', 1.6);
             return false;
         }
 
@@ -404,7 +435,10 @@ export class Player {
         const hasFlow = this.flowMetersRemaining > 0;
 
         if (this.actionTimer > 0) this.actionTimer = Math.max(0, this.actionTimer - dtSeconds);
-        if (this.popupTimer > 0) this.popupTimer = Math.max(0, this.popupTimer - dtSeconds);
+        this.notifications.forEach(n => {
+            n.timer = Math.max(0, n.timer - dtSeconds);
+        });
+        this.notifications = this.notifications.filter(n => n.timer > 0);
         this.actionParticles.forEach(p => {
             p.dx += p.vx * dtScale;
             p.dy += p.vy * dtScale;
@@ -418,12 +452,12 @@ export class Player {
             this.breathTimer = 1.6;
             if (weather !== 'CLEAR' || this.heartRate > 140 || this.isChilled) {
                 this.breathPuffs.push({
-                    dx: 12,
-                    dy: -54,
+                    dx: 14,
+                    dy: -68,
                     vx: 0.4 + Math.random() * 0.4,
                     vy: -0.35 - Math.random() * 0.25,
                     alpha: 0.65,
-                    size: this.heartRate > 155 ? 8 : 6
+                    size: this.heartRate > 155 ? 9 : 7
                 });
             }
         }
@@ -516,149 +550,151 @@ export class Player {
         const distanceStepKm = distanceStepMeters / 1000;
         this.elapsedSeconds += (distanceStepKm / speedKmH) * 3600;
 
-        if (this.currentSlope > 0.4) {
-            const gainMeters = distanceStepMeters * (this.currentSlope / 100) * 2.4;
-            this.totalElevationGainMeters += gainMeters;
-        }
-
-        const trainedMeters = this.getTrainedRangeKm() * 1000;
-        let wearMultiplier = 1.0;
-        if (this.heartRate > 168) wearMultiplier += ((this.heartRate - 168) / 15) * 1.5;
-        if (this.hasBlister) wearMultiplier *= 1.35;
-        if (this.isChilled || this.isOverheated) wearMultiplier *= 1.3;
-
-        const capLoss = (distanceStepMeters / trainedMeters) * 52 * wearMultiplier;
-        this.maxStaminaCap = Math.max(22, this.maxStaminaCap - capLoss);
-        if (this.stamina > this.maxStaminaCap) {
-            this.stamina = this.maxStaminaCap;
-        }
-
-        if (this.flowMetersRemaining > 0) {
-            this.flowMetersRemaining = Math.max(0, this.flowMetersRemaining - distanceStepMeters);
-        }
-        if (this.blisterImmunityMeters > 0) {
-            this.blisterImmunityMeters = Math.max(0, this.blisterImmunityMeters - distanceStepMeters);
-        }
-        if (this.mentalSlumpMeters > 0) {
-            const slumpDecay = this.targetEffort <= 0.55 ? distanceStepMeters * 2.5 : distanceStepMeters;
-            this.mentalSlumpMeters = Math.max(0, this.mentalSlumpMeters - slumpDecay);
-        }
-
-        if (!this.hasBlister && this.blisterImmunityMeters <= 0 && totalDistMetersWalked > 1200) {
-            const shoeFrictionDiscount = Math.max(0.42, 1.0 - (this.upgrades.shoeLevel - 1) * 0.042);
-            let frictionPerMeter = 0.0075 * shoeFrictionDiscount;
-
-            if (isWetWeather && !this.isWearingRainJacket) frictionPerMeter *= 3.2;
-            if (this.targetEffort >= 0.90) frictionPerMeter *= 1.85;
-            if (this.currentSlope < -10) frictionPerMeter *= 1.9;
-            else if (absSlope > 12) frictionPerMeter *= 1.4;
-
-            this.blisterRisk = Math.min(100, this.blisterRisk + distanceStepMeters * frictionPerMeter);
-
-            if (this.blisterRisk >= 100) {
-                this.hasBlister = true;
-                this.spawnActionFeedback(
-                    'CRISIS',
-                    '💥 BLASE! DRÜCKE [4] FÜR PFLASTER!',
-                    '#ff6b5b',
-                    ['#ff6b5b', '#e65c4f', '#ffffff']
-                );
-                if (onNegativeEvent) onNegativeEvent();
+            const step = Math.max(0.01, distanceStepMeters);
+            const yBefore = terrain.getHeightAt(worldX - step, canvasHeight * 0.64);
+            const yAfter = terrain.getHeightAt(worldX, canvasHeight * 0.64);
+            if (yBefore > yAfter) {
+                this.totalElevationGainMeters += (yBefore - yAfter);
             }
-        }
 
-        if (totalDistMetersWalked >= this.nextSlumpCheckMeters) {
-            this.nextSlumpCheckMeters = totalDistMetersWalked + 2800 + Math.random() * 1500;
-            if (this.mentalSlumpMeters <= 0 && this.flowMetersRemaining <= 0) {
-                const slumpChance = ((this.stamina < 65 ? 0.40 : 0.14) + (isWetWeather ? 0.22 : 0)) * weatherResist;
-                if (Math.random() < slumpChance) {
-                    this.mentalSlumpMeters = 1000;
-                    this.stamina = Math.max(5, this.stamina - 5);
+            const trainedMeters = this.getTrainedRangeKm() * 1000;
+            let wearMultiplier = 1.0;
+            if (this.heartRate > 168) wearMultiplier += ((this.heartRate - 168) / 15) * 1.5;
+            if (this.hasBlister) wearMultiplier *= 1.35;
+            if (this.isChilled || this.isOverheated) wearMultiplier *= 1.3;
+
+            const capLoss = (distanceStepMeters / trainedMeters) * 52 * wearMultiplier;
+            this.maxStaminaCap = Math.max(22, this.maxStaminaCap - capLoss);
+            if (this.stamina > this.maxStaminaCap) {
+                this.stamina = this.maxStaminaCap;
+            }
+
+            if (this.flowMetersRemaining > 0) {
+                this.flowMetersRemaining = Math.max(0, this.flowMetersRemaining - distanceStepMeters);
+            }
+            if (this.blisterImmunityMeters > 0) {
+                this.blisterImmunityMeters = Math.max(0, this.blisterImmunityMeters - distanceStepMeters);
+            }
+            if (this.mentalSlumpMeters > 0) {
+                const slumpDecay = this.targetEffort <= 0.55 ? distanceStepMeters * 2.5 : distanceStepMeters;
+                this.mentalSlumpMeters = Math.max(0, this.mentalSlumpMeters - slumpDecay);
+            }
+
+            if (!this.hasBlister && this.blisterImmunityMeters <= 0 && totalDistMetersWalked > 1200) {
+                const shoeFrictionDiscount = Math.max(0.42, 1.0 - (this.upgrades.shoeLevel - 1) * 0.042);
+                let frictionPerMeter = 0.0075 * shoeFrictionDiscount;
+
+                if (isWetWeather && !this.isWearingRainJacket) frictionPerMeter *= 3.2;
+                if (this.targetEffort >= 0.90) frictionPerMeter *= 1.85;
+                if (this.currentSlope < -10) frictionPerMeter *= 1.9;
+                else if (absSlope > 12) frictionPerMeter *= 1.4;
+
+                this.blisterRisk = Math.min(100, this.blisterRisk + distanceStepMeters * frictionPerMeter);
+
+                if (this.blisterRisk >= 100) {
+                    this.hasBlister = true;
                     this.spawnActionFeedback(
                         'CRISIS',
-                        '🌧️ MENTALES TIEF! [2] RIEGEL ESSEN!',
-                        '#cbd9de',
-                        ['#525e6b', '#9cb0c2']
+                        '💥 BLASE! DRÜCKE [4] FÜR PFLASTER!',
+                        '#ff6b5b',
+                        ['#ff6b5b', '#e65c4f', '#ffffff']
                     );
                     if (onNegativeEvent) onNegativeEvent();
                 }
             }
-        }
 
-        const stageStepDiscount = Math.min(0.24, (this.level - 1) * 0.003);
-        const packStepDiscount = Math.min(0.28, (this.upgrades.packLevel - 1) * 0.02);
-        const levelEfficiency = Math.max(0.50, 1.0 - stageStepDiscount - packStepDiscount);
-        const flowSave = hasFlow ? 0.62 : 1.0;
+            if (totalDistMetersWalked >= this.nextSlumpCheckMeters) {
+                this.nextSlumpCheckMeters = totalDistMetersWalked + 2800 + Math.random() * 1500;
+                if (this.mentalSlumpMeters <= 0 && this.flowMetersRemaining <= 0) {
+                    const slumpChance = ((this.stamina < 65 ? 0.40 : 0.14) + (isWetWeather ? 0.22 : 0)) * weatherResist;
+                    if (Math.random() < slumpChance) {
+                        this.mentalSlumpMeters = 1000;
+                        this.stamina = Math.max(5, this.stamina - 5);
+                        this.spawnActionFeedback(
+                            'CRISIS',
+                            '🌧️ MENTALES TIEF! [2] RIEGEL ESSEN!',
+                            '#cbd9de',
+                            ['#525e6b', '#9cb0c2']
+                        );
+                        if (onNegativeEvent) onNegativeEvent();
+                    }
+                }
+            }
 
-        let penaltyMult = 1.0;
-        if (this.hasBlister) penaltyMult *= 1.32;
-        if (this.mentalSlumpMeters > 0) penaltyMult *= 1.22;
-        if (this.isChilled) penaltyMult *= 1.40;
-        if (this.isOverheated) penaltyMult *= 1.48;
+            const stageStepDiscount = Math.min(0.24, (this.level - 1) * 0.003);
+            const packStepDiscount = Math.min(0.28, (this.upgrades.packLevel - 1) * 0.02);
+            const levelEfficiency = Math.max(0.50, 1.0 - stageStepDiscount - packStepDiscount);
+            const flowSave = hasFlow ? 0.62 : 1.0;
 
-        if (this.heartRate > 168) {
-            const redlineOverload = 1.0 + Math.pow((this.heartRate - 168) / 14, 1.5);
-            penaltyMult *= redlineOverload;
-        }
+            let penaltyMult = 1.0;
+            if (this.hasBlister) penaltyMult *= 1.32;
+            if (this.mentalSlumpMeters > 0) penaltyMult *= 1.22;
+            if (this.isChilled) penaltyMult *= 1.40;
+            if (this.isOverheated) penaltyMult *= 1.48;
 
-        const noCrisis = !this.hasBlister && !this.isChilled && !this.isOverheated && this.mentalSlumpMeters <= 0;
-        const flatDrain = GAME_CONFIG.player.baseDrain * Math.pow(this.targetEffort, 1.85);
+            if (this.heartRate > 168) {
+                const redlineOverload = 1.0 + Math.pow((this.heartRate - 168) / 14, 1.5);
+                penaltyMult *= redlineOverload;
+            }
 
-        if (this.currentSlope < -0.5) {
-            const d = -this.currentSlope;
-            if (d < 10.0) {
-                const recoveryBell = (d * (10.0 - d)) / 25.0;
-                if (noCrisis && this.targetEffort <= 0.90 && this.heartRate < 155) {
-                    const effortFactor = Math.max(0.25, 1.15 - this.targetEffort * 0.85);
-                    const maxDownhillRecovery = 0.020 * (1 + (this.upgrades.weatherLevel - 1) * 0.03);
-                    const recovery = maxDownhillRecovery * recoveryBell * effortFactor * dtScale;
-                    this.addStamina(recovery);
+            const noCrisis = !this.hasBlister && !this.isChilled && !this.isOverheated && this.mentalSlumpMeters <= 0;
+            const flatDrain = GAME_CONFIG.player.baseDrain * Math.pow(this.targetEffort, 1.85);
+
+            if (this.currentSlope < -0.5) {
+                const d = -this.currentSlope;
+                if (d < 10.0) {
+                    const recoveryBell = (d * (10.0 - d)) / 25.0;
+                    if (noCrisis && this.targetEffort <= 0.90 && this.heartRate < 155) {
+                        const effortFactor = Math.max(0.25, 1.15 - this.targetEffort * 0.85);
+                        const maxDownhillRecovery = 0.020 * (1 + (this.upgrades.weatherLevel - 1) * 0.03);
+                        const recovery = maxDownhillRecovery * recoveryBell * effortFactor * dtScale;
+                        this.addStamina(recovery);
+                    } else {
+                        const reducedDrain = flatDrain * (1.0 - recoveryBell * 0.85);
+                        this.stamina = Math.max(0, this.stamina - (reducedDrain * levelEfficiency * flowSave * penaltyMult * dtScale));
+                    }
                 } else {
-                    const reducedDrain = flatDrain * (1.0 - recoveryBell * 0.85);
-                    this.stamina = Math.max(0, this.stamina - (reducedDrain * levelEfficiency * flowSave * penaltyMult * dtScale));
+                    const downhillDrainFactor = Math.min(1.0, (d - 10.0) / 5.0);
+                    const steepDownhillDrain = flatDrain * downhillDrainFactor;
+                    this.stamina = Math.max(0, this.stamina - (steepDownhillDrain * levelEfficiency * flowSave * penaltyMult * dtScale));
                 }
             } else {
-                const downhillDrainFactor = Math.min(1.0, (d - 10.0) / 5.0);
-                const steepDownhillDrain = flatDrain * downhillDrainFactor;
-                this.stamina = Math.max(0, this.stamina - (steepDownhillDrain * levelEfficiency * flowSave * penaltyMult * dtScale));
-            }
-        } else {
-            const canRecoverOnFlat = this.targetEffort <= 0.50 && this.currentSlope <= 1.5 && noCrisis && this.heartRate < 135;
+                const canRecoverOnFlat = this.targetEffort <= 0.50 && this.currentSlope <= 1.5 && noCrisis && this.heartRate < 135;
 
-            if (canRecoverOnFlat) {
-                const flatRecovery = 0.010 * (0.55 - this.targetEffort) * dtScale;
-                this.addStamina(flatRecovery);
-            } else {
-                let drain = flatDrain;
-                if (this.currentSlope > 0) {
-                    const clampedSlope = Math.min(24, this.currentSlope);
-                    const uphillDrain = (clampedSlope * 0.00145) * Math.pow(this.targetEffort, 2.35);
-                    drain += uphillDrain;
+                if (canRecoverOnFlat) {
+                    const flatRecovery = 0.010 * (0.55 - this.targetEffort) * dtScale;
+                    this.addStamina(flatRecovery);
+                } else {
+                    let drain = flatDrain;
+                    if (this.currentSlope > 0) {
+                        const clampedSlope = Math.min(24, this.currentSlope);
+                        const uphillDrain = (clampedSlope * 0.00145) * Math.pow(this.targetEffort, 2.35);
+                        drain += uphillDrain;
+                    }
+                    this.stamina = Math.max(0, this.stamina - (drain * levelEfficiency * flowSave * penaltyMult * dtScale));
                 }
-                this.stamina = Math.max(0, this.stamina - (drain * levelEfficiency * flowSave * penaltyMult * dtScale));
             }
+
+            this.stepPhase += this.currentSpeed * 0.14 * dtScale;
         }
-
-        this.stepPhase += this.currentSpeed * 0.14 * dtScale;
-    }
 
     public static drawCharacterSprite(
-        ctx: CanvasRenderingContext2D,
-        px: number,
-        groundY: number,
-        P: number,
-        app: PlayerAppearance,
-        stepPhase: number,
-        opts?: {
-            isWearingRainJacket?: boolean;
-            hasFlow?: boolean;
-            hasBlister?: boolean;
-            isChilled?: boolean;
-            isOverheated?: boolean;
-            activeAction?: 'NONE' | 'DRINK' | 'EAT' | 'BOOST' | 'PLASTER' | 'CRISIS';
-            showPlayerArrow?: boolean;
-        }
-    ) {
+            ctx: CanvasRenderingContext2D,
+            px: number,
+            groundY: number,
+            P: number,
+            app: PlayerAppearance,
+            stepPhase: number,
+            opts?: {
+                isWearingRainJacket?: boolean;
+                hasFlow?: boolean;
+                hasBlister?: boolean;
+                isChilled?: boolean;
+                isOverheated?: boolean;
+                activeAction?: 'NONE' | 'DRINK' | 'EAT' | 'BOOST' | 'PLASTER' | 'CRISIS';
+                showPlayerArrow?: boolean;
+            }
+        ) {
         const legSwing = Math.round(Math.sin(stepPhase) * 2);
         const bob = Math.abs(Math.sin(stepPhase)) > 0.65 ? P : 0;
         const py = groundY - bob;
@@ -804,7 +840,7 @@ export class Player {
     }
 
     public draw(ctx: CanvasRenderingContext2D, terrain: Terrain, canvasHeight: number, nightFactor: number) {
-        const P = 6;
+        const P = Player.SPRITE_P;
         const worldX = this.x + terrain.getOffset();
         const groundY = Math.floor(terrain.getHeightAt(worldX, canvasHeight * 0.64) / P) * P;
         const px = Math.floor(this.x / P) * P;
@@ -847,19 +883,6 @@ export class Player {
             ctx.fillStyle = pt.color;
             ctx.fillRect(Math.round(px + pt.dx), Math.round(py + pt.dy), P, P);
         });
-
-        if (this.popupTimer > 0) {
-            const floatOffset = Math.round((2.4 - this.popupTimer) * 20);
-            const popY = py - P * 18 - floatOffset;
-            ctx.font = '900 22px system-ui, -apple-system, sans-serif';
-            ctx.textAlign = 'center';
-            const tw = Math.ceil(ctx.measureText(this.popupText).width) + 24;
-            ctx.fillStyle = 'rgba(8, 10, 9, 0.9)';
-            ctx.fillRect(px - Math.floor(tw / 2), popY - 24, tw, 34);
-            ctx.fillStyle = this.popupColor;
-            ctx.fillRect(px - Math.floor(tw / 2), popY - 24, tw, 3);
-            ctx.fillText(this.popupText, px, popY);
-        }
 
         if (nightFactor > 0.2) {
             ctx.fillStyle = '#fff3b0';

@@ -83,6 +83,7 @@ export class App {
                 this.menuSound.startMenuMusic();
             }
         };
+        window.addEventListener('pointerdown', startMusicOnce, { once: true });
         window.addEventListener('click', startMusicOnce, { once: true });
         window.addEventListener('keydown', startMusicOnce, { once: true });
 
@@ -391,7 +392,7 @@ export class App {
                 wCtx.fillRect(358, 124, 8, 10);
 
                 // Wandernde Figur in der Mitte
-                Player.drawCharacterSprite(wCtx, 230, 142, 6, this.appearance, step, {
+                Player.drawCharacterSprite(wCtx, 230, 142, 7, this.appearance, step, {
                     showPlayerArrow: true
                 });
 
@@ -538,69 +539,144 @@ export class App {
             }
         }
 
-        const waterAnim = Math.floor(now / 160) % 3;
+        const flowAnim = Math.floor(now / 95) % 6;
         const fallsX = Math.floor((w * 0.84) / P) * P;
         const fallsTopY = Math.floor((h * 0.16) / P) * P;
         const fallsBotY = Math.floor((h * 0.25) / P) * P;
 
         ctx.fillStyle = '#243440';
         ctx.fillRect(fallsX - P * 5, fallsTopY, P * 10, fallsBotY - fallsTopY);
-        ctx.fillStyle = '#225d6e';
+        ctx.fillStyle = '#1b4965';
         ctx.fillRect(fallsX - P * 2, fallsTopY, P * 4, fallsBotY - fallsTopY);
-        ctx.fillStyle = '#7cd1ff';
-        for (let wy = fallsTopY + waterAnim * P; wy < fallsBotY; wy += P * 3) {
-            ctx.fillRect(fallsX - P, wy, P * 2, P * 2);
-        }
-        ctx.fillStyle = '#dcf2ff';
-        ctx.fillRect(fallsX - P * 3, fallsBotY - P, P * 6, P * 2);
 
+        // Wasserfall-Gischt bewegt sich streng nach unten (6er-Zyklus ohne Rückwärts-Illusion)
+        for (let wy = fallsTopY; wy < fallsBotY; wy += P) {
+            const rowIdx = Math.floor((wy - fallsTopY) / P);
+            const phase = ((rowIdx - flowAnim) % 6 + 6) % 6;
+            if (phase < 2) {
+                ctx.fillStyle = phase === 0 ? '#a8e4ff' : '#58b4e3';
+                ctx.fillRect(fallsX - P, wy, P * 2, P);
+            }
+        }
+        // Gischt-Becken am Fuß des Wasserfalls
+        const splashShift = (flowAnim % 2) * P;
+        ctx.fillStyle = '#7cd1ff';
+        ctx.fillRect(fallsX - P * 4, fallsBotY - P, P * 8, P * 2);
+        ctx.fillStyle = '#dcf2ff';
+        ctx.fillRect(fallsX - P * 3 + splashShift, fallsBotY - P, P * 5, P);
+
+        // Fluss fließt vom Wasserfall weg bergab Richtung Vordergrund (Subtraktion von flowAnim!)
         for (let ry = fallsBotY; ry < h * 0.72; ry += P) {
             const prog = (ry - fallsBotY) / (h * 0.52);
             const riverX = fallsX - prog * (w * 0.36) + Math.sin(prog * Math.PI * 2.5) * (w * 0.04);
             const rx = Math.floor(riverX / P) * P;
             const riverW = Math.floor((3 + prog * 4) * P);
 
-            ctx.fillStyle = '#3d2b22';
+            ctx.fillStyle = '#2d3b2c';
             ctx.fillRect(rx - P, ry, riverW + P * 2, P);
             ctx.fillStyle = '#1b4965';
             ctx.fillRect(rx, ry, riverW, P);
 
-            if ((Math.floor(ry / P) + waterAnim) % 5 === 0) {
+            const riverRow = Math.floor(ry / P);
+            const ripplePhase = ((riverRow - flowAnim) % 6 + 6) % 6;
+            if (ripplePhase === 0) {
+                const waveOffset = Math.floor(((riverRow % 3) * 0.5) * P);
                 ctx.fillStyle = '#7cd1ff';
-                ctx.fillRect(rx + P, ry, P * 2, P);
+                ctx.fillRect(rx + P + waveOffset, ry, Math.max(P, riverW - P * 3), P);
+            } else if (ripplePhase === 1) {
+                ctx.fillStyle = '#3c7fa6';
+                ctx.fillRect(rx + P, ry, Math.max(P, riverW - P * 2), P);
             }
         }
+
+        // Dezenter, naturbelassener Pixel-Art-Wanderpfad auf dem P=4 Pixelraster
+        const drawPixelArtTrail = (points: { x: number; y: number }[]) => {
+            if (points.length < 2) return;
+
+            const trailCells = new Set<string>();
+            const borderCells = new Set<string>();
+
+            const addPointToGrid = (x: number, y: number) => {
+                const gx = Math.floor(x / P);
+                const gy = Math.floor(y / P);
+                // Schmaler 2-Pixel-Pfad (dezent & naturbelassen)
+                trailCells.add(`${gx},${gy}`);
+                trailCells.add(`${gx},${gy + 1}`);
+            };
+
+            for (let i = 0; i < points.length - 1; i++) {
+                const a = points[i];
+                const b = points[i + 1];
+                const dist = Math.hypot(b.x - a.x, b.y - a.y);
+                const subSteps = Math.max(1, Math.ceil(dist / (P * 0.5)));
+                for (let s = 0; s <= subSteps; s++) {
+                    const t = s / subSteps;
+                    addPointToGrid(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+                }
+            }
+
+            // Dezenter, leicht eingetretener Schatten-/Moosrand oben & unten
+            trailCells.forEach(key => {
+                const [gx, gy] = key.split(',').map(Number);
+                const candidates = [`${gx},${gy - 1}`, `${gx},${gy + 1}`];
+                for (const c of candidates) {
+                    if (!trailCells.has(c)) {
+                        borderCells.add(c);
+                    }
+                }
+            });
+
+            borderCells.forEach(key => {
+                const [gx, gy] = key.split(',').map(Number);
+                const h = this.hash(gx * 13.1 + gy * 7.7);
+                if (h > 0.25) {
+                    ctx.fillStyle = h > 0.72 ? '#253f29' : '#313627';
+                    ctx.fillRect(gx * P, gy * P, P, P);
+                }
+            });
+
+            trailCells.forEach(key => {
+                const [gx, gy] = key.split(',').map(Number);
+                const h = this.hash(gx * 17.3 + gy * 31.9);
+                if (h > 0.88) {
+                    // Vereinzelter kleiner Trittstein im Pfad
+                    ctx.fillStyle = '#5c6662';
+                } else if (h > 0.62) {
+                    ctx.fillStyle = '#695642';
+                } else if (h > 0.24) {
+                    ctx.fillStyle = '#574635';
+                } else {
+                    ctx.fillStyle = '#47392b';
+                }
+                ctx.fillRect(gx * P, gy * P, P, P);
+            });
+        };
 
         if (this.mapNodes.length > 0) {
             const firstNode = this.mapNodes[0];
             const campX = w * 0.16;
             const campY = h * 0.57;
-            for (let s = 0; s <= 70; s++) {
-                const f = s / 70;
-                const px = Math.floor(((campX + (firstNode.nx * w - campX) * f) / P)) * P;
-                const py = Math.floor(((campY + (firstNode.ny * h - campY) * f + Math.sin(f * Math.PI) * 10) / P)) * P;
-                ctx.fillStyle = '#382417';
-                ctx.fillRect(px - P * 2, py - P, P * 4, P * 3);
-                ctx.fillStyle = '#a88444';
-                ctx.fillRect(px - P, py, P * 2, P * 2);
+            const campPts: { x: number; y: number }[] = [];
+            for (let s = 0; s <= 40; s++) {
+                const f = s / 40;
+                const wobble = Math.sin(f * Math.PI * 3) * 4;
+                campPts.push({
+                    x: campX + (firstNode.nx * w - campX) * f,
+                    y: campY + (firstNode.ny * h - campY) * f + Math.sin(f * Math.PI) * 10 + wobble
+                });
             }
+            drawPixelArtTrail(campPts);
         }
 
-        const trailSteps = 360;
+        const trailSteps = 180;
+        const mainTrailPts: { x: number; y: number }[] = [];
         for (let s = 0; s <= trailSteps; s++) {
-            const pt = this.getPointOnMapTrail(s / trailSteps, w, h);
-            const px = Math.floor(pt.x / 2) * 2;
-            const py = Math.floor(pt.y / 2) * 2;
-
-            ctx.fillStyle = '#382417';
-            ctx.fillRect(px - 14, py - 5, 28, 12);
-            ctx.fillStyle = '#b8924a';
-            ctx.fillRect(px - 11, py - 3, 22, 8);
-            if (s % 9 === 0) {
-                ctx.fillStyle = '#d9b86c';
-                ctx.fillRect(px - 5, py - 1, 10, 4);
-            }
+            const prog = s / trailSteps;
+            const pt = this.getPointOnMapTrail(prog, w, h);
+            const naturalWobble = Math.sin(prog * Math.PI * 14) * 3;
+            mainTrailPts.push({ x: pt.x, y: pt.y + naturalWobble });
         }
+        drawPixelArtTrail(mainTrailPts);
 
         for (const prop of this.mapProps) {
             const px = Math.floor((prop.nx * w) / P) * P;
@@ -637,10 +713,19 @@ export class App {
 
         const activeNode = this.mapNodes.find(n => n.level === this.selectedMapLevel) || this.mapNodes[0];
         if (activeNode) {
-            const charX = Math.floor((activeNode.nx * w - 58) / P) * P;
-            const charY = Math.floor((activeNode.ny * h + 8) / P) * P;
-            const idlePhase = Math.sin(now / 350) * 0.35;
-            Player.drawCharacterSprite(ctx, charX, charY, 4, this.appearance, idlePhase, {
+            const spriteP = 8;
+            // Spieler groß & deutlich links neben dem aktiven Schild platzieren, komplett unverdeckt
+            const charX = Math.floor((activeNode.nx * w - 98) / spriteP) * spriteP;
+            const charY = Math.floor((activeNode.ny * h + 24) / spriteP) * spriteP;
+            const idlePhase = Math.sin(now / 320) * 0.45;
+
+            // Pixel-Art-Standort-Sockel unter dem Spieler für starke Präsenz
+            ctx.fillStyle = 'rgba(255, 209, 102, 0.32)';
+            ctx.fillRect(charX - spriteP * 3, charY, spriteP * 7, spriteP);
+            ctx.fillStyle = 'rgba(255, 209, 102, 0.55)';
+            ctx.fillRect(charX - spriteP * 2, charY, spriteP * 5, Math.floor(spriteP * 0.5));
+
+            Player.drawCharacterSprite(ctx, charX, charY, spriteP, this.appearance, idlePhase, {
                 showPlayerArrow: true
             });
         }
@@ -835,34 +920,60 @@ export class App {
             `;
         }).join('');
 
+        const shoeCur = Math.min(58, Math.round((this.upgrades.shoeLevel - 1) * 4.2));
+        const shoeNext = Math.min(58, Math.round(this.upgrades.shoeLevel * 4.2));
+        const cardioCurBpm = Math.min(16, Math.round((this.upgrades.cardioLevel - 1) * 1.15));
+        const cardioNextBpm = Math.min(16, Math.round(this.upgrades.cardioLevel * 1.15));
+        const cardioCurKm = ((this.upgrades.cardioLevel - 1) * 4.5).toFixed(1).replace('.0', '');
+        const packCur = Math.min(28, (this.upgrades.packLevel - 1) * 2);
+        const packNext = Math.min(28, this.upgrades.packLevel * 2);
+        const weatherCur = Math.min(55, Math.round((this.upgrades.weatherLevel - 1) * 3.8));
+        const weatherNext = Math.min(55, Math.round(this.upgrades.weatherLevel * 3.8));
+
         const upgradeRows = [
             {
                 key: 'shoeLevel' as keyof PlayerUpgrades,
                 icon: '🥾',
                 name: 'Trail-Schuhe',
                 lvl: this.upgrades.shoeLevel,
-                desc: `-${Math.min(58, (this.upgrades.shoeLevel - 1) * 4)}% Blasen & +Tempo`
+                desc: this.upgrades.shoeLevel >= MAX_UPGRADE_LEVEL
+                    ? `MAX: -${shoeCur}% Blasen & +Tempo`
+                    : (this.upgrades.shoeLevel === 1
+                        ? `+1 bringt: -${shoeNext}% Blasen & +Tempo`
+                        : `Aktiv: -${shoeCur}% ➔ +1: -${shoeNext}% Blasen`)
             },
             {
                 key: 'cardioLevel' as keyof PlayerUpgrades,
                 icon: '❤️',
                 name: 'VO2max / Puls',
                 lvl: this.upgrades.cardioLevel,
-                desc: `-${Math.round((this.upgrades.cardioLevel - 1) * 1.2)} BPM & +Ausdauer`
+                desc: this.upgrades.cardioLevel >= MAX_UPGRADE_LEVEL
+                    ? `MAX: -${cardioCurBpm} BPM & +${cardioCurKm} KM`
+                    : (this.upgrades.cardioLevel === 1
+                        ? `+1 bringt: -${cardioNextBpm} BPM & +4,5 KM Ausdauer`
+                        : `Aktiv: -${cardioCurBpm} BPM (+${cardioCurKm} KM) ➔ +4,5 KM`)
             },
             {
                 key: 'packLevel' as keyof PlayerUpgrades,
                 icon: '🎒',
                 name: 'Rucksack',
                 lvl: this.upgrades.packLevel,
-                desc: `-${Math.min(28, (this.upgrades.packLevel - 1) * 2)}% Kraftverbrauch`
+                desc: this.upgrades.packLevel >= MAX_UPGRADE_LEVEL
+                    ? `MAX: -${packCur}% Kraftverbrauch`
+                    : (this.upgrades.packLevel === 1
+                        ? `+1 bringt: -${packNext}% Kraftverbrauch`
+                        : `Aktiv: -${packCur}% ➔ +1: -${packNext}% Kraft`)
             },
             {
                 key: 'weatherLevel' as keyof PlayerUpgrades,
                 icon: '🧥',
                 name: 'Wetterschutz',
                 lvl: this.upgrades.weatherLevel,
-                desc: `+Bergab-Erholung & Schutz`
+                desc: this.upgrades.weatherLevel >= MAX_UPGRADE_LEVEL
+                    ? `MAX: +${weatherCur}% Schutz & Bergab`
+                    : (this.upgrades.weatherLevel === 1
+                        ? `+1 bringt: +${weatherNext}% Schutz & +3% Bergab`
+                        : `Aktiv: +${weatherCur}% ➔ +1: +${weatherNext}% Schutz`)
             }
         ].map(u => {
             const isMax = u.lvl >= MAX_UPGRADE_LEVEL;
@@ -1032,8 +1143,8 @@ export class App {
                                 <span style="font-size: 20px; font-weight: 900; color: #a3d977;">
                                     🏕️ BASISLAGER & AUSRÜSTUNG
                                 </span>
-                                <span style="font-size: 16px; color: #ffd166; font-weight: 900;">
-                                    +5 TP je KM + Ziel-Bonus
+                                <span style="font-size: 16px; color: #a3d977; font-weight: 900;">
+                                    Training: +5 TP je KM
                                 </span>
                             </div>
 
@@ -1097,7 +1208,7 @@ export class App {
                                     ⏱️ LIMIT: ${cutoffStr}
                                 </div>
                                 <div style="background: #142219; border: 2px solid #8cb369; padding: 10px 16px; border-radius: 10px; font-size: 18px; font-weight: 900; color: #a3d977;">
-                                    🏅 +${activeEvent.baseRewardTp} TP Ziel-Prämie
+                                    🏅 +${activeEvent.baseRewardTp} TP Ziel-Bonus (+5 TP/KM)
                                 </div>
                             </div>
                         </div>
@@ -1169,6 +1280,14 @@ export class App {
         });
     }
 
+    private getSatSliderBg(h: number, l: number): string {
+        return `linear-gradient(90deg, hsl(${h}, 0%, ${l}%) 0%, hsl(${h}, 100%, ${l}%) 100%)`;
+    }
+
+    private getLightSliderBg(h: number, s: number): string {
+        return `linear-gradient(90deg, hsl(${h}, ${s}%, 12%) 0%, hsl(${h}, ${s}%, 50%) 50%, hsl(${h}, ${s}%, 90%) 100%)`;
+    }
+
     /**
      * NEU: STARDEW-VALLEY-STYLE CHARAKTER-EDITOR MIT 3 HSL-FARBSCHIEBEREGLERN
      * FÜR ALLE 6 FARBKATEGORIEN (Haut, Haare/Kopf, Jacke, Hose, Rucksack & Schuhe!)
@@ -1180,7 +1299,7 @@ export class App {
         const bodyBtns = APPEARANCE_PRESETS.bodyTypes.map(b => {
             const active = this.appearance.bodyType === b.id;
             return `<button class="cc-body-btn" data-val="${b.id}" style="
-                flex: 1; padding: 10px 8px; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 16px; font-weight: 900;
+                flex: 1; min-width: 0; padding: 9px 4px; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 900;
                 border: 3px solid ${active ? '#ffd166' : 'rgba(255,255,255,0.22)'};
                 background: ${active ? '#f4b942' : '#141c18'};
                 color: ${active ? '#090d0b' : '#ffffff'};
@@ -1197,7 +1316,7 @@ export class App {
             presets: { color: string; label: string }[];
         }[] = [
                 { prop: 'skinTone', title: '1. HAUTFARBE', presets: APPEARANCE_PRESETS.skinTones },
-                { prop: 'hairColor', title: '2. HAARE / KOPFBEDECKUNG', presets: APPEARANCE_PRESETS.hairColors },
+                { prop: 'hairColor', title: '2. HAARE / KOPF', presets: APPEARANCE_PRESETS.hairColors },
                 { prop: 'jacketColor', title: '3. JACKENFARBE', presets: APPEARANCE_PRESETS.jacketColors },
                 { prop: 'pantsColor', title: '4. HOSENFARBE', presets: APPEARANCE_PRESETS.pantsColors },
                 { prop: 'packColor', title: '5. RUCKSACKFARBE', presets: APPEARANCE_PRESETS.packColors },
@@ -1207,10 +1326,12 @@ export class App {
         const colorPickerBlocksHtml = colorCategories.map(cat => {
             const hexVal = (this.appearance[cat.prop] as string) || '#8d5524';
             const hsl = this.hexToHsl(hexVal);
+            const satBg = this.getSatSliderBg(hsl.h, hsl.l);
+            const lightBg = this.getLightSliderBg(hsl.h, hsl.s);
 
             const presetDots = cat.presets.map(p => `
                 <button class="cc-preset-dot" data-prop="${cat.prop}" data-hex="${p.color}" title="${p.label}" style="
-                    width: 22px; height: 22px; border-radius: 5px; cursor: pointer;
+                    width: 20px; height: 20px; flex-shrink: 0; border-radius: 5px; cursor: pointer;
                     background: ${p.color};
                     border: 2px solid rgba(255,255,255,0.45);
                 "></button>
@@ -1218,49 +1339,51 @@ export class App {
 
             return `
                 <div style="
+                    min-width: 0;
+                    overflow: hidden;
                     background: #121a16;
                     border: 2px solid rgba(255,255,255,0.16);
                     border-radius: 10px;
-                    padding: 10px 14px;
+                    padding: 10px 12px;
                 ">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px;">
+                        <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
                             <span id="swatch-${cat.prop}" style="
-                                display: inline-block; width: 26px; height: 26px; border-radius: 6px;
+                                display: inline-block; flex-shrink: 0; width: 24px; height: 24px; border-radius: 6px;
                                 background: ${hexVal}; border: 2px solid #ffffff;
                             "></span>
-                            <span style="font-size: 15px; font-weight: 900; color: #ffd166;">${cat.title}</span>
+                            <span style="font-size: 14px; font-weight: 900; color: #ffd166; white-space: nowrap;">${cat.title}</span>
                         </div>
-                        <div style="display: flex; gap: 5px;">${presetDots}</div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 4px;">${presetDots}</div>
                     </div>
 
                     <!-- 3 Stardew-Valley-Style HSL-Schieberegler (Farbton, Sättigung, Helligkeit) -->
                     <div style="display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 800; color: #cbd9de;">
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <span style="width: 22px; color: #ffffff;">F:</span>
+                        <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                            <span style="width: 20px; flex-shrink: 0; color: #ffffff;">F:</span>
                             <input type="range" class="hsl-slider" data-prop="${cat.prop}" data-chan="h" min="0" max="360" value="${hsl.h}" style="
-                                flex: 1; height: 10px; border-radius: 5px; appearance: none; cursor: pointer;
+                                flex: 1; min-width: 0; height: 10px; border-radius: 5px; appearance: none; cursor: pointer;
                                 background: linear-gradient(90deg, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);
                             ">
-                            <span id="val-${cat.prop}-h" style="width: 32px; text-align: right; color: #ffd166;">${hsl.h}</span>
+                            <span id="val-${cat.prop}-h" style="width: 30px; flex-shrink: 0; text-align: right; color: #ffd166;">${hsl.h}</span>
                         </div>
 
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <span style="width: 22px; color: #ffffff;">S:</span>
+                        <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                            <span style="width: 20px; flex-shrink: 0; color: #ffffff;">S:</span>
                             <input type="range" class="hsl-slider" data-prop="${cat.prop}" data-chan="s" min="0" max="100" value="${hsl.s}" style="
-                                flex: 1; height: 10px; border-radius: 5px; appearance: none; cursor: pointer;
-                                background: linear-gradient(90deg, #64748b 0%, ${hexVal} 100%);
+                                flex: 1; min-width: 0; height: 10px; border-radius: 5px; appearance: none; cursor: pointer;
+                                background: ${satBg};
                             ">
-                            <span id="val-${cat.prop}-s" style="width: 32px; text-align: right; color: #ffd166;">${hsl.s}</span>
+                            <span id="val-${cat.prop}-s" style="width: 30px; flex-shrink: 0; text-align: right; color: #ffd166;">${hsl.s}</span>
                         </div>
 
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <span style="width: 22px; color: #ffffff;">H:</span>
+                        <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                            <span style="width: 20px; flex-shrink: 0; color: #ffffff;">H:</span>
                             <input type="range" class="hsl-slider" data-prop="${cat.prop}" data-chan="l" min="12" max="90" value="${hsl.l}" style="
-                                flex: 1; height: 10px; border-radius: 5px; appearance: none; cursor: pointer;
-                                background: linear-gradient(90deg, #090d0b 0%, ${hexVal} 50%, #ffffff 100%);
+                                flex: 1; min-width: 0; height: 10px; border-radius: 5px; appearance: none; cursor: pointer;
+                                background: ${lightBg};
                             ">
-                            <span id="val-${cat.prop}-l" style="width: 32px; text-align: right; color: #ffd166;">${hsl.l}</span>
+                            <span id="val-${cat.prop}-l" style="width: 30px; flex-shrink: 0; text-align: right; color: #ffd166;">${hsl.l}</span>
                         </div>
                     </div>
                 </div>
@@ -1270,9 +1393,12 @@ export class App {
         this.uiLayer.innerHTML = `
             <div class="menu-backdrop" style="padding: 16px; z-index: 50; background: rgba(0,0,0,0.84);">
                 <div style="
-                    max-width: 980px;
+                    max-width: 1080px;
                     width: 96%;
-                    padding: 26px 32px;
+                    max-height: 94vh;
+                    overflow-y: auto;
+                    overflow-x: hidden;
+                    padding: 24px 28px;
                     border: 4px solid #ffd166;
                     border-radius: 16px;
                     background: #090d0b;
@@ -1280,9 +1406,9 @@ export class App {
                     text-align: left;
                     box-shadow: 0 24px 60px rgba(0,0,0,0.95);
                 ">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px;">
                         <div>
-                            <div style="font-size: 30px; font-weight: 900; color: #ffd166;">
+                            <div style="font-size: 28px; font-weight: 900; color: #ffd166;">
                                 ${isFirstTimeOnboarding ? '🥾 ERSTELLE DEINE WANDER-FIGUR' : '👕 CHARAKTER ANPASSEN'}
                             </div>
                             <div style="font-size: 15px; font-weight: 800; color: #a3d977;">
@@ -1296,10 +1422,12 @@ export class App {
                         ">🎲 ZUFALLS-LOOK</button>
                     </div>
 
-                    <div style="display: flex; gap: 24px; align-items: stretch; flex-wrap: wrap;">
+                    <div style="display: flex; gap: 20px; align-items: stretch; flex-wrap: wrap;">
                         <!-- LINKE SPALTE: VORSCHAU + KÖRPERFORM + FRISUR-PFEILWAHL (WIE STARDEW VALLEY) -->
                         <div style="
-                            width: 260px;
+                            width: 274px;
+                            max-width: 100%;
+                            flex-shrink: 0;
                             background: #121a16;
                             border: 3px solid #6b4c30;
                             border-radius: 12px;
@@ -1352,9 +1480,9 @@ export class App {
                         <!-- RECHTE SPALTE: 2x3 GRID MIT DEN 6 STARDEW-HSL-FARBPICKERN (INKL. SCHUHFARBE!) -->
                         <div style="
                             flex: 1;
-                            min-width: 340px;
+                            min-width: 300px;
                             display: grid;
-                            grid-template-columns: 1fr 1fr;
+                            grid-template-columns: repeat(2, minmax(0, 1fr));
                             gap: 12px;
                         ">
                             ${colorPickerBlocksHtml}
@@ -1362,9 +1490,9 @@ export class App {
                     </div>
 
                     <button id="btn-save-creator" style="
-                        margin-top: 20px; width: 100%; padding: 18px; border-radius: 12px;
+                        margin-top: 18px; width: 100%; padding: 16px; border-radius: 12px;
                         border: 3px solid #fff3b0; background: linear-gradient(180deg, #f4b942 0%, #c47335 100%);
-                        color: #090d0b; font-family: inherit; font-size: 22px; font-weight: 900; cursor: pointer;
+                        color: #090d0b; font-family: inherit; font-size: 21px; font-weight: 900; cursor: pointer;
                         box-shadow: 0 5px 0 #5c3412;
                     ">
                         ${isFirstTimeOnboarding ? '✓ CHARAKTER SPEICHERN & ABENTEUER BEGINNEN!' : '✓ SPEICHERN & ZURÜCK ZUR KARTE'}
@@ -1451,6 +1579,10 @@ export class App {
                 if (sLabel) sLabel.textContent = s.toString();
                 if (lLabel) lLabel.textContent = l.toString();
                 if (swatch) swatch.style.background = newHex;
+
+                // Sättigungs- & Helligkeits-Gradienten live an den aktuellen Farbton anpassen!
+                sInput.style.background = this.getSatSliderBg(h, l);
+                lInput.style.background = this.getLightSliderBg(h, s);
 
                 this.saveProgress();
             });

@@ -63,7 +63,7 @@ export class HUD {
     private cachedSlope = 0;
     private cachedElevation = "0";
     private cachedTime = "00:00:00";
-    private smoothedEtaSeconds = 0;
+    private smoothedSpeedKmH = 0;
     private lastEtaUpdate = 0;
     private readonly P = 4;
 
@@ -345,16 +345,18 @@ export class HUD {
         );
 
         let statusY = clockY + 56;
+        const statusW = 360;
+        const statusCenterX = x + Math.floor(statusW / 2);
 
         const routeInfo = terrain.getActiveRouteOverride();
         if (routeInfo.type !== 'NORMAL' && routeInfo.metersRemaining > 0) {
             const remKm = (routeInfo.metersRemaining / 1000).toFixed(2);
             const isRidge = routeInfo.type === 'RIDGE';
-            this.drawNatureBox(ctx, x, statusY, 320, 38, 309, isRidge ? '#e09f3e' : '#8cb369');
+            this.drawNatureBox(ctx, x, statusY, statusW, 38, 309, isRidge ? '#e09f3e' : '#8cb369');
             this.drawPixelText(
                 ctx,
                 isRidge ? `GRAT-STEIG: NOCH ${remKm} KM` : `UFER-TALWEG: NOCH ${remKm} KM`,
-                x + 160,
+                statusCenterX,
                 statusY + 12,
                 2,
                 isRidge ? '#ffd166' : '#a3d977',
@@ -364,29 +366,29 @@ export class HUD {
         }
 
         if (player.hasBlister) {
-            this.drawNatureBox(ctx, x, statusY, 320, 38, 311, '#ff6b5b');
-            this.drawPixelText(ctx, '! BLASE AM FUSS: [4] PFLASTER !', x + 160, statusY + 12, 2, '#ff6b5b', 'center');
+            this.drawNatureBox(ctx, x, statusY, statusW, 38, 311, '#ff6b5b');
+            this.drawPixelText(ctx, '! BLASE! [4] PFLASTER !', statusCenterX, statusY + 12, 2, '#ff6b5b', 'center');
             statusY += 46;
         } else if (player.blisterImmunityMeters > 0) {
             const remProt = (player.blisterImmunityMeters / 1000).toFixed(1);
-            this.drawNatureBox(ctx, x, statusY, 320, 38, 312, '#8cb369');
-            this.drawPixelText(ctx, `PFLASTER-SCHUTZ: ${remProt} KM`, x + 160, statusY + 12, 2, '#a3d977', 'center');
+            this.drawNatureBox(ctx, x, statusY, statusW, 38, 312, '#8cb369');
+            this.drawPixelText(ctx, `PFLASTER-SCHUTZ: ${remProt} KM`, statusCenterX, statusY + 12, 2, '#a3d977', 'center');
             statusY += 46;
         }
 
         if (player.isChilled) {
-            this.drawNatureBox(ctx, x, statusY, 320, 38, 313, '#7cd1ff');
-            this.drawPixelText(ctx, 'UNTERKUEHLT! [3] JACKE AN!', x + 160, statusY + 12, 2, '#7cd1ff', 'center');
+            this.drawNatureBox(ctx, x, statusY, statusW, 38, 313, '#7cd1ff');
+            this.drawPixelText(ctx, 'UNTERKUEHLT! [3] JACKE AN!', statusCenterX, statusY + 12, 2, '#7cd1ff', 'center');
             statusY += 46;
         } else if (player.isOverheated) {
-            this.drawNatureBox(ctx, x, statusY, 320, 38, 314, '#ff6b5b');
-            this.drawPixelText(ctx, 'HITZESTAU! [3] JACKE AUS!', x + 160, statusY + 12, 2, '#ff6b5b', 'center');
+            this.drawNatureBox(ctx, x, statusY, statusW, 38, 314, '#ff6b5b');
+            this.drawPixelText(ctx, 'HITZESTAU! [3] JACKE AUS!', statusCenterX, statusY + 12, 2, '#ff6b5b', 'center');
             statusY += 46;
         }
 
         if (player.mentalSlumpMeters > 0) {
-            this.drawNatureBox(ctx, x, statusY, 320, 38, 315, '#9cb0c2');
-            this.drawPixelText(ctx, 'MENTALES TIEF! [2] RIEGEL ESSEN', x + 160, statusY + 12, 2, '#ffd166', 'center');
+            this.drawNatureBox(ctx, x, statusY, statusW, 38, 315, '#9cb0c2');
+            this.drawPixelText(ctx, 'MENTAL-TIEF! [2] RIEGEL', statusCenterX, statusY + 12, 2, '#ffd166', 'center');
         }
     }
 
@@ -485,40 +487,44 @@ export class HUD {
             this.drawPixelText(ctx, `NOCH ${remainingDist.toFixed(2)} KM BIS ZIEL`, dashX + dashWidth / 2, currentY, 2, '#a3d977', 'center');
 
             currentY += 26;
-            const avgKmH = player.elapsedSeconds > 60 ? (playerDistWalked / (player.elapsedSeconds / 3600)) : player.getPaceKmH();
-            const blendedSpeedKmH = (avgKmH * 0.65) + (player.getPaceKmH() * 0.35);
-            const rawProjectedTotal = player.elapsedSeconds + ((remainingDist / Math.max(1.5, blendedSpeedKmH)) * 3600);
+            // Reine Marschzeit ohne VP-Pausen für die Durchschnittsgeschwindigkeit nutzen,
+            // und nur das Tempo glätten, damit VP-Pausen sofort 1:1 in die Prognose einfließen!
+            const movingElapsedSeconds = Math.max(0, player.elapsedSeconds - player.vpBreakSeconds);
+            const avgMovingKmH = movingElapsedSeconds > 60
+                ? (playerDistWalked / (movingElapsedSeconds / 3600))
+                : player.getPaceKmH();
+            const rawBlendedSpeedKmH = (avgMovingKmH * 0.65) + (player.getPaceKmH() * 0.35);
 
-            if (now - this.lastEtaUpdate > 2000 || this.smoothedEtaSeconds === 0) {
-                this.lastEtaUpdate = now;
-                this.smoothedEtaSeconds = this.smoothedEtaSeconds === 0
-                    ? rawProjectedTotal
-                    : (this.smoothedEtaSeconds * 0.75) + (rawProjectedTotal * 0.25);
+                if (now - this.lastEtaUpdate > 2000 || this.smoothedSpeedKmH === 0) {
+                    this.lastEtaUpdate = now;
+                    this.smoothedSpeedKmH = this.smoothedSpeedKmH === 0
+                        ? rawBlendedSpeedKmH
+                        : (this.smoothedSpeedKmH * 0.75) + (rawBlendedSpeedKmH * 0.25);
+                }
+                const projectedTotalSeconds = player.elapsedSeconds + ((remainingDist / Math.max(1.5, this.smoothedSpeedKmH)) * 3600);
+
+                const formatTime = (secs: number) => {
+                    const h = Math.floor(secs / 3600);
+                    const m = Math.floor((secs % 3600) / 60);
+                    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}H`;
+                };
+
+                const etaColor = projectedTotalSeconds > maxTime ? '#ff6b5b' : '#a3d977';
+                this.drawPixelText(ctx, 'PROGNOSE', dashX + 26, currentY, 2, '#ffd166', 'left');
+                this.drawPixelText(ctx, formatTime(projectedTotalSeconds), dashX + 26, currentY + 22, 3, etaColor, 'left');
+
+                this.drawPixelText(ctx, 'LIMIT', dashX + 250, currentY, 2, '#ffd166', 'left');
+                this.drawPixelText(ctx, formatTime(maxTime), dashX + 250, currentY + 22, 3, '#ffd166', 'left');
             }
-            const projectedTotalSeconds = this.smoothedEtaSeconds;
-
-            const formatTime = (secs: number) => {
-                const h = Math.floor(secs / 3600);
-                const m = Math.floor((secs % 3600) / 60);
-                return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}H`;
-            };
-
-            const etaColor = projectedTotalSeconds > maxTime ? '#ff6b5b' : '#a3d977';
-            this.drawPixelText(ctx, 'PROGNOSE', dashX + 26, currentY, 2, '#ffd166', 'left');
-            this.drawPixelText(ctx, formatTime(projectedTotalSeconds), dashX + 26, currentY + 22, 3, etaColor, 'left');
-
-            this.drawPixelText(ctx, 'LIMIT', dashX + 250, currentY, 2, '#ffd166', 'left');
-            this.drawPixelText(ctx, formatTime(maxTime), dashX + 250, currentY + 22, 3, '#ffd166', 'left');
         }
-    }
 
     private drawBottomBar(ctx: CanvasRenderingContext2D, width: number, height: number, player: Player, game: Game, offsetX: number, uiWidth: number) {
         const margin = 16;
         const P = this.P;
         const smallBoxY = height - 62;
 
-        this.drawNatureBox(ctx, offsetX + margin, smallBoxY, 212, 44, 707, '#4a6b53');
-        this.drawPixelText(ctx, '[ESC] PAUSE / [H] COACH', offsetX + margin + 106, smallBoxY + 15, 2, '#ffffff', 'center');
+        this.drawNatureBox(ctx, offsetX + margin, smallBoxY, 224, 44, 707, '#4a6b53');
+        this.drawPixelText(ctx, '[ESC] PAUSE / [H]', offsetX + margin + 112, smallBoxY + 15, 2, '#ffffff', 'center');
 
         const fps = game.getFps();
         const fpsColor = fps >= 45 ? '#a3d977' : (fps >= 30 ? '#ffd166' : '#ff6b5b');

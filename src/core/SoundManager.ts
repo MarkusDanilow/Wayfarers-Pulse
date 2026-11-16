@@ -37,10 +37,19 @@ export class SoundManager {
 
     constructor() {
         this.isMusicMuted = localStorage.getItem('wanderer_music_muted') === 'true';
-        const unlock = () => this.initAudio();
-        window.addEventListener('click', unlock, { once: true });
-        window.addEventListener('keydown', unlock, { once: true });
-        window.addEventListener('wheel', unlock, { once: true });
+        const unlock = () => {
+            this.initAudio();
+            if (this.ctx && this.ctx.state === 'running') {
+                window.removeEventListener('pointerdown', unlock);
+                window.removeEventListener('click', unlock);
+                window.removeEventListener('keydown', unlock);
+                window.removeEventListener('wheel', unlock);
+            }
+        };
+        window.addEventListener('pointerdown', unlock, { passive: true });
+        window.addEventListener('click', unlock, { passive: true });
+        window.addEventListener('keydown', unlock, { passive: true });
+        window.addEventListener('wheel', unlock, { passive: true });
     }
 
     public initAudio() {
@@ -67,57 +76,84 @@ export class SoundManager {
             this.setupContinuousWaterEngine();
             this.setupRainEngine();
         } else if (this.ctx.state === 'suspended') {
-            this.ctx.resume();
+            this.ctx.resume().catch(() => { });
         }
     }
 
     /**
-     * NEU: Startet die prozedural erzeugte, gemütliche Lagerfeuer-/Gipfelpfad-Melodie
-     * (Akustik-Zupf-Synthese + warmer Ambient-Pad-Bass in A-Moll / F-Dur / C-Dur / G-Dur)
+     * NEU: Mehrteilige, ruhige Akustik-Musik für Welcome-Screen & Wanderkarte
+     * (4 wechselnde Akkord-Sektionen A / B / A' / C, sanfte Zupfmuster, Atem-Pausen & hohe Oberstimme)
      */
     public startMenuMusic() {
         if (this.isMenuMusicPlaying) return;
         this.isMenuMusicPlaying = true;
         this.musicStep = 0;
 
+        // 16 Takte = 4 musikalische Phrasen (A -> B -> A' -> C), je 8 Schritte = 128 Schritte (~45s Zyklus)
+        const progressions = [
+            // Sektion A: Lagerfeuer-Heimat (Am7 - Fmaj7 - Cmaj7 - G6)
+            { bass: 110.00, notes: [220.00, 261.63, 329.63, 392.00, 440.00], melody: [659.25, null, null, null, 587.33, null, 523.25, null], pattern: [0, 1, 2, 3, 4, 2, 3, 1] },
+            { bass: 87.31, notes: [174.61, 220.00, 261.63, 329.63, 349.23], melody: [523.25, null, null, 587.33, 659.25, null, null, null], pattern: [0, 1, 2, 4, 3, 2, 1, 2] },
+            { bass: 130.81, notes: [261.63, 329.63, 392.00, 493.88, 523.25], melody: [783.99, null, 659.25, null, 587.33, null, 523.25, null], pattern: [0, 2, 1, 3, 4, 3, 2, -1] },
+            { bass: 98.00, notes: [196.00, 246.94, 293.66, 329.63, 392.00], melody: [587.33, null, null, 523.25, 493.88, null, null, null], pattern: [0, 1, 3, 2, 4, 2, 1, -1] },
+
+            // Sektion B: Höhenweg & Abendlicht (Dm9 - G13 - Cmaj7 - Am7)
+            { bass: 146.83, notes: [220.00, 261.63, 329.63, 349.23, 440.00], melody: [659.25, null, 698.46, null, 659.25, null, 587.33, null], pattern: [0, 2, 3, 1, 4, 3, 2, 1] },
+            { bass: 98.00, notes: [196.00, 246.94, 329.63, 349.23, 392.00], melody: [587.33, null, null, 659.25, 783.99, null, 659.25, null], pattern: [0, 1, 3, 2, 4, 3, 1, 2] },
+            { bass: 130.81, notes: [261.63, 329.63, 392.00, 493.88, 523.25], melody: [783.99, null, 880.00, null, 783.99, null, 659.25, null], pattern: [0, 1, 2, 4, 3, 2, 3, -1] },
+            { bass: 110.00, notes: [220.00, 261.63, 329.63, 392.00, 440.00], melody: [523.25, null, 587.33, null, 659.25, null, null, null], pattern: [0, 2, 4, 3, 2, 1, -1, 2] },
+
+            // Sektion A': Gipfelblick (Am7 - Fmaj7 - Dm7 - Em7)
+            { bass: 110.00, notes: [220.00, 261.63, 329.63, 392.00, 440.00], melody: [null, null, 659.25, null, 783.99, null, 659.25, null], pattern: [0, 1, 3, 2, 4, 3, 2, 1] },
+            { bass: 87.31, notes: [174.61, 220.00, 261.63, 329.63, 392.00], melody: [698.46, null, 659.25, null, 587.33, null, 523.25, null], pattern: [0, 2, 1, 4, 3, 2, 1, -1] },
+            { bass: 146.83, notes: [220.00, 261.63, 293.66, 349.23, 440.00], melody: [587.33, null, null, 523.25, 493.88, null, 440.00, null], pattern: [0, 1, 2, 3, 4, 2, 3, 1] },
+            { bass: 82.41, notes: [164.81, 246.94, 293.66, 329.63, 392.00], melody: [493.88, null, 523.25, null, 587.33, null, null, null], pattern: [0, 1, 2, 3, 4, 2, 1, -1] },
+
+            // Sektion C: Sternenhimmel-Ausklang (Fmaj7 - G6 - Em7 - Am7)
+            { bass: 87.31, notes: [174.61, 261.63, 329.63, 349.23, 440.00], melody: [659.25, null, null, 587.33, 523.25, null, null, null], pattern: [0, 1, 2, 4, 3, 1, 2, -1] },
+            { bass: 98.00, notes: [196.00, 293.66, 329.63, 392.00, 440.00], melody: [587.33, null, 659.25, null, 783.99, null, 659.25, null], pattern: [0, 2, 3, 1, 4, 3, 2, 1] },
+            { bass: 82.41, notes: [164.81, 246.94, 293.66, 329.63, 392.00], melody: [659.25, null, 587.33, null, 493.88, null, null, null], pattern: [0, 1, 3, 2, 4, 2, 1, -1] },
+            { bass: 110.00, notes: [220.00, 261.63, 329.63, 392.00, 440.00], melody: [523.25, null, null, null, 440.00, null, null, null], pattern: [0, 1, 2, 3, 4, -1, 2, -1] }
+        ];
+
         const playStep = () => {
             if (!this.isMenuMusicPlaying || this.isMuted || this.isMusicMuted) return;
-            if (!this.ctx) this.initAudio();
-            if (!this.ctx || !this.masterGain) return;
-            if (this.ctx.state === 'suspended') this.ctx.resume();
+            // AudioContext erst nach echter Nutzerinteraktion verwenden – vermeidet Browser-Autowarnungen in der Konsole!
+            if (!this.ctx || !this.masterGain || this.ctx.state !== 'running') return;
 
-            // 4 Takte Akkordfolge (je 8 Achtel-Schritte = 32 Schritte Loop):
-            // Takt 1: Am7 | Takt 2: Fmaj7 | Takt 3: Cmaj7 | Takt 4: G6
-            const chords = [
-                { bass: 110.00, notes: [220.00, 261.63, 329.63, 392.00, 440.00, 392.00, 329.63, 261.63] }, // Am7
-                { bass: 87.31, notes: [174.61, 220.00, 261.63, 329.63, 349.23, 329.63, 261.63, 220.00] }, // Fmaj7
-                { bass: 130.81, notes: [261.63, 329.63, 392.00, 493.88, 523.25, 493.88, 392.00, 329.63] }, // Cmaj7
-                { bass: 98.00, notes: [196.00, 246.94, 293.66, 329.63, 392.00, 329.63, 293.66, 246.94] }  // G6
-            ];
-
-            const barIdx = Math.floor(this.musicStep / 8) % chords.length;
+            const barIdx = Math.floor(this.musicStep / 8) % progressions.length;
             const stepInBar = this.musicStep % 8;
-            const currentChord = chords[barIdx];
+            const currentBar = progressions[barIdx];
             const now = this.ctx.currentTime;
 
-            // 1. Auf Schlag 0 jedes Taktes: Warmer, weicher Bass- & Pad-Grundton
+            // 1. Auf Schlag 0 jedes Taktes: Warmer, weicher Bass- & Quinte-Pad-Klang
             if (stepInBar === 0) {
-                this.playWarmPadNote(currentChord.bass, now, 2.6, 0.065);
-                this.playWarmPadNote(currentChord.notes[1], now, 2.4, 0.032);
+                this.playWarmPadNote(currentBar.bass, now, 2.65, 0.062);
+                this.playWarmPadNote(currentBar.notes[1], now, 2.35, 0.028);
             }
 
-            // 2. Sanft gezupfte Lagerfeuer-Gitarren-/Kalimba-Arpeggios
-            const noteFreq = currentChord.notes[stepInBar];
-            // Kleine melodische Variation im 2. Durchlauf
-            const variedFreq = (this.musicStep >= 32 && stepInBar === 4) ? noteFreq * 1.125 : noteFreq;
-            const pan = ((stepInBar % 4) - 1.5) * 0.25;
-            this.playPluckedStringNote(variedFreq, now, pan, stepInBar % 2 === 0 ? 0.065 : 0.045);
+            // 2. Sanft gezupfte Akustik-Gitarre / Kalimba (mit gelegentlichen Ruhe-Pausen "-1")
+            const noteIdx = currentBar.pattern[stepInBar];
+            if (noteIdx >= 0) {
+                const noteFreq = currentBar.notes[noteIdx];
+                const pan = ((stepInBar % 4) - 1.5) * 0.24;
+                const accent = stepInBar === 0 ? 0.068 : (stepInBar % 2 === 0 ? 0.056 : 0.042);
+                this.playPluckedStringNote(noteFreq, now, pan, accent);
+            }
 
-            this.musicStep = (this.musicStep + 1) % 64;
+            // 3. Zarte Oberstimme (gedämpfte Holzflöte / Glockenspiel-Hauch) für mehr musikalische Tiefe
+            const melFreq = currentBar.melody[stepInBar];
+            if (melFreq !== null) {
+                this.playWarmPadNote(melFreq, now + 0.02, 1.15, 0.018);
+            }
+
+            this.musicStep = (this.musicStep + 1) % (progressions.length * 8);
         };
 
-        playStep();
-        this.menuMusicInterval = window.setInterval(playStep, 340);
+        if (this.ctx && this.ctx.state === 'running') {
+            playStep();
+        }
+        this.menuMusicInterval = window.setInterval(playStep, 355);
     }
 
     public stopMenuMusic() {

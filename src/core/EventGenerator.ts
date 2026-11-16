@@ -1,3 +1,5 @@
+import { Terrain } from '../entities/Terrain';
+
 export interface HikingEventConfig {
     id: string;
     level: number;
@@ -66,7 +68,7 @@ export class EventGenerator {
         const lvl = Math.max(1, Math.min(100, level));
 
         const distanceKm = Math.round(12 + (lvl - 1) * 1.39);
-        const elevationHm = Math.round(distanceKm * (18 + Math.min(24, lvl * 0.35)));
+        const elevationHm = Terrain.calculateStageElevationHm(lvl, distanceKm);
 
         const reqSpeedKmH = 3.72;
         const vpBufferHours = Math.floor(distanceKm / 10) * 0.25 + 0.25;

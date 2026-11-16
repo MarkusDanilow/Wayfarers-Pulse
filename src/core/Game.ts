@@ -570,6 +570,7 @@ export class Game {
             this.player.mentalSlumpMeters = 0;
             this.player.heartRate = 85;
             this.player.elapsedSeconds += 1200;
+            this.player.vpBreakSeconds += 1200;
             this.soundManager.playEatSound();
             uiLayer.innerHTML = '';
             this.resume();
@@ -585,6 +586,7 @@ export class Game {
             this.player.mentalSlumpMeters = 0;
             this.player.heartRate = 72;
             this.player.elapsedSeconds += 2700;
+            this.player.vpBreakSeconds += 2700;
             this.soundManager.playBoostFanfare();
             uiLayer.innerHTML = '';
             this.resume();
@@ -794,7 +796,7 @@ export class Game {
 
         if (!this.isDemoMode) {
             this.player.draw(this.ctx, this.terrain, this.canvas.height, nightFactor);
-            this.terrain.drawForegroundPrompts(this.ctx, this.canvas.width);
+            this.terrain.drawForegroundPrompts(this.ctx, this.canvas.width, this.canvas.height, this.player);
             this.hud.draw(this.ctx, this.player, this.terrain, this.canvas.width, this.canvas.height, this);
         }
     }

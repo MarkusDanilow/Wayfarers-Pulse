@@ -98,9 +98,35 @@ export class Terrain {
     private routeEndWorldX = -1;
 
     private readonly SECTOR_SIZE = 820;
+    private static hmCache = new Map<string, number>();
 
     constructor(level = 1) {
         this.setLevel(level);
+    }
+
+    public static calculateStageElevationHm(level: number, distanceKm: number): number {
+        const key = `${level}_${distanceKm}`;
+        const cached = Terrain.hmCache.get(key);
+        if (cached !== undefined) return cached;
+
+        const sim = new Terrain(level);
+        const startX = GAME_CONFIG.player.startX;
+        const endX = startX + distanceKm * 1000;
+        const step = 10;
+        let gain = 0;
+        let prevY = sim.getHeightAt(startX, 400);
+
+        for (let wx = startX + step; wx <= endX; wx += step) {
+            const currY = sim.getHeightAt(wx, 400);
+            if (prevY > currY) {
+                gain += (prevY - currY);
+            }
+            prevY = currY;
+        }
+
+        const result = Math.round(gain);
+        Terrain.hmCache.set(key, result);
+        return result;
     }
 
     public setActiveVpList(list: number[]) {
@@ -161,9 +187,9 @@ export class Terrain {
         if (level >= 50) {
             this.biome = {
                 name: 'GLETSCHER-GRAT & HOCHTAL',
-                freqMult: 1.15,
-                ampMult: 1.25,
-                jaggedness: 1.25,
+                freqMult: 1.08,
+                ampMult: 0.98,
+                jaggedness: 1.18,
                 treeDensity: 0.48,
                 hasSnowCaps: true,
                 hasSnowPatches: true,
@@ -178,9 +204,9 @@ export class Terrain {
         } else if (level >= 25) {
             this.biome = {
                 name: 'ALPIN-PANORAMA',
-                freqMult: 1.08,
-                ampMult: 1.15,
-                jaggedness: 1.15,
+                freqMult: 1.02,
+                ampMult: 0.85,
+                jaggedness: 1.08,
                 treeDensity: 0.62,
                 hasSnowCaps: true,
                 hasSnowPatches: false,
@@ -195,9 +221,9 @@ export class Terrain {
         } else if (level >= 10) {
             this.biome = {
                 name: 'MITTELGEBIRGE & AUEN',
-                freqMult: 1.0,
-                ampMult: 1.05,
-                jaggedness: 1.05,
+                freqMult: 0.95,
+                ampMult: 0.68,
+                jaggedness: 0.98,
                 treeDensity: 0.78,
                 hasSnowCaps: false,
                 hasSnowPatches: false,
@@ -212,9 +238,9 @@ export class Terrain {
         } else {
             this.biome = {
                 name: 'MISCHWALD & WIESEN-TRAIL',
-                freqMult: 0.95,
-                ampMult: 0.95,
-                jaggedness: 0.95,
+                freqMult: 0.90,
+                ampMult: 0.50,
+                jaggedness: 0.85,
                 treeDensity: 0.85,
                 hasSnowCaps: false,
                 hasSnowPatches: false,
@@ -703,7 +729,8 @@ export class Terrain {
             }
         }
 
-        // 4. HIGHLIGHTS, [SPACE]-SOUNDS & FLÜCHTENDE WILDTIERE
+        // 4. HIGHLIGHTS, [SPACE]-SOUNDS & FLÜCHTENDE WILDTIERE (Entities ~12% größer mit entityP = 9)
+        const entityP = 9;
         const startSector = Math.floor((startWorldX - 600) / this.SECTOR_SIZE);
         const endSector = Math.ceil((endWorldX + 600) / this.SECTOR_SIZE);
 
@@ -750,21 +777,21 @@ export class Terrain {
 
             if (sx >= -320 && sx <= width + 320) {
                 if (hl.type === 'MOUNTAIN_LAKE') {
-                    this.drawMountainLake(ctx, sx, y, P, absDist, s);
+                    this.drawMountainLake(ctx, sx, y, entityP, absDist, s);
                 } else if (hl.type === 'WIDE_RIVER') {
-                    this.drawWideRiver(ctx, sx, y, P, height);
+                    this.drawWideRiver(ctx, sx, y, entityP, height);
                 } else if (hl.type === 'STREAM_BRIDGE') {
-                    this.drawStreamWithBridge(ctx, sx, y, P, height);
+                    this.drawStreamWithBridge(ctx, sx, y, entityP, height);
                 } else if (hl.type === 'WATERFALL_CLIFF') {
-                    this.drawCliffWaterfall(ctx, sx, y, P, height);
+                    this.drawCliffWaterfall(ctx, sx, y, entityP, height);
                 } else if (hl.type === 'SPRING_FOUNTAIN') {
-                    this.drawSpringFountain(ctx, sx, y, P, absDist, s);
+                    this.drawSpringFountain(ctx, sx, y, entityP, absDist, s);
                 } else if (hl.type === 'SUMMIT_VISTA') {
-                    this.drawSummitVista(ctx, sx, y, P, absDist, s);
+                    this.drawSummitVista(ctx, sx, y, entityP, absDist, s);
                 } else if (hl.type === 'RUSTLING_BUSH') {
-                    this.drawRustlingBush(ctx, sx, y, P, signedDx, s, soundManager);
+                    this.drawRustlingBush(ctx, sx, y, entityP, signedDx, s, soundManager);
                 } else if (hl.type === 'WILDLIFE') {
-                    this.drawFleeingWildlife(ctx, hl.worldX, rawBaseHeight, P, signedDx, s, dtScale, soundManager);
+                    this.drawFleeingWildlife(ctx, hl.worldX, rawBaseHeight, entityP, signedDx, s, dtScale, soundManager);
                 }
             }
         }
@@ -796,19 +823,19 @@ export class Terrain {
                 const halfSx = Math.round(halfWx - this.offset);
                 if (halfSx > -100 && halfSx < width + 100) {
                     const halfY = this.getPixelHeightAt(halfWx, rawBaseHeight);
-                    this.drawTrailBlazePost(ctx, halfSx, halfY, P);
+                    this.drawTrailBlazePost(ctx, halfSx, halfY, entityP);
                 }
             }
 
             if (km === 0) {
-                this.drawPixelStartArch(ctx, wx, sx, y, P, rawBaseHeight);
+                this.drawPixelStartArch(ctx, wx, sx, y, entityP, rawBaseHeight);
             } else if (isFinish) {
-                this.drawPixelFinishArena(ctx, wx, sx, y, P, rawBaseHeight, nightFactor);
+                this.drawPixelFinishArena(ctx, wx, sx, y, entityP, rawBaseHeight, nightFactor);
             } else if (this.isVerpflegungspostenKm(km)) {
                 const vpNum = this.getVpNumber(km);
-                this.drawBustlingVP(ctx, wx, sx, y, km, vpNum, P, rawBaseHeight, nightFactor);
+                this.drawBustlingVP(ctx, wx, sx, y, km, vpNum, entityP, rawBaseHeight, nightFactor);
             } else {
-                this.drawStandardKmSign(ctx, sx, y, km, P);
+                this.drawStandardKmSign(ctx, sx, y, km, entityP);
             }
         }
 
@@ -830,38 +857,148 @@ export class Terrain {
     }
 
     /**
-     * Zeichnet alle schwebenden Zurufe & die nächstgelegene Interaktions-Karte
-     * mit maximalem Kontrast und großer, klarer Schrift im Vordergrund!
+     * Zeichnet alle Interaktions-Karten, Spieler-Event-Meldungen & schwebenden Zurufe
+     * garantiert überlappungsfrei im Vordergrund (bei Kollision nach oben gestackt)!
      */
-    public drawForegroundPrompts(ctx: CanvasRenderingContext2D, screenWidth: number) {
+    public drawForegroundPrompts(
+        ctx: CanvasRenderingContext2D,
+        screenWidth: number,
+        screenHeight = 800,
+        player?: Player
+    ) {
         ctx.save();
 
-        for (const ft of this.pendingFloatingTexts) {
-            ctx.font = '900 18px system-ui, -apple-system, sans-serif';
-            ctx.textAlign = 'center';
-            const tw = Math.ceil(ctx.measureText(ft.text).width) + 20;
-            ctx.fillStyle = 'rgba(9, 13, 11, 0.92)';
-            ctx.fillRect(ft.x - Math.floor(tw / 2), ft.y - 20, tw, 28);
-            ctx.fillStyle = ft.color;
-            ctx.fillRect(ft.x - Math.floor(tw / 2), ft.y - 20, tw, 3);
-            ctx.fillText(ft.text, ft.x, ft.y);
+            interface PlacedRect {
+                x: number;
+                y: number;
+                w: number;
+                h: number;
+            }
+
+            const MAX_UI_WIDTH = 1600;
+            const uiWidth = Math.min(screenWidth, MAX_UI_WIDTH);
+            const offsetX = Math.floor((screenWidth - uiWidth) / 2);
+            const leftHudRight = offsetX + 24 + 390;
+            const rightHudLeft = offsetX + uiWidth - 468 - 24;
+            const topHudBottom = 385;
+
+            const placedRects: PlacedRect[] = [];
+            const gapX = 10;
+            const gapY = 10;
+
+            const overlaps = (a: PlacedRect, b: PlacedRect, padX = gapX, padY = gapY) =>
+                a.x < b.x + b.w + padX &&
+                a.x + a.w + padX > b.x &&
+                a.y < b.y + b.h + padY &&
+                a.y + a.h + padY > b.y;
+
+            const placeRect = (desiredX: number, desiredY: number, w: number, h: number): PlacedRect => {
+                const minX = 16;
+                const maxX = Math.max(minX, screenWidth - w - 16);
+                let x = Math.max(minX, Math.min(maxX, Math.round(desiredX)));
+                let y = Math.min(Math.max(16, Math.round(desiredY)), Math.max(16, screenHeight - h - 100));
+
+                // Falls wir im oberen HUD-Bereich landen, in die freie Mitte verschieben, sofern Platz ist
+                if (y < topHudBottom && (rightHudLeft - leftHudRight) >= w + 24) {
+                    if (x < leftHudRight + 12) x = leftHudRight + 12;
+                    if (x + w > rightHudLeft - 12) x = rightHudLeft - w - 12;
+                }
+
+                const candidate: PlacedRect = { x, y, w, h };
+
+                // Kollisionen mit bereits platzierten Boxen auflösen: nach oben stacken!
+                let safety = 0;
+                while (safety++ < 30) {
+                    const hit = placedRects.find(r => overlaps(candidate, r));
+                    if (!hit) break;
+                    candidate.y = hit.y - candidate.h - gapY;
+
+                    if (candidate.y < topHudBottom && (rightHudLeft - leftHudRight) >= w + 24) {
+                        if (candidate.x < leftHudRight + 12) candidate.x = leftHudRight + 12;
+                        if (candidate.x + w > rightHudLeft - 12) candidate.x = rightHudLeft - w - 12;
+                    }
+                }
+
+                // Falls durch extremes Stacking der obere Rand unterschritten würde, seitlich ausweichen
+                if (candidate.y < 14) {
+                    candidate.y = 14;
+                    for (let step = 1; step <= 8; step++) {
+                        const tryRight = Math.min(maxX, x + step * (w * 0.55));
+                        const rCand = { x: tryRight, y: candidate.y, w, h };
+                        if (!placedRects.some(r => overlaps(rCand, r))) {
+                            candidate.x = tryRight;
+                            break;
+                        }
+                        const tryLeft = Math.max(minX, x - step * (w * 0.55));
+                        const lCand = { x: tryLeft, y: candidate.y, w, h };
+                        if (!placedRects.some(r => overlaps(lCand, r))) {
+                            candidate.x = tryLeft;
+                            break;
+                        }
+                    }
+                }
+
+                placedRects.push(candidate);
+                return candidate;
+            };
+
+            // 1. Alle aktiven Interaktions- & Status-Karten (z.B. NPC + Gipfelkreuz gleichzeitig!)
+            if (this.pendingCards.length > 0) {
+                this.pendingCards.sort((a, b) => a.distToPlayer - b.distToPlayer);
+                for (const card of this.pendingCards) {
+                    const { bw, bh } = this.measureGlanceableCard(ctx, card);
+                    const rect = placeRect(card.anchorX - bw / 2, card.anchorY - bh, bw, bh);
+                    this.renderGlanceableCard(ctx, card, rect.x, rect.y, bw, bh);
+                }
+            }
+
+            // 2. Spieler-Event-Meldungen (Karma, Gipfel-Flow, KM-Splits, Wasser/Riegel, Krisen)
+            // Neueste Meldung direkt über dem Spieler, ältere sauber nach oben gestackt!
+            if (player) {
+                const notifs = player.getNotifications();
+                const anchor = player.getDrawAnchor(this, screenHeight);
+                ctx.font = '900 20px system-ui, -apple-system, sans-serif';
+
+                for (let i = notifs.length - 1; i >= 0; i--) {
+                    const n = notifs[i];
+                    const tw = Math.ceil(ctx.measureText(n.text).width) + 28;
+                    const th = 36;
+                    const rect = placeRect(anchor.x - tw / 2, anchor.y - th, tw, th);
+
+                    const alpha = Math.min(1, n.timer / 0.35);
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = 'rgba(8, 10, 9, 0.94)';
+                    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+                    ctx.fillStyle = n.color;
+                    ctx.fillRect(rect.x, rect.y, rect.w, 3);
+                    ctx.fillRect(rect.x, rect.y + rect.h - 2, rect.w, 2);
+                    ctx.font = '900 20px system-ui, -apple-system, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(n.text, rect.x + Math.floor(rect.w / 2), rect.y + 25);
+                    ctx.restore();
+                }
+            }
+
+            // 3. Schwebende Welt-Zurufe (Durst-Warnung, VP-Sprüche, Ziel-Anfeuerung)
+            for (const ft of this.pendingFloatingTexts) {
+                ctx.font = '900 18px system-ui, -apple-system, sans-serif';
+                const tw = Math.ceil(ctx.measureText(ft.text).width) + 22;
+                const th = 30;
+                const rect = placeRect(ft.x - tw / 2, ft.y - 22, tw, th);
+
+                ctx.fillStyle = 'rgba(9, 13, 11, 0.94)';
+                ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+                ctx.fillStyle = ft.color;
+                ctx.fillRect(rect.x, rect.y, rect.w, 3);
+                ctx.textAlign = 'center';
+                ctx.fillText(ft.text, rect.x + Math.floor(rect.w / 2), rect.y + 21);
+            }
+
+            ctx.restore();
         }
 
-        if (this.pendingCards.length > 0) {
-            this.pendingCards.sort((a, b) => a.distToPlayer - b.distToPlayer);
-            const activeCard = this.pendingCards[0];
-            this.renderGlanceableCard(ctx, activeCard, screenWidth);
-        }
-
-        ctx.restore();
-    }
-
-    /**
-     * ÜBERARBEITETE VORDERGRUND-INTERAKTIONSKARTE:
-     * - Große 22px & 18px System-Schrift auf tiefschwarzem #090d0b Grund
-     * - Sofort aus den Augenwinkeln lesbar!
-     */
-    private renderGlanceableCard(ctx: CanvasRenderingContext2D, card: ForegroundCardData, screenWidth: number) {
+    private measureGlanceableCard(ctx: CanvasRenderingContext2D, card: ForegroundCardData): { bw: number; bh: number } {
         ctx.font = '900 22px system-ui, -apple-system, sans-serif';
         const w1 = ctx.measureText(card.line1Text).width;
         ctx.font = '800 18px system-ui, -apple-system, sans-serif';
@@ -870,10 +1007,23 @@ export class Terrain {
         const iconSpace = 68;
         const paddingX = 28;
         const bw = Math.max(380, Math.ceil(Math.max(w1, w2) + iconSpace + paddingX * 2));
-        const bh = 92;
+        return { bw, bh: 92 };
+    }
 
-        const bx = Math.max(20, Math.min(screenWidth - bw - 20, Math.round(card.anchorX - bw / 2)));
-        const by = Math.max(90, Math.round(card.anchorY - bh));
+    /**
+     * ÜBERARBEITETE VORDERGRUND-INTERAKTIONSKARTE:
+     * - Große 22px & 18px System-Schrift auf tiefschwarzem #090d0b Grund
+     * - Sofort aus den Augenwinkeln lesbar!
+     */
+    private renderGlanceableCard(
+        ctx: CanvasRenderingContext2D,
+        card: ForegroundCardData,
+        bx: number,
+        by: number,
+        bw: number,
+        bh: number
+    ) {
+        const iconSpace = 68;
 
         ctx.fillStyle = 'rgba(0, 0, 0, 0.9)';
         ctx.fillRect(bx + 6, by + 6, bw, bh);
@@ -977,10 +1127,13 @@ export class Terrain {
         ctx.fillRect(sx - P * 9, y - P * 20, P * 2, P * 20);
         ctx.fillRect(sx + P * 8, y - P * 20, P * 2, P * 20);
 
-        // Start-Banner oben
-        const bx = sx - P * 11;
+        // Start-Banner oben (dynamisch an Textbreite angepasst!)
+        const startLabel = '★ START • VIEL ERFOLG! ★';
+        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+        const startTextW = ctx.measureText(startLabel).width;
+        const bw = Math.max(P * 23, Math.ceil(startTextW) + 40);
+        const bx = sx - Math.floor(bw / 2);
         const by = y - P * 24;
-        const bw = P * 23;
         const bh = P * 7;
 
         ctx.fillStyle = '#090d0b';
@@ -988,11 +1141,12 @@ export class Terrain {
         ctx.fillStyle = '#8cb369';
         ctx.fillRect(bx, by, bw, 4);
         ctx.fillRect(bx, by + bh - 4, bw, 4);
+        ctx.fillRect(bx, by, 4, bh);
+        ctx.fillRect(bx + bw - 4, by, 4, bh);
 
-        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffd166';
-        ctx.fillText('★ START • VIEL ERFOLG! ★', sx, by + P * 4 + 4);
+        ctx.fillText(startLabel, sx, by + P * 4 + 4);
 
         // Zwei winkende Helfende links neben dem Startbogen
         const wave = Math.floor(Date.now() / 240) % 2;
@@ -1069,10 +1223,13 @@ export class Terrain {
             ctx.fillRect(sx - P * 16, y - P * 22, P * 34, P * 22);
         }
 
-        // 4. Großes Finisher-Hauptbanner oben + wehende Fahnen
-        const bx = sx - P * 13;
+        // 4. Großes Finisher-Hauptbanner oben + wehende Fahnen (Breite dynamisch am Text gemessen!)
+        const finishLabel = '★ ZIEL • FINISHER ★';
+        ctx.font = '900 28px system-ui, -apple-system, sans-serif';
+        const finishTextW = ctx.measureText(finishLabel).width;
+        const bw = Math.max(P * 27, Math.ceil(finishTextW) + 52);
+        const bx = sx - Math.floor(bw / 2);
         const by = y - P * 29;
-        const bw = P * 27;
         const bh = P * 9;
 
         // Wehende Flaggen auf dem Torbogen
@@ -1092,9 +1249,8 @@ export class Terrain {
         ctx.fillRect(bx + bw - 5, by, 5, bh);
 
         ctx.fillStyle = '#ffd166';
-        ctx.font = '900 28px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('★ ZIEL • FINISHER ★', sx, by + P * 6);
+        ctx.fillText(finishLabel, sx, by + P * 6);
 
         this.pendingFloatingTexts.push({
             x: sx,
@@ -1113,7 +1269,8 @@ export class Terrain {
         soundManager?: SoundManager,
         player?: Player
     ) {
-        const HP = 6;
+        // NPCs größer (HP = 7), aber spürbar kompakter als der Spieler (SPRITE_P = 8)!
+        const HP = 7;
 
         for (const npc of this.hikerNpcs) {
             const px = Math.round(npc.worldX - this.offset);
@@ -1458,12 +1615,14 @@ export class Terrain {
         });
 
         const label = `VP ${vpNum} (${km} KM)`;
-        ctx.fillStyle = '#090d0b';
-        ctx.fillRect(sx - P * 10, by - P * 5, P * 20, P * 5);
-        ctx.fillStyle = '#ffd166';
-        ctx.fillRect(sx - P * 10, by - P * 5, P * 20, 4);
-
         ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+        const labelW = Math.max(P * 20, Math.ceil(ctx.measureText(label).width) + 32);
+        const labelX = sx - Math.floor(labelW / 2);
+        ctx.fillStyle = '#090d0b';
+        ctx.fillRect(labelX, by - P * 5, labelW, P * 5);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(labelX, by - P * 5, labelW, 4);
+
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffd166';
         ctx.fillText(label, sx, by - P - 2);
@@ -1680,7 +1839,7 @@ export class Terrain {
     }
 
     private drawDeciduousTree(ctx: CanvasRenderingContext2D, sx: number, y: number, seed: number) {
-        const P = this.PIXEL;
+        const P = 9;
         const size = 1 + Math.floor(this.hash(seed * 2.1) * 2);
         const trunkH = (5 + size * 3) * P;
 
@@ -1701,7 +1860,7 @@ export class Terrain {
     }
 
     private drawBirchTree(ctx: CanvasRenderingContext2D, sx: number, y: number, seed: number) {
-        const P = this.PIXEL;
+        const P = 9;
         const trunkH = (8 + Math.floor(this.hash(seed * 4.3) * 4)) * P;
 
         ctx.fillStyle = '#d8dfd6';
@@ -1720,7 +1879,7 @@ export class Terrain {
     }
 
     private drawGiantConifer(ctx: CanvasRenderingContext2D, sx: number, y: number, seed: number) {
-        const P = this.PIXEL;
+        const P = 9;
         const treeType = this.hash(seed * 3.1);
         const levels = 6 + Math.floor(treeType * 5);
 
@@ -1841,7 +2000,7 @@ export class Terrain {
     }
 
     private drawAlpineFeature(ctx: CanvasRenderingContext2D, sx: number, y: number, seed: number) {
-        const P = this.PIXEL;
+        const P = 9;
         const type = this.hash(seed * 5.7);
 
         if (type < 0.35) {
@@ -1871,9 +2030,11 @@ export class Terrain {
         ctx.fillStyle = '#291d17';
         ctx.fillRect(sx - P, y - P * 10, P * 2, P * 10);
 
-        const bx = sx - P * 6;
+        const label = `${km} KM`;
+        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+        const bw = Math.max(P * 12, Math.ceil(ctx.measureText(label).width) + 24);
+        const bx = sx - Math.floor(bw / 2);
         const by = y - P * 16;
-        const bw = P * 12;
         const bh = P * 6;
 
         ctx.fillStyle = '#090d0b';
@@ -1887,9 +2048,8 @@ export class Terrain {
         ctx.fillRect(bx, by, 3, bh);
         ctx.fillRect(bx + bw - 3, by, 3, bh);
 
-        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(`${km} KM`, sx, by + P * 4 + 2);
+        ctx.fillText(label, sx, by + P * 4 + 2);
     }
 }
