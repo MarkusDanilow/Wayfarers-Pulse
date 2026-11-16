@@ -1,0 +1,1895 @@
+import { GAME_CONFIG } from '../config';
+import { SoundManager } from '../core/SoundManager';
+import { Player } from './Player';
+
+export interface BiomeConfig {
+    name: string;
+    freqMult: number;
+    ampMult: number;
+    jaggedness: number;
+    treeDensity: number;
+    hasSnowCaps: boolean;
+    hasSnowPatches: boolean;
+    farPeakCol: string;
+    farSnowCol: string;
+    midHillCol: string;
+    nearMeadowCol: string;
+    deepGroundCol: string;
+    crustCol: string;
+    rockCol: string;
+}
+
+export type HighlightType =
+    | 'STREAM_BRIDGE'
+    | 'WATERFALL_CLIFF'
+    | 'MOUNTAIN_LAKE'
+    | 'WIDE_RIVER'
+    | 'RUSTLING_BUSH'
+    | 'WILDLIFE'
+    | 'SPRING_FOUNTAIN'
+    | 'SUMMIT_VISTA';
+
+export type RouteOverrideType = 'NORMAL' | 'RIDGE' | 'VALLEY';
+
+interface WildlifeState {
+    fleeOffset: number;
+    isFleeing: boolean;
+    species: 'DEER' | 'RABBIT' | 'IBEX';
+}
+
+export type HikerNeedType = 'NONE' | 'NEED_WATER' | 'NEED_SNACK' | 'NEED_PLASTER';
+
+export interface HikerNPC {
+    id: number;
+    worldX: number;
+    baseSpeed: number;
+    isResting: boolean;
+    stateTimer: number;
+    stepPhase: number;
+    skinCol: string;
+    hairStyle: 'CAP' | 'PONYTAIL' | 'BUN' | 'BRAIDS' | 'HIJAB' | 'BEANIE';
+    jacketCol: string;
+    packCol: string;
+    hatCol: string;
+    needType: HikerNeedType;
+    shortMutter?: string;
+    shortCallout: string;
+    thankYouText: string;
+    interacted: boolean;
+    greetedSoundPlayed: boolean;
+}
+
+interface ForegroundCardData {
+    anchorX: number;
+    anchorY: number;
+    distToPlayer: number;
+    iconType: 'WATER' | 'SNACK' | 'PLASTER' | 'SUMMIT' | 'LAKE' | 'SPRING';
+    borderCol: string;
+    line1Text: string;
+    line1Col: string;
+    line2Text: string;
+    line2Col: string;
+}
+
+export class Terrain {
+    private offset = 0;
+    private bgOffset = 0;
+    public targetDistanceKm?: number;
+    private readonly PIXEL = 8;
+    private level = 1;
+    private biome!: BiomeConfig;
+    private activeVpList: number[] = [];
+    private triggeredSpots = new Set<number>();
+    private cuePlayedSpots = new Set<number>();
+    private collectedSpots = new Set<number>();
+
+    private wildlifeStates = new Map<number, WildlifeState>();
+
+    private hikerNpcs: HikerNPC[] = [];
+    private nextNpcSpawnWorldX = 700;
+    private nextOvertakerTimer = 35;
+    private nextNpcId = 1;
+
+    private pendingCards: ForegroundCardData[] = [];
+    private pendingFloatingTexts: { x: number; y: number; text: string; color: string }[] = [];
+
+    private routeOverride: RouteOverrideType = 'NORMAL';
+    private routeStartWorldX = -1;
+    private routeEndWorldX = -1;
+
+    private readonly SECTOR_SIZE = 820;
+
+    constructor(level = 1) {
+        this.setLevel(level);
+    }
+
+    public setActiveVpList(list: number[]) {
+        this.activeVpList = list;
+    }
+
+    private isVerpflegungspostenKm(km: number): boolean {
+        return this.activeVpList.includes(km);
+    }
+
+    public getVpNumber(km: number): number {
+        const idx = this.activeVpList.indexOf(km);
+        return idx >= 0 ? idx + 1 : 1;
+    }
+
+    private getCompactWaypointInfo(): string {
+        const currentKm = this.offset / 1000;
+        const nextVp = this.activeVpList.find(vp => vp > currentKm);
+        if (nextVp !== undefined) {
+            const distToVp = Math.max(0.5, nextVp - currentKm).toFixed(1);
+            return `${distToVp} KM BIS VP ${this.getVpNumber(nextVp)}`;
+        }
+        if (this.targetDistanceKm !== undefined) {
+            const distToFinish = Math.max(0.5, this.targetDistanceKm - currentKm).toFixed(1);
+            return `${distToFinish} KM BIS ZIEL`;
+        }
+        return 'FREIES TRAINING';
+    }
+
+    public setRouteOverride(type: RouteOverrideType, meters: number) {
+        this.routeOverride = type;
+        this.routeStartWorldX = this.offset + 500;
+        this.routeEndWorldX = this.routeStartWorldX + meters;
+    }
+
+    public getActiveRouteOverride(): { type: RouteOverrideType, metersRemaining: number } {
+        const rem = Math.max(0, this.routeEndWorldX - this.offset);
+        if (rem <= 0) return { type: 'NORMAL', metersRemaining: 0 };
+        return { type: this.routeOverride, metersRemaining: rem };
+    }
+
+    private getSpatialRouteFactorAt(worldX: number): number {
+        if (this.routeOverride === 'NORMAL' || worldX <= this.routeStartWorldX || worldX >= this.routeEndWorldX) {
+            return 0;
+        }
+        const ramp = 350;
+        let strength = 1.0;
+        if (worldX < this.routeStartWorldX + ramp) {
+            strength = (worldX - this.routeStartWorldX) / ramp;
+        } else if (worldX > this.routeEndWorldX - ramp) {
+            strength = (this.routeEndWorldX - worldX) / ramp;
+        }
+        return this.routeOverride === 'RIDGE' ? strength : -strength;
+    }
+
+    public setLevel(level: number) {
+        this.level = level;
+        if (level >= 50) {
+            this.biome = {
+                name: 'GLETSCHER-GRAT & HOCHTAL',
+                freqMult: 1.15,
+                ampMult: 1.25,
+                jaggedness: 1.25,
+                treeDensity: 0.48,
+                hasSnowCaps: true,
+                hasSnowPatches: true,
+                farPeakCol: '#122230',
+                farSnowCol: '#dceef2',
+                midHillCol: '#162b28',
+                nearMeadowCol: '#213d30',
+                deepGroundCol: '#090d0b',
+                crustCol: '#1d2d24',
+                rockCol: '#4a6470'
+            };
+        } else if (level >= 25) {
+            this.biome = {
+                name: 'ALPIN-PANORAMA',
+                freqMult: 1.08,
+                ampMult: 1.15,
+                jaggedness: 1.15,
+                treeDensity: 0.62,
+                hasSnowCaps: true,
+                hasSnowPatches: false,
+                farPeakCol: '#142430',
+                farSnowCol: '#d5e6eb',
+                midHillCol: '#183028',
+                nearMeadowCol: '#264734',
+                deepGroundCol: '#090d0a',
+                crustCol: '#1f3326',
+                rockCol: '#4f5e56'
+            };
+        } else if (level >= 10) {
+            this.biome = {
+                name: 'MITTELGEBIRGE & AUEN',
+                freqMult: 1.0,
+                ampMult: 1.05,
+                jaggedness: 1.05,
+                treeDensity: 0.78,
+                hasSnowCaps: false,
+                hasSnowPatches: false,
+                farPeakCol: '#112226',
+                farSnowCol: '#243b40',
+                midHillCol: '#193327',
+                nearMeadowCol: '#294d36',
+                deepGroundCol: '#080c09',
+                crustCol: '#1c3022',
+                rockCol: '#3d4f44'
+            };
+        } else {
+            this.biome = {
+                name: 'MISCHWALD & WIESEN-TRAIL',
+                freqMult: 0.95,
+                ampMult: 0.95,
+                jaggedness: 0.95,
+                treeDensity: 0.85,
+                hasSnowCaps: false,
+                hasSnowPatches: false,
+                farPeakCol: '#102024',
+                farSnowCol: '#1c3338',
+                midHillCol: '#173024',
+                nearMeadowCol: '#284f36',
+                deepGroundCol: '#070b08',
+                crustCol: '#182b1e',
+                rockCol: '#334538'
+            };
+        }
+    }
+
+    private noise(x: number) {
+        const j = this.biome ? this.biome.jaggedness : 1.0;
+
+        const macroWave = Math.sin(x * 0.85) * 0.58;
+        const midHill = Math.sin(x * 1.95 + 1.3) * 0.30 * j;
+        const ridge = Math.cos(x * 3.3) * 0.12 * j;
+
+        const terrainMod = 0.70 + 0.40 * ((Math.sin(x * 0.28) + 1) * 0.5);
+        return (macroWave + midHill + ridge) * terrainMod;
+    }
+
+    private hash(n: number): number {
+        return Math.abs((Math.sin(n * 12.9898) * 43758.5453) % 1);
+    }
+
+    private spawnHikerNPC(worldX: number, forceFastOvertaker = false) {
+        const seed = this.nextNpcId++;
+        const skinTones = ['#3b2219', '#5c3828', '#8d5524', '#c68642', '#e0ac69', '#f2ccb0', '#ffe0c8'];
+        const hairStyles: ('CAP' | 'PONYTAIL' | 'BUN' | 'BRAIDS' | 'HIJAB' | 'BEANIE')[] = [
+            'PONYTAIL', 'BUN', 'BRAIDS', 'HIJAB', 'CAP', 'BEANIE'
+        ];
+        const jackets = ['#c85a32', '#3b7a57', '#3d6b8c', '#b8862d', '#7a4b6e', '#4f7cac', '#8cb369'];
+        const packs = ['#2b343b', '#5c4028', '#8c4227', '#384740', '#4a3525'];
+        const hats = ['#1a1412', '#2b1b12', '#e09f3e', '#d94136', '#7a4b6e', '#3d5943'];
+        const mutters = ['Servus!', 'Moin!', 'Starke Pace!', 'Zieh durch!'];
+
+        let needType: HikerNeedType = 'NONE';
+        let isResting = false;
+        let baseSpeed = 0.56 + this.hash(seed * 3.7) * 0.32;
+        let shortMutter: string | undefined = undefined;
+        let shortCallout = '';
+        let thankYouText = '';
+
+        if (forceFastOvertaker) {
+            baseSpeed = 1.24 + (seed % 3) * 0.08;
+            isResting = false;
+            shortMutter = 'Links vorbei!';
+        } else {
+            const eventRoll = this.hash(seed * 17.3);
+
+            if (eventRoll < 0.07) {
+                needType = 'NEED_PLASTER';
+                isResting = true;
+                baseSpeed = 0.48;
+                shortCallout = 'BLASE! PFLASTER?';
+                thankYouText = '+6% MAX-CAP & 1.6 KM FLOW!';
+            } else if (eventRoll < 0.14) {
+                needType = 'NEED_SNACK';
+                isResting = true;
+                baseSpeed = 0.50;
+                shortCallout = 'HUNGERAST! RIEGEL?';
+                thankYouText = '+5% MAX-CAP & 1.5 KM FLOW!';
+            } else if (eventRoll < 0.20) {
+                needType = 'NEED_WATER';
+                isResting = true;
+                baseSpeed = 0.52;
+                shortCallout = 'DURST! WASSER?';
+                thankYouText = '+4% MAX-CAP & 1.4 KM FLOW!';
+            } else {
+                needType = 'NONE';
+                isResting = eventRoll > 0.86;
+                if (this.hash(seed * 9.1) < 0.25) {
+                    shortMutter = mutters[seed % mutters.length];
+                }
+            }
+        }
+
+        this.hikerNpcs.push({
+            id: seed,
+            worldX,
+            baseSpeed,
+            isResting,
+            stateTimer: 9 + Math.random() * 15,
+            stepPhase: Math.random() * 10,
+            skinCol: skinTones[seed % skinTones.length],
+            hairStyle: hairStyles[seed % hairStyles.length],
+            jacketCol: jackets[seed % jackets.length],
+            packCol: packs[seed % packs.length],
+            hatCol: hats[seed % hats.length],
+            needType,
+            shortMutter,
+            shortCallout,
+            thankYouText,
+            interacted: false,
+            greetedSoundPlayed: false
+        });
+    }
+
+    public update(speed: number, dtScale = 1.0) {
+        const dtSeconds = dtScale / 60;
+        const stepMeters = speed * dtScale;
+        this.offset += stepMeters;
+        this.bgOffset += (speed * 0.22) * dtScale;
+
+        while (this.nextNpcSpawnWorldX < this.offset + 2200) {
+            const startXOffset = GAME_CONFIG.player.startX;
+            const distFromKmSign = Math.abs(((this.nextNpcSpawnWorldX - startXOffset) % 1000) - 500);
+            if (distFromKmSign < 340) {
+                this.spawnHikerNPC(this.nextNpcSpawnWorldX, false);
+            }
+            this.nextNpcSpawnWorldX += 750 + Math.floor(Math.random() * 500);
+        }
+
+        this.nextOvertakerTimer -= dtSeconds;
+        if (this.nextOvertakerTimer <= 0) {
+            this.nextOvertakerTimer = 42 + Math.random() * 35;
+            this.spawnHikerNPC(this.offset - 80, true);
+        }
+
+        for (const npc of this.hikerNpcs) {
+            npc.stateTimer -= dtSeconds;
+            if (npc.stateTimer <= 0) {
+                if (npc.needType !== 'NONE' && !npc.interacted) {
+                    npc.isResting = true;
+                    npc.stateTimer = 10;
+                } else {
+                    npc.isResting = !npc.isResting;
+                    npc.stateTimer = npc.isResting ? (5 + Math.random() * 7) : (18 + Math.random() * 24);
+                }
+            }
+
+            if (!npc.isResting) {
+                const slope = this.getSlopeAt(npc.worldX, 500);
+                const slopeMod = Math.max(0.68, Math.min(1.18, 1.0 - slope * 0.014));
+                const actualNpcSpeed = npc.baseSpeed * slopeMod;
+                npc.worldX += actualNpcSpeed * dtScale;
+                npc.stepPhase += actualNpcSpeed * 0.14 * dtScale;
+            }
+        }
+
+        this.hikerNpcs = this.hikerNpcs.filter(
+            npc => npc.worldX > this.offset - 600 && npc.worldX < this.offset + 3500
+        );
+    }
+
+    public addBonusOffsetMeters(meters: number) {
+        this.offset += meters;
+    }
+
+    public getOffset() {
+        return this.offset;
+    }
+
+    public getHeightAt(worldX: number, baseHeight: number): number {
+        const loweredBase = baseHeight * 1.11;
+        const freq = GAME_CONFIG.terrain.frequency * this.biome.freqMult;
+        const routeFactor = this.getSpatialRouteFactorAt(worldX);
+
+        const routeAmpMod = routeFactor >= 0
+            ? (1.0 + routeFactor * 0.35)
+            : (1.0 + routeFactor * 0.62);
+
+        const amp = GAME_CONFIG.terrain.amplitude * this.biome.ampMult * routeAmpMod;
+        return loweredBase + (this.noise(worldX * freq) * amp);
+    }
+
+    private getPixelHeightAt(worldX: number, baseHeight: number): number {
+        const raw = this.getHeightAt(worldX, baseHeight);
+        return Math.floor(raw / this.PIXEL) * this.PIXEL;
+    }
+
+    public getSlopeAt(worldX: number, baseHeight: number): number {
+        const currentY = this.getHeightAt(worldX, baseHeight);
+        const nextY = this.getHeightAt(worldX + 10, baseHeight);
+        return ((currentY - nextY) / 10) * 100;
+    }
+
+    private getColorForSlope(slope: number, colHash: number): string {
+        const absSlope = Math.abs(slope);
+        if (this.biome.hasSnowPatches && absSlope <= 4.0 && colHash > 0.65) {
+            return '#b8d8e3';
+        }
+        if (absSlope <= 5.0) return '#58875a';
+        if (absSlope <= 12.0) return '#c9a654';
+        if (absSlope <= 20.0) return '#c47335';
+        return '#b3423b';
+    }
+
+    private findSectorPeakOrValley(sectorIndex: number): {
+        peakX: number | null;
+        valleyX: number | null;
+    } {
+        const freq = GAME_CONFIG.terrain.frequency * this.biome.freqMult;
+        const startX = sectorIndex * this.SECTOR_SIZE + 120;
+        const endX = (sectorIndex + 1) * this.SECTOR_SIZE - 120;
+
+        let bestPeakX: number | null = null;
+        let minNoise = 999;
+        let bestValleyX: number | null = null;
+        let maxNoise = -999;
+
+        for (let wx = startX; wx <= endX; wx += 24) {
+            const n = this.noise(wx * freq);
+            if (n < minNoise) {
+                minNoise = n;
+                bestPeakX = wx;
+            }
+            if (n > maxNoise) {
+                maxNoise = n;
+                bestValleyX = wx;
+            }
+        }
+
+        if (bestPeakX !== null) {
+            const nLeft = this.noise((bestPeakX - 110) * freq);
+            const nRight = this.noise((bestPeakX + 110) * freq);
+            if (minNoise > -0.32 || nLeft <= minNoise + 0.015 || nRight <= minNoise + 0.015) {
+                bestPeakX = null;
+            }
+        }
+
+        if (bestValleyX !== null) {
+            const nLeft = this.noise((bestValleyX - 110) * freq);
+            const nRight = this.noise((bestValleyX + 110) * freq);
+            if (maxNoise < 0.25 || nLeft >= maxNoise - 0.01 || nRight >= maxNoise - 0.01) {
+                bestValleyX = null;
+            }
+        }
+
+        return { peakX: bestPeakX, valleyX: bestValleyX };
+    }
+
+    private getSectorHighlight(sectorIndex: number): { worldX: number, type: HighlightType } | null {
+        if (sectorIndex <= 0) return null;
+        const roll = this.hash(sectorIndex * 19.37);
+        if (roll > 0.50) return null;
+
+        const { peakX, valleyX } = this.findSectorPeakOrValley(sectorIndex);
+        const typeRoll = this.hash(sectorIndex * 41.9);
+
+        const startXOffset = GAME_CONFIG.player.startX;
+
+        if (peakX !== null && typeRoll < 0.42) {
+            const distFromAnyKmSign = Math.abs(((peakX - startXOffset) % 1000) - 500);
+            if (distFromAnyKmSign <= 390) {
+                return { worldX: peakX, type: 'SUMMIT_VISTA' };
+            }
+        }
+
+        if (valleyX !== null && typeRoll >= 0.42 && typeRoll < 0.60) {
+            const distFromAnyKmSign = Math.abs(((valleyX - startXOffset) % 1000) - 500);
+            if (distFromAnyKmSign <= 380) {
+                return { worldX: valleyX, type: 'MOUNTAIN_LAKE' };
+            }
+        }
+
+        const worldX = sectorIndex * this.SECTOR_SIZE + 180 + Math.floor(this.hash(sectorIndex * 7.1) * 420);
+        if (Math.abs(((worldX - startXOffset) % 1000) - 500) > 380) return null;
+
+        let type: HighlightType = 'WILDLIFE';
+        if (typeRoll < 0.16) type = 'STREAM_BRIDGE';
+        else if (typeRoll < 0.26) type = 'WIDE_RIVER';
+        else if (typeRoll < 0.35) type = 'WATERFALL_CLIFF';
+        else if (typeRoll < 0.44) type = 'SPRING_FOUNTAIN';
+        else if (typeRoll < 0.76) type = 'WILDLIFE';
+        else type = 'RUSTLING_BUSH';
+
+        return { worldX, type };
+    }
+
+    public tryInteractAtPlayer(
+        playerScreenX: number,
+        player?: Player
+    ): 'SPRING_FOUNTAIN' | 'SUMMIT_VISTA' | 'MOUNTAIN_LAKE' | 'NPC_HELPED' | 'NPC_NO_ITEM' | null {
+        const playerWorldX = this.offset + playerScreenX;
+
+        if (player) {
+            for (const npc of this.hikerNpcs) {
+                if (npc.needType !== 'NONE' && !npc.interacted && Math.abs(npc.worldX - playerWorldX) < 185) {
+                    if (npc.needType === 'NEED_PLASTER') {
+                        if (player.plasterCharges <= 0) return 'NPC_NO_ITEM';
+                        player.plasterCharges--;
+                        npc.interacted = true;
+                        npc.isResting = false;
+                        npc.baseSpeed = 0.88;
+                        player.restoreFatigueCap(6);
+                        player.triggerFlowBoost(1600, 18, '★ PFLASTER GEGEBEN: +6% MAX & FLOW!');
+                        return 'NPC_HELPED';
+                    } else if (npc.needType === 'NEED_SNACK') {
+                        if (player.snackCharges <= 0) return 'NPC_NO_ITEM';
+                        player.snackCharges--;
+                        npc.interacted = true;
+                        npc.isResting = false;
+                        npc.baseSpeed = 0.88;
+                        player.restoreFatigueCap(5);
+                        player.triggerFlowBoost(1500, 20, '★ RIEGEL GETEILT: +5% MAX & FLOW!');
+                        return 'NPC_HELPED';
+                    } else if (npc.needType === 'NEED_WATER') {
+                        if (player.waterCharges <= 0) return 'NPC_NO_ITEM';
+                        player.waterCharges--;
+                        npc.interacted = true;
+                        npc.isResting = false;
+                        npc.baseSpeed = 0.88;
+                        player.restoreFatigueCap(4);
+                        player.triggerFlowBoost(1400, 16, '★ WASSER GETEILT: +4% MAX & FLOW!');
+                        return 'NPC_HELPED';
+                    }
+                }
+            }
+        }
+
+        const currentSector = Math.floor(playerWorldX / this.SECTOR_SIZE);
+        for (let s = currentSector - 1; s <= currentSector + 1; s++) {
+            if (this.collectedSpots.has(s)) continue;
+            const hl = this.getSectorHighlight(s);
+            if (!hl) continue;
+            if (hl.type === 'SPRING_FOUNTAIN' || hl.type === 'SUMMIT_VISTA' || hl.type === 'MOUNTAIN_LAKE') {
+                if (Math.abs(hl.worldX - playerWorldX) < 185) {
+                    this.collectedSpots.add(s);
+                    return hl.type;
+                }
+            }
+        }
+        return null;
+    }
+
+    public draw(
+        ctx: CanvasRenderingContext2D,
+        width: number,
+        height: number,
+        timeOfDay: number,
+        soundManager?: SoundManager,
+        playerScreenX = Math.floor(width * 0.33),
+        dtScale = 1.0,
+        nightFactor = 0.0,
+        player?: Player
+    ) {
+        ctx.imageSmoothingEnabled = false;
+        const P = this.PIXEL;
+        const rawBaseHeight = height * 0.64;
+        const loweredRefY = Math.floor((height * 0.71) / P) * P;
+
+        this.pendingCards = [];
+        this.pendingFloatingTexts = [];
+
+        // 1. PARALLAX-PANORAMA
+        const stepBg = P * 2;
+        const farScroll = this.bgOffset * 0.5;
+        const startFarWx = Math.floor(farScroll / stepBg) * stepBg;
+        for (let wx = startFarWx - stepBg; wx <= startFarWx + width + stepBg * 2; wx += stepBg) {
+            const sx = Math.floor(wx - farScroll);
+            const mountainScale = this.biome.hasSnowCaps ? 280 : 190;
+            const sharpPeak = Math.pow(Math.abs(Math.sin(wx * 0.00032)), 0.75) * mountainScale;
+            const rawY = loweredRefY - 195 - sharpPeak + (Math.sin(wx * 0.0011) * 35);
+            const py = Math.floor(rawY / P) * P;
+
+            ctx.fillStyle = this.biome.farPeakCol;
+            ctx.fillRect(sx, py, stepBg, height - py);
+
+            if (this.biome.hasSnowCaps && sharpPeak > 140) {
+                const snowDepth = Math.floor(((sharpPeak - 140) * 0.45) / P) * P;
+                ctx.fillStyle = this.biome.farSnowCol;
+                ctx.fillRect(sx, py, stepBg, Math.max(P, snowDepth));
+            }
+        }
+
+        const midScroll = this.bgOffset;
+        const startMidWx = Math.floor(midScroll / stepBg) * stepBg;
+        for (let wx = startMidWx - stepBg; wx <= startMidWx + width + stepBg * 2; wx += stepBg) {
+            const sx = Math.floor(wx - midScroll);
+            const hillWave = Math.sin(wx * 0.0008) * 75 + Math.cos(wx * 0.0019) * 35;
+            const treeTops = (Math.floor(wx / stepBg) % 2 === 0) ? P * 3 : P;
+            const py = Math.floor((loweredRefY - 140 - hillWave - treeTops) / P) * P;
+
+            ctx.fillStyle = this.biome.midHillCol;
+            ctx.fillRect(sx, py, stepBg, height - py);
+
+            // Cozy Detail: Warm leuchtende Berghütten-Fenster in der Ferne bei Dämmerung/Nacht!
+            const hutSlot = Math.floor(wx / (stepBg * 18));
+            if (wx % (stepBg * 18) === 0 && this.hash(hutSlot * 7.3) > 0.62) {
+                ctx.fillStyle = '#101c16';
+                ctx.fillRect(sx, py - P * 2, P * 4, P * 2);
+                if (nightFactor > 0.15) {
+                    ctx.fillStyle = '#ffd166';
+                    ctx.fillRect(sx + P, py - P, P, P);
+                }
+            }
+        }
+
+        const nearScroll = this.offset * 0.48;
+        const startNearWx = Math.floor(nearScroll / stepBg) * stepBg;
+        for (let wx = startNearWx - stepBg * 2; wx <= startNearWx + width + stepBg * 2; wx += stepBg) {
+            const sx = Math.floor(wx - nearScroll);
+            const meadowWave = Math.sin(wx * 0.0014) * 50 + Math.sin(wx * 0.0031) * 24;
+            const py = Math.floor((loweredRefY - 64 - meadowWave) / P) * P;
+
+            ctx.fillStyle = this.biome.nearMeadowCol;
+            ctx.fillRect(sx, py, stepBg, height - py);
+
+            ctx.fillStyle = '#386b48';
+            ctx.fillRect(sx, py, stepBg, P * 2);
+
+            const bgTreeSlot = Math.floor(wx / stepBg);
+            if (bgTreeSlot % 6 === 0 && this.hash(bgTreeSlot) > 0.35) {
+                ctx.fillStyle = '#1e3d2b';
+                ctx.fillRect(sx, py - P * 6, P * 3, P * 6);
+                ctx.fillRect(sx - P, py - P * 4, P * 5, P * 3);
+            }
+        }
+
+        const startWorldX = Math.floor(this.offset / P) * P;
+        const endWorldX = startWorldX + width + P * 2;
+
+        // 2. BÄUME & FELSEN
+        for (let wx = startWorldX - 140; wx <= endWorldX + 140; wx += P) {
+            const gridIndex = Math.floor(wx / P);
+            if (gridIndex % 6 === 0) {
+                const roll = this.hash(gridIndex);
+                const sx = Math.floor(wx - this.offset);
+                const groundY = this.getPixelHeightAt(wx, rawBaseHeight);
+
+                const zoneWave = (Math.sin(wx * 0.0004) + 1) * 0.5;
+                const routeFactor = this.getSpatialRouteFactorAt(wx);
+                const routeTreeMod = -routeFactor * 0.38;
+                const effectiveTreeChance = Math.max(0.12, Math.min(0.95, this.biome.treeDensity + zoneWave * 0.2 + routeTreeMod));
+
+                if (roll < effectiveTreeChance) {
+                    const speciesRoll = this.hash(gridIndex * 11.3);
+                    if (speciesRoll < 0.38 || routeFactor < -0.3) {
+                        this.drawDeciduousTree(ctx, sx, groundY, gridIndex);
+                    } else if (speciesRoll < 0.58) {
+                        this.drawBirchTree(ctx, sx, groundY, gridIndex);
+                    } else {
+                        this.drawGiantConifer(ctx, sx, groundY, gridIndex);
+                    }
+                } else if (roll > 0.65 || routeFactor > 0.3) {
+                    this.drawAlpineFeature(ctx, sx, groundY, gridIndex);
+                }
+            }
+        }
+
+        // 3. ERDREICH & WIESENBODEN
+        for (let wx = startWorldX; wx <= endWorldX; wx += P) {
+            const sx = Math.floor(wx - this.offset);
+            const y = this.getPixelHeightAt(wx, rawBaseHeight);
+            const slope = this.getSlopeAt(wx, rawBaseHeight);
+            const colIndex = Math.floor(wx / P);
+            const colHash = this.hash(colIndex);
+
+            ctx.fillStyle = this.biome.deepGroundCol;
+            ctx.fillRect(sx, y, P, height - y);
+
+            const crustDepth = (8 + Math.floor(colHash * 10)) * P;
+            ctx.fillStyle = this.biome.crustCol;
+            ctx.fillRect(sx, y + P * 2, P, crustDepth);
+
+            const subDepth = (14 + Math.floor(this.hash(colIndex * 3) * 12)) * P;
+            ctx.fillStyle = '#121f17';
+            ctx.fillRect(sx, y + crustDepth, P, subDepth);
+
+            if (colHash > 0.55) {
+                ctx.fillStyle = this.biome.rockCol;
+                const rockY = y + (4 + Math.floor(colHash * 11)) * P;
+                ctx.fillRect(sx, rockY, P * 2, P * 2);
+            }
+
+            ctx.fillStyle = this.getColorForSlope(slope, colHash);
+            ctx.fillRect(sx, y, P, P * 2);
+            ctx.fillStyle = '#3d6642';
+            ctx.fillRect(sx, y + P * 2, P, P * 2);
+
+            if (colHash > 0.42) {
+                const grassHeight = (colHash > 0.78) ? P * 2 : P;
+                ctx.fillStyle = (colHash > 0.7) ? '#6ea15a' : '#497848';
+                ctx.fillRect(sx, y - grassHeight, P, grassHeight);
+
+                if (colHash > 0.88) {
+                    const flowerColors = ['#ffd166', '#e05a47', '#68b5e8', '#f2e8cf'];
+                    ctx.fillStyle = flowerColors[colIndex % flowerColors.length];
+                    ctx.fillRect(sx, y - grassHeight - P, P, P);
+                }
+            }
+        }
+
+        // 4. HIGHLIGHTS, [SPACE]-SOUNDS & FLÜCHTENDE WILDTIERE
+        const startSector = Math.floor((startWorldX - 600) / this.SECTOR_SIZE);
+        const endSector = Math.ceil((endWorldX + 600) / this.SECTOR_SIZE);
+
+        let closestWaterDist = 9999;
+        let closestWaterSignedDx = 0;
+        let closestWaterType: 'STREAM' | 'WATERFALL' | 'RIVER' | 'LAKE' = 'STREAM';
+
+        for (let s = startSector; s <= endSector; s++) {
+            const hl = this.getSectorHighlight(s);
+            if (!hl) continue;
+
+            const sx = Math.round(hl.worldX - this.offset);
+            const y = this.getPixelHeightAt(hl.worldX, rawBaseHeight);
+            const signedDx = sx - playerScreenX;
+            const absDist = Math.abs(signedDx);
+
+            if (
+                hl.type === 'STREAM_BRIDGE' ||
+                hl.type === 'WATERFALL_CLIFF' ||
+                hl.type === 'MOUNTAIN_LAKE' ||
+                hl.type === 'WIDE_RIVER' ||
+                hl.type === 'SPRING_FOUNTAIN'
+            ) {
+                if (absDist < closestWaterDist) {
+                    closestWaterDist = absDist;
+                    closestWaterSignedDx = signedDx;
+                    closestWaterType =
+                        hl.type === 'WATERFALL_CLIFF' ? 'WATERFALL' :
+                            hl.type === 'WIDE_RIVER' ? 'RIVER' :
+                                hl.type === 'MOUNTAIN_LAKE' ? 'LAKE' : 'STREAM';
+                }
+            }
+
+            if (
+                (hl.type === 'SPRING_FOUNTAIN' || hl.type === 'SUMMIT_VISTA' || hl.type === 'MOUNTAIN_LAKE') &&
+                absDist < 190 &&
+                !this.cuePlayedSpots.has(s)
+            ) {
+                this.cuePlayedSpots.add(s);
+                if (soundManager) {
+                    soundManager.playSpotAvailableCue(signedDx / 250);
+                }
+            }
+
+            if (sx >= -320 && sx <= width + 320) {
+                if (hl.type === 'MOUNTAIN_LAKE') {
+                    this.drawMountainLake(ctx, sx, y, P, absDist, s);
+                } else if (hl.type === 'WIDE_RIVER') {
+                    this.drawWideRiver(ctx, sx, y, P, height);
+                } else if (hl.type === 'STREAM_BRIDGE') {
+                    this.drawStreamWithBridge(ctx, sx, y, P, height);
+                } else if (hl.type === 'WATERFALL_CLIFF') {
+                    this.drawCliffWaterfall(ctx, sx, y, P, height);
+                } else if (hl.type === 'SPRING_FOUNTAIN') {
+                    this.drawSpringFountain(ctx, sx, y, P, absDist, s);
+                } else if (hl.type === 'SUMMIT_VISTA') {
+                    this.drawSummitVista(ctx, sx, y, P, absDist, s);
+                } else if (hl.type === 'RUSTLING_BUSH') {
+                    this.drawRustlingBush(ctx, sx, y, P, signedDx, s, soundManager);
+                } else if (hl.type === 'WILDLIFE') {
+                    this.drawFleeingWildlife(ctx, hl.worldX, rawBaseHeight, P, signedDx, s, dtScale, soundManager);
+                }
+            }
+        }
+
+        const maxWaterHearDist = (closestWaterType === 'WATERFALL' || closestWaterType === 'RIVER') ? 680 : 520;
+        if (soundManager) {
+            if (closestWaterDist < maxWaterHearDist) {
+                const proximity = 1.0 - (closestWaterDist / maxWaterHearDist);
+                const pan = Math.max(-1, Math.min(1, closestWaterSignedDx / 350));
+                soundManager.updateSpatialWater(proximity, pan, closestWaterType);
+            } else {
+                soundManager.updateSpatialWater(0, 0, 'STREAM');
+            }
+        }
+
+        // 5. NEU: START-ARENA (0 KM), 500M-WEGMARKIERUNGEN, VPs & GROSSES ZIEL-STADION
+        const minKm = Math.max(0, Math.floor((this.offset - playerScreenX - 350) / 1000));
+        const maxKm = Math.ceil((this.offset + (width - playerScreenX) + 350) / 1000);
+
+        for (let km = minKm; km <= maxKm; km++) {
+            const wx = playerScreenX + km * 1000;
+            const sx = Math.round(wx - this.offset);
+            const y = this.getPixelHeightAt(wx, rawBaseHeight);
+            const isFinish = this.targetDistanceKm !== undefined && km === this.targetDistanceKm;
+
+            // Rot-weiße 500m-Wanderweg-Markierung auf halbem Kilometer
+            if (km > 0) {
+                const halfWx = wx - 500;
+                const halfSx = Math.round(halfWx - this.offset);
+                if (halfSx > -100 && halfSx < width + 100) {
+                    const halfY = this.getPixelHeightAt(halfWx, rawBaseHeight);
+                    this.drawTrailBlazePost(ctx, halfSx, halfY, P);
+                }
+            }
+
+            if (km === 0) {
+                this.drawPixelStartArch(ctx, wx, sx, y, P, rawBaseHeight);
+            } else if (isFinish) {
+                this.drawPixelFinishArena(ctx, wx, sx, y, P, rawBaseHeight, nightFactor);
+            } else if (this.isVerpflegungspostenKm(km)) {
+                const vpNum = this.getVpNumber(km);
+                this.drawBustlingVP(ctx, wx, sx, y, km, vpNum, P, rawBaseHeight, nightFactor);
+            } else {
+                this.drawStandardKmSign(ctx, sx, y, km, P);
+            }
+        }
+
+        // 6. MITWANDERER
+        this.drawDynamicHikers(ctx, width, rawBaseHeight, playerScreenX, nightFactor, soundManager, player);
+
+        // 7. VORDERGRUND-SILHOUETTE UNTEN
+        const fgScroll = this.offset * 1.35;
+        const stepFg = P * 2;
+        const startFgWx = Math.floor(fgScroll / stepFg) * stepFg;
+        for (let wx = startFgWx - stepFg; wx <= startFgWx + width + stepFg * 2; wx += stepFg) {
+            const sx = Math.floor(wx - fgScroll);
+            const fgIdx = Math.floor(wx / stepFg);
+            const hRoll = this.hash(fgIdx * 5.3);
+            const bladeH = (2 + Math.floor(hRoll * 4)) * P;
+            ctx.fillStyle = '#050806';
+            ctx.fillRect(sx, height - bladeH, stepFg, bladeH);
+        }
+    }
+
+    /**
+     * Zeichnet alle schwebenden Zurufe & die nächstgelegene Interaktions-Karte
+     * mit maximalem Kontrast und großer, klarer Schrift im Vordergrund!
+     */
+    public drawForegroundPrompts(ctx: CanvasRenderingContext2D, screenWidth: number) {
+        ctx.save();
+
+        for (const ft of this.pendingFloatingTexts) {
+            ctx.font = '900 18px system-ui, -apple-system, sans-serif';
+            ctx.textAlign = 'center';
+            const tw = Math.ceil(ctx.measureText(ft.text).width) + 20;
+            ctx.fillStyle = 'rgba(9, 13, 11, 0.92)';
+            ctx.fillRect(ft.x - Math.floor(tw / 2), ft.y - 20, tw, 28);
+            ctx.fillStyle = ft.color;
+            ctx.fillRect(ft.x - Math.floor(tw / 2), ft.y - 20, tw, 3);
+            ctx.fillText(ft.text, ft.x, ft.y);
+        }
+
+        if (this.pendingCards.length > 0) {
+            this.pendingCards.sort((a, b) => a.distToPlayer - b.distToPlayer);
+            const activeCard = this.pendingCards[0];
+            this.renderGlanceableCard(ctx, activeCard, screenWidth);
+        }
+
+        ctx.restore();
+    }
+
+    /**
+     * ÜBERARBEITETE VORDERGRUND-INTERAKTIONSKARTE:
+     * - Große 22px & 18px System-Schrift auf tiefschwarzem #090d0b Grund
+     * - Sofort aus den Augenwinkeln lesbar!
+     */
+    private renderGlanceableCard(ctx: CanvasRenderingContext2D, card: ForegroundCardData, screenWidth: number) {
+        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+        const w1 = ctx.measureText(card.line1Text).width;
+        ctx.font = '800 18px system-ui, -apple-system, sans-serif';
+        const w2 = ctx.measureText(card.line2Text).width;
+
+        const iconSpace = 68;
+        const paddingX = 28;
+        const bw = Math.max(380, Math.ceil(Math.max(w1, w2) + iconSpace + paddingX * 2));
+        const bh = 92;
+
+        const bx = Math.max(20, Math.min(screenWidth - bw - 20, Math.round(card.anchorX - bw / 2)));
+        const by = Math.max(90, Math.round(card.anchorY - bh));
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.9)';
+        ctx.fillRect(bx + 6, by + 6, bw, bh);
+        ctx.fillStyle = '#090d0b';
+        ctx.fillRect(bx, by, bw, bh);
+
+        ctx.fillStyle = card.borderCol;
+        ctx.fillRect(bx, by, bw, 4);
+        ctx.fillRect(bx, by + bh - 4, bw, 4);
+        ctx.fillRect(bx, by, 4, bh);
+        ctx.fillRect(bx + bw - 4, by, 4, bh);
+
+        const pointerX = Math.max(bx + 24, Math.min(bx + bw - 24, Math.round(card.anchorX)));
+        ctx.fillStyle = card.borderCol;
+        ctx.fillRect(pointerX - 10, by + bh, 20, 6);
+        ctx.fillRect(pointerX - 6, by + bh + 6, 12, 6);
+
+        const iconBoxX = bx + 18;
+        const iconBoxY = by + 20;
+        ctx.fillStyle = '#141c18';
+        ctx.fillRect(iconBoxX, iconBoxY, 52, 52);
+        ctx.fillStyle = card.borderCol;
+        ctx.fillRect(iconBoxX, iconBoxY, 52, 3);
+        ctx.fillRect(iconBoxX, iconBoxY + 49, 52, 3);
+
+        this.drawCardIcon(ctx, iconBoxX + 10, iconBoxY + 8, card.iconType);
+
+        const textCenterX = bx + iconSpace + Math.floor((bw - iconSpace) / 2);
+        ctx.textAlign = 'center';
+
+        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = card.line1Col;
+        ctx.fillText(card.line1Text, textCenterX, by + 39);
+
+        ctx.font = '800 18px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = card.line2Col;
+        ctx.fillText(card.line2Text, textCenterX, by + 69);
+    }
+
+    private drawCardIcon(
+        ctx: CanvasRenderingContext2D,
+        ix: number,
+        iy: number,
+        type: 'WATER' | 'SNACK' | 'PLASTER' | 'SUMMIT' | 'LAKE' | 'SPRING'
+    ) {
+        if (type === 'WATER' || type === 'SPRING') {
+            ctx.fillStyle = '#8c583a';
+            ctx.fillRect(ix + 10, iy + 2, 12, 6);
+            ctx.fillStyle = '#4da6ff';
+            ctx.fillRect(ix + 4, iy + 8, 24, 26);
+            ctx.fillStyle = '#a6e1ff';
+            ctx.fillRect(ix + 8, iy + 12, 6, 16);
+        } else if (type === 'SNACK') {
+            ctx.fillStyle = '#d67438';
+            ctx.fillRect(ix + 4, iy + 4, 24, 28);
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(ix + 8, iy + 10, 16, 6);
+            ctx.fillRect(ix + 8, iy + 20, 16, 6);
+        } else if (type === 'PLASTER') {
+            ctx.fillStyle = '#f2e8cf';
+            ctx.fillRect(ix + 4, iy + 4, 24, 28);
+            ctx.fillStyle = '#e65c4f';
+            ctx.fillRect(ix + 13, iy + 10, 6, 16);
+            ctx.fillRect(ix + 8, iy + 15, 16, 6);
+        } else if (type === 'SUMMIT') {
+            ctx.fillStyle = '#e09f3e';
+            ctx.fillRect(ix + 13, iy + 2, 6, 32);
+            ctx.fillRect(ix + 4, iy + 10, 24, 6);
+        } else if (type === 'LAKE') {
+            ctx.fillStyle = '#4da6ff';
+            ctx.fillRect(ix + 2, iy + 14, 28, 16);
+            ctx.fillStyle = '#a6e1ff';
+            ctx.fillRect(ix + 6, iy + 18, 12, 4);
+            ctx.fillRect(ix + 14, iy + 24, 12, 4);
+        }
+    }
+
+    /**
+     * NEU: Rot-weiß markierter Wanderweg-Pfosten alle 500 Meter
+     */
+    private drawTrailBlazePost(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number) {
+        ctx.fillStyle = '#3d271d';
+        ctx.fillRect(sx - Math.floor(P / 2), y - P * 5, P, P * 5);
+        // Rot-weißes Wanderzeichen
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx - Math.floor(P / 2), y - P * 4, P, P * 2);
+        ctx.fillStyle = '#e63946';
+        ctx.fillRect(sx - Math.floor(P / 2), y - P * 3, P, P);
+    }
+
+    /**
+     * NEU: Belebter Start-Torbogen bei 0.00 KM mit winkenden Helfenden & Wimpeln!
+     */
+    private drawPixelStartArch(ctx: CanvasRenderingContext2D, centerWx: number, sx: number, y: number, P: number, rawBaseHeight: number) {
+        // Startmatte am Boden
+        ctx.fillStyle = '#e09f3e';
+        ctx.fillRect(sx - P * 6, y - 4, P * 12, P);
+
+        // Zwei kräftige Holzpfosten
+        ctx.fillStyle = '#3d2b22';
+        ctx.fillRect(sx - P * 9, y - P * 20, P * 2, P * 20);
+        ctx.fillRect(sx + P * 8, y - P * 20, P * 2, P * 20);
+
+        // Start-Banner oben
+        const bx = sx - P * 11;
+        const by = y - P * 24;
+        const bw = P * 23;
+        const bh = P * 7;
+
+        ctx.fillStyle = '#090d0b';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = '#8cb369';
+        ctx.fillRect(bx, by, bw, 4);
+        ctx.fillRect(bx, by + bh - 4, bw, 4);
+
+        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText('★ START • VIEL ERFOLG! ★', sx, by + P * 4 + 4);
+
+        // Zwei winkende Helfende links neben dem Startbogen
+        const wave = Math.floor(Date.now() / 240) % 2;
+        const leftY = this.getPixelHeightAt(centerWx - P * 13, rawBaseHeight);
+        ctx.fillStyle = '#c85a32';
+        ctx.fillRect(sx - P * 13, leftY - P * 6, P * 2, P * 6);
+        ctx.fillStyle = '#8d5524';
+        ctx.fillRect(sx - P * 13, leftY - P * 8, P * 2, P * 2);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(sx - P * 11, leftY - P * (7 + wave), P, P * 2);
+    }
+
+    /**
+     * NEU: Großes, feierliches Ziel-Stadion mit beleuchtetem Finisher-Torbogen,
+     * wehenden Fahnen und einer vielfältigen Gruppe jubelnder Zuschauender!
+     */
+    private drawPixelFinishArena(
+        ctx: CanvasRenderingContext2D,
+        centerWx: number,
+        sx: number,
+        y: number,
+        P: number,
+        rawBaseHeight: number,
+        nightFactor: number
+    ) {
+        const now = Date.now();
+        const cheerStep = Math.floor(now / 200) % 2;
+
+        // 1. Roter Finisher-Teppich & Ziellinie am Boden
+        ctx.fillStyle = '#9e2a2b';
+        ctx.fillRect(sx - P * 18, y - 4, P * 36, P);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx - P * 2, y - 4, P * 4, P);
+
+        // 2. Jubelnde Zuschauende links und rechts am Zielkanal (diverse Hauttöne & Outfits!)
+        const spectators = [
+            { dx: -16, skin: '#3b2219', shirt: '#e09f3e', hair: '#181412' },
+            { dx: -13, skin: '#f2ccb0', shirt: '#3d6b8c', hair: '#d9a441' },
+            { dx: 12, skin: '#8d5524', shirt: '#8cb369', hair: '#3b2314' },
+            { dx: 15, skin: '#c68642', shirt: '#7a4b6e', hair: '#181412' }
+        ];
+
+        spectators.forEach((sp, idx) => {
+            const spWx = centerWx + sp.dx * P;
+            const spSx = sx + sp.dx * P;
+            const spY = this.getPixelHeightAt(spWx, rawBaseHeight);
+            const jump = ((idx + cheerStep) % 2) * 4;
+
+            ctx.fillStyle = '#1e2923';
+            ctx.fillRect(spSx, spY - P * 2, P * 2, P * 2);
+            ctx.fillStyle = sp.shirt;
+            ctx.fillRect(spSx, spY - P * 6 - jump, P * 2, P * 4);
+            ctx.fillStyle = sp.skin;
+            ctx.fillRect(spSx, spY - P * 8 - jump, P * 2, P * 2);
+            ctx.fillStyle = sp.hair;
+            ctx.fillRect(spSx, spY - P * 9 - jump, P * 2, P);
+            // Hochgerissene Jubel-Arme!
+            ctx.fillStyle = sp.shirt;
+            ctx.fillRect(spSx - P, spY - P * (7 + ((idx + cheerStep) % 2)) - jump, P, P * 2);
+            ctx.fillRect(spSx + P * 2, spY - P * (7 + ((idx + cheerStep) % 2)) - jump, P, P * 2);
+        });
+
+        // 3. Torbogen-Säulen mit goldenen Scheinwerfern
+        ctx.fillStyle = '#3d2b22';
+        ctx.fillRect(sx - P * 10, y - P * 24, P * 2, P * 24);
+        ctx.fillRect(sx + P * 9, y - P * 24, P * 2, P * 24);
+
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(sx - P * 10, y - P * 14, P * 2, P * 2);
+        ctx.fillRect(sx + P * 9, y - P * 14, P * 2, P * 2);
+
+        if (nightFactor > 0.1) {
+            ctx.fillStyle = `rgba(255, 209, 102, ${0.28 * nightFactor})`;
+            ctx.fillRect(sx - P * 16, y - P * 22, P * 34, P * 22);
+        }
+
+        // 4. Großes Finisher-Hauptbanner oben + wehende Fahnen
+        const bx = sx - P * 13;
+        const by = y - P * 29;
+        const bw = P * 27;
+        const bh = P * 9;
+
+        // Wehende Flaggen auf dem Torbogen
+        ctx.fillStyle = '#e63946';
+        ctx.fillRect(bx + P, by - P * 4, P * 3 + cheerStep * P, P * 2);
+        ctx.fillRect(bx + bw - P * 4, by - P * 4, P * 3 + cheerStep * P, P * 2);
+        ctx.fillStyle = '#c2cfd6';
+        ctx.fillRect(bx + P, by - P * 4, 3, P * 4);
+        ctx.fillRect(bx + bw - P * 4, by - P * 4, 3, P * 4);
+
+        ctx.fillStyle = '#090d0b';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(bx, by, bw, 5);
+        ctx.fillRect(bx, by + bh - 5, bw, 5);
+        ctx.fillRect(bx, by, 5, bh);
+        ctx.fillRect(bx + bw - 5, by, 5, bh);
+
+        ctx.fillStyle = '#ffd166';
+        ctx.font = '900 28px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('★ ZIEL • FINISHER ★', sx, by + P * 6);
+
+        this.pendingFloatingTexts.push({
+            x: sx,
+            y: y - P * 11,
+            text: '🎉 JAWOLL! ZIEH DURCH INS ZIEL!',
+            color: '#ffd166'
+        });
+    }
+
+    private drawDynamicHikers(
+        ctx: CanvasRenderingContext2D,
+        screenWidth: number,
+        rawBaseHeight: number,
+        playerScreenX: number,
+        nightFactor: number,
+        soundManager?: SoundManager,
+        player?: Player
+    ) {
+        const HP = 6;
+
+        for (const npc of this.hikerNpcs) {
+            const px = Math.round(npc.worldX - this.offset);
+            if (px < -240 || px > screenWidth + 240) continue;
+
+            const groundY = this.getPixelHeightAt(npc.worldX, rawBaseHeight);
+            const signedDx = px - playerScreenX;
+            const absDist = Math.abs(signedDx);
+            const isEventNpc = npc.needType !== 'NONE';
+
+            if (isEventNpc && absDist < 210 && !npc.greetedSoundPlayed) {
+                npc.greetedSoundPlayed = true;
+                if (soundManager) {
+                    soundManager.playHikerGreeting(Math.max(-0.8, Math.min(0.8, signedDx / 250)));
+                }
+            }
+
+            const legOffsetPx = npc.isResting ? 0 : Math.round(Math.sin(npc.stepPhase) * 6);
+            const bob = (!npc.isResting && Math.abs(Math.sin(npc.stepPhase)) > 0.65) ? 3 : 0;
+            const py = groundY - bob;
+
+            if (npc.isResting) {
+                ctx.fillStyle = '#4a3525';
+                ctx.fillRect(px - HP * 2, groundY - HP * 2, HP * 4, HP * 2);
+            }
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.fillRect(px - HP * 2, groundY, HP * 5, HP);
+
+            ctx.fillStyle = '#1e2923';
+            ctx.fillRect(px - legOffsetPx, py - HP * 3, HP, HP * 2);
+            ctx.fillStyle = '#3d271d';
+            ctx.fillRect(px - legOffsetPx, py - HP, HP * 2, HP);
+
+            ctx.fillStyle = npc.packCol;
+            ctx.fillRect(px - HP * 3, py - HP * 8, HP * 2, HP * 5);
+            ctx.fillStyle = npc.jacketCol;
+            ctx.fillRect(px - HP, py - HP * 8, HP * 3, HP * 5);
+
+            ctx.fillStyle = '#293830';
+            ctx.fillRect(px + legOffsetPx, py - HP * 3, HP, HP * 2);
+            ctx.fillStyle = '#5c3d28';
+            ctx.fillRect(px + legOffsetPx, py - HP, HP * 2, HP);
+
+            ctx.fillStyle = npc.skinCol;
+            ctx.fillRect(px - HP, py - HP * 10, HP * 2, HP * 2);
+
+            ctx.fillStyle = npc.hatCol;
+            if (npc.hairStyle === 'PONYTAIL') {
+                ctx.fillRect(px - HP, py - HP * 11, HP * 2, HP);
+                ctx.fillRect(px - HP * 2, py - HP * 10, HP, HP * 2);
+            } else if (npc.hairStyle === 'BUN') {
+                ctx.fillRect(px - HP, py - HP * 11, HP * 2, HP);
+                ctx.fillRect(px - HP * 2, py - HP * 12, HP * 2, HP * 2);
+            } else if (npc.hairStyle === 'BRAIDS') {
+                ctx.fillRect(px - HP, py - HP * 11, HP * 2, HP);
+                ctx.fillRect(px - HP * 2, py - HP * 10, HP, HP * 3);
+            } else if (npc.hairStyle === 'HIJAB') {
+                ctx.fillRect(px - HP * 2, py - HP * 11, HP * 3, HP);
+                ctx.fillRect(px - HP * 2, py - HP * 10, HP, HP * 3);
+            } else {
+                ctx.fillRect(px - HP, py - HP * 11, HP * 3, HP);
+            }
+
+            if (isEventNpc && !npc.interacted && Math.floor(Date.now() / 250) % 2 === 0) {
+                ctx.fillStyle = npc.jacketCol;
+                ctx.fillRect(px + HP, py - HP * 10, HP, HP * 3);
+            } else {
+                const poleX = px + HP * 2 - Math.round(legOffsetPx * 0.5);
+                ctx.fillStyle = '#b0bec5';
+                ctx.fillRect(poleX, py - HP * 7, 3, HP * 7);
+            }
+
+            if (nightFactor > 0.2) {
+                ctx.fillStyle = '#fff3b0';
+                ctx.fillRect(px + HP, py - HP * 10, HP, HP);
+                const grad = ctx.createLinearGradient(px + HP, py - HP * 9, px + HP * 18, py);
+                grad.addColorStop(0, `rgba(255, 240, 170, ${0.28 * nightFactor})`);
+                grad.addColorStop(1, 'rgba(255, 240, 170, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(px + HP * 2, py - HP * 10);
+                ctx.lineTo(px + HP * 18, py - HP * 13);
+                ctx.lineTo(px + HP * 18, py + HP * 2);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            if (!isEventNpc) {
+                if (npc.shortMutter && absDist < 90) {
+                    this.pendingFloatingTexts.push({
+                        x: px,
+                        y: groundY - HP * 14,
+                        text: npc.shortMutter,
+                        color: '#ffffff'
+                    });
+                }
+                continue;
+            }
+
+            if (absDist >= 220 && !npc.interacted) {
+                const bounce = Math.floor(Math.sin(Date.now() / 180) * 3);
+                this.pendingFloatingTexts.push({
+                    x: px,
+                    y: groundY - HP * 14 + bounce,
+                    text: `❗ ${npc.shortCallout}`,
+                    color: '#ffd166'
+                });
+            } else if (absDist < 220) {
+                this.queueNpcCard(npc, px, groundY - HP * 14, absDist, player);
+            }
+        }
+    }
+
+    private queueNpcCard(npc: HikerNPC, px: number, anchorY: number, absDist: number, player?: Player) {
+        const iconType =
+            npc.needType === 'NEED_PLASTER' ? 'PLASTER' :
+                npc.needType === 'NEED_SNACK' ? 'SNACK' : 'WATER';
+
+        if (npc.interacted) {
+            this.pendingCards.push({
+                anchorX: px,
+                anchorY,
+                distToPlayer: absDist,
+                iconType,
+                borderCol: '#8cb369',
+                line1Text: '✓ DANKE FÜR DEINE HILFE!',
+                line1Col: '#a3d977',
+                line2Text: npc.thankYouText,
+                line2Col: '#ffffff'
+            });
+            return;
+        }
+
+        const wpShort = this.getCompactWaypointInfo();
+        let line1Text = '';
+        let line1Col = '#ffffff';
+        let line2Text = '';
+        let line2Col = '#a3d977';
+        let borderCol = '#ffd166';
+
+        if (player) {
+            if (npc.needType === 'NEED_PLASTER') {
+                const c = player.plasterCharges;
+                line1Text = c > 0 ? '[LEERTASTE] 1X PFLASTER GEBEN' : 'KEIN PFLASTER ÜBRIG (0/2)';
+                line1Col = c > 0 ? '#ffffff' : '#ff6b5b';
+                borderCol = c === 1 ? '#ff6b5b' : (c > 1 ? '#ffd166' : '#6b4c30');
+                line2Text = c <= 0
+                    ? `Vorrat leer (${wpShort})`
+                    : (c === 1
+                        ? `⚠️ DEIN LETZTES! (${wpShort}) ➔ +6% MAX & FLOW`
+                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +6% MAX & FLOW`);
+                line2Col = c <= 1 ? '#ff6b5b' : '#a3d977';
+            } else if (npc.needType === 'NEED_SNACK') {
+                const c = player.snackCharges;
+                line1Text = c > 0 ? '[LEERTASTE] 1X RIEGEL TEILEN' : 'KEIN RIEGEL ÜBRIG (0/3)';
+                line1Col = c > 0 ? '#ffffff' : '#ff6b5b';
+                borderCol = c === 1 ? '#ff6b5b' : (c > 1 ? '#ffd166' : '#6b4c30');
+                line2Text = c <= 0
+                    ? `Vorrat leer (${wpShort})`
+                    : (c === 1
+                        ? `⚠️ DEIN LETZTER! (${wpShort}) ➔ +5% MAX & FLOW`
+                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +5% MAX & FLOW`);
+                line2Col = c <= 1 ? '#ff6b5b' : '#a3d977';
+            } else if (npc.needType === 'NEED_WATER') {
+                const c = player.waterCharges;
+                line1Text = c > 0 ? '[LEERTASTE] 1X WASSER TEILEN' : 'FLASCHE SELBST LEER (0/3)';
+                line1Col = c > 0 ? '#ffffff' : '#ff6b5b';
+                borderCol = c === 1 ? '#ff6b5b' : (c > 1 ? '#7cd1ff' : '#6b4c30');
+                line2Text = c <= 0
+                    ? `Vorrat leer (${wpShort})`
+                    : (c === 1
+                        ? `⚠️ LETZTER SCHLUCK! (${wpShort}) ➔ +4% MAX & FLOW`
+                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`);
+                line2Col = c <= 1 ? '#ff6b5b' : '#7cd1ff';
+            }
+        }
+
+        this.pendingCards.push({
+            anchorX: px,
+            anchorY,
+            distToPlayer: absDist,
+            iconType,
+            borderCol,
+            line1Text,
+            line1Col,
+            line2Text,
+            line2Col
+        });
+    }
+
+    private drawBustlingVP(
+        ctx: CanvasRenderingContext2D,
+        centerWx: number,
+        sx: number,
+        y: number,
+        km: number,
+        vpNum: number,
+        P: number,
+        rawBaseHeight: number,
+        nightFactor: number
+    ) {
+        const now = Date.now();
+        const animStep = Math.floor(now / 260) % 2;
+
+        const leftBenchWx = centerWx - P * 24;
+        const leftBenchSx = sx - P * 24;
+        const leftY = this.getPixelHeightAt(leftBenchWx, rawBaseHeight);
+
+        ctx.fillStyle = '#b0bec5';
+        ctx.fillRect(leftBenchSx - P * 5, leftY - P * 6, 3, P * 6);
+        ctx.fillRect(leftBenchSx - P * 4, leftY - P * 6, 3, P * 6);
+        ctx.fillStyle = '#8c4227';
+        ctx.fillRect(leftBenchSx - P * 3, leftY - P * 3, P * 2, P * 3);
+
+        ctx.fillStyle = '#4a3525';
+        ctx.fillRect(leftBenchSx, leftY - P * 2, P * 11, P);
+        ctx.fillRect(leftBenchSx + P, leftY - P, P, P);
+        ctx.fillRect(leftBenchSx + P * 9, leftY - P, P, P);
+
+        ctx.fillStyle = '#3d6b8c';
+        ctx.fillRect(leftBenchSx + P * 2, leftY - P * 6, P * 2, P * 4);
+        ctx.fillStyle = '#5c3828';
+        ctx.fillRect(leftBenchSx + P * 2, leftY - P * 8, P * 2, P * 2);
+        ctx.fillStyle = '#1a1412';
+        ctx.fillRect(leftBenchSx + P * 2, leftY - P * 9, P * 2, P);
+        ctx.fillStyle = '#e09f3e';
+        ctx.fillRect(leftBenchSx + P * 4, leftY - P * 6 - animStep * 2, P, P);
+
+        ctx.fillStyle = '#7a4b6e';
+        ctx.fillRect(leftBenchSx + P * 7, leftY - P * 5, P * 2, P * 3);
+        ctx.fillStyle = '#c68642';
+        ctx.fillRect(leftBenchSx + P * 8, leftY - P * 7 + animStep * 2, P * 2, P * 2);
+        ctx.fillStyle = '#2b1b12';
+        ctx.fillRect(leftBenchSx + P * 7, leftY - P * 7, P, P * 2);
+
+        ctx.fillStyle = '#1f4e70';
+        ctx.fillRect(sx - P * 13, y - P * 4, P * 3, P * 4);
+        ctx.fillStyle = '#4da6ff';
+        ctx.fillRect(sx - P * 13, y - P * 6, P * 2, P * 2);
+
+        ctx.fillStyle = '#4a3525';
+        ctx.fillRect(sx - P * 10, y - P * 18, P * 2, P * 18);
+        ctx.fillRect(sx + P * 9, y - P * 18, P * 2, P * 18);
+
+        const bx = sx - P * 12;
+        const by = y - P * 22;
+        const bw = P * 24;
+        const bh = P * 12;
+
+        ctx.fillStyle = '#1c1510';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = '#070b09';
+        ctx.fillRect(bx + P * 2, by + P * 5, P * 20, P * 6);
+
+        for (let wx = bx + P; wx < bx + bw - P * 2; wx += P * 3) {
+            ctx.fillStyle = (wx % 2 === 0) ? '#e09f3e' : '#8cb369';
+            ctx.fillRect(wx, by + P * 4, P * 2, P);
+        }
+
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(sx - P * 8, y - P * 11, P, P * 2);
+        ctx.fillRect(sx + P * 8, y - P * 11, P, P * 2);
+        if (nightFactor > 0.15) {
+            ctx.fillStyle = `rgba(255, 215, 110, ${0.22 * nightFactor})`;
+            ctx.fillRect(sx - P * 14, y - P * 16, P * 28, P * 16);
+        }
+
+        const helperX = sx - P * 2 + animStep * 4;
+        ctx.fillStyle = '#d94136';
+        ctx.fillRect(helperX, y - P * 7, P * 2, P * 4);
+        ctx.fillStyle = '#8d5524';
+        ctx.fillRect(helperX, y - P * 9, P * 2, P * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(helperX, y - P * 10, P * 2, P);
+
+        ctx.fillStyle = '#5c4028';
+        ctx.fillRect(sx - P * 9, y - P * 3, P * 19, P * 3);
+
+        ctx.fillStyle = '#d67438';
+        ctx.fillRect(sx - P * 5, y - P * 6, P * 3, P * 3);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.fillRect(sx - P * 4, y - P * 8 - animStep * P, P, P);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(sx + P * 2, y - P * 4, P * 3, P);
+
+        const medWx = centerWx + P * 18;
+        const medSx = sx + P * 18;
+        const medY = this.getPixelHeightAt(medWx, rawBaseHeight);
+
+        ctx.fillStyle = '#cbd9de';
+        ctx.fillRect(medSx - P * 5, medY - P * 12, P * 10, P * 4);
+        ctx.fillStyle = '#2b343b';
+        ctx.fillRect(medSx - P * 4, medY - P * 8, P * 8, P * 8);
+        ctx.fillStyle = '#e65c4f';
+        ctx.fillRect(medSx - P, medY - P * 11, P * 2, P * 2);
+
+        const stretchBob = animStep * 3;
+        ctx.fillStyle = '#3b7a57';
+        ctx.fillRect(medSx + P * 6, medY - P * 6 + stretchBob, P * 2, P * 4);
+        ctx.fillStyle = '#3b2219';
+        ctx.fillRect(medSx + P * 6, medY - P * 8 + stretchBob, P * 2, P * 2);
+        ctx.fillStyle = '#293830';
+        ctx.fillRect(medSx + P * 6, medY - P * 2, P, P * 2);
+        ctx.fillRect(medSx + P * 8, medY - P * 2, P, P * 2);
+
+        const walkOffset1 = Math.round(Math.sin(now / 650) * P * 4);
+        const w1X = sx - P * 2 + walkOffset1;
+        const w1Leg = Math.round(Math.sin(now / 140) * 4);
+        ctx.fillStyle = '#1e2923';
+        ctx.fillRect(w1X - w1Leg, y - P * 2, 5, P * 2);
+        ctx.fillRect(w1X + w1Leg, y - P * 2, 5, P * 2);
+        ctx.fillStyle = '#c85a32';
+        ctx.fillRect(w1X - 4, y - P * 6, P * 2, P * 4);
+        ctx.fillStyle = '#f2ccb0';
+        ctx.fillRect(w1X - 4, y - P * 8, P * 2, P * 2);
+
+        const walkOffset2 = Math.round(Math.cos(now / 520) * P * 3);
+        const w2X = sx + P * 10 + walkOffset2;
+        const w2Y = this.getPixelHeightAt(centerWx + P * 10 + walkOffset2, rawBaseHeight);
+        ctx.fillStyle = '#b8862d';
+        ctx.fillRect(w2X, w2Y - P * 6, P * 2, P * 4);
+        ctx.fillStyle = '#5c3828';
+        ctx.fillRect(w2X, w2Y - P * 8, P * 2, P * 2);
+        ctx.fillStyle = '#7a4b6e';
+        ctx.fillRect(w2X - 3, w2Y - P * 9, P * 2 + 4, P);
+        ctx.fillStyle = '#1e2923';
+        ctx.fillRect(w2X, w2Y - P * 2, P * 2, P * 2);
+
+        const vpChatter = [
+            '🍲 HEISSE BRÜHE!',
+            '🩹 FÜSSE TAPEN!',
+            '💧 FLASCHEN FÜLLEN!',
+            '🔥 STARKE STIMMUNG!'
+        ];
+        const chatIdx = Math.floor(now / 2400) % vpChatter.length;
+        this.pendingFloatingTexts.push({
+            x: sx,
+            y: y - P * 13,
+            text: vpChatter[chatIdx],
+            color: '#a3d977'
+        });
+
+        const label = `VP ${vpNum} (${km} KM)`;
+        ctx.fillStyle = '#090d0b';
+        ctx.fillRect(sx - P * 10, by - P * 5, P * 20, P * 5);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(sx - P * 10, by - P * 5, P * 20, 4);
+
+        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText(label, sx, by - P - 2);
+    }
+
+    private drawFleeingWildlife(
+        ctx: CanvasRenderingContext2D,
+        baseWorldX: number,
+        rawBaseHeight: number,
+        P: number,
+        signedDx: number,
+        sector: number,
+        dtScale: number,
+        soundManager?: SoundManager
+    ) {
+        let state = this.wildlifeStates.get(sector);
+        if (!state) {
+            const sRoll = this.hash(sector * 13.7);
+            const species = this.level >= 25 && sRoll > 0.5 ? 'IBEX' : (sRoll < 0.45 ? 'RABBIT' : 'DEER');
+            state = { fleeOffset: 0, isFleeing: false, species };
+            this.wildlifeStates.set(sector, state);
+        }
+
+        if (signedDx < 145 && signedDx > -60 && !state.isFleeing) {
+            state.isFleeing = true;
+            if (soundManager) {
+                soundManager.playLeafRustle(0.35);
+            }
+        }
+
+        if (state.isFleeing && state.fleeOffset < 950) {
+            const speed = state.species === 'RABBIT' ? 4.2 : 5.0;
+            state.fleeOffset += speed * dtScale;
+        }
+
+        const currentAnimalWorldX = baseWorldX + state.fleeOffset;
+        const sx = Math.round(currentAnimalWorldX - this.offset);
+        const groundY = this.getPixelHeightAt(currentAnimalWorldX, rawBaseHeight);
+
+        const jumpArc = state.isFleeing ? Math.floor(Math.abs(Math.sin(state.fleeOffset * 0.055)) * P * 2.2) : 0;
+        const y = groundY - jumpArc;
+        const legAnim = state.isFleeing ? (Math.sin(state.fleeOffset * 0.12) > 0 ? P : -P) : 0;
+        const isAlert = !state.isFleeing && signedDx < 270;
+
+        if (state.species === 'RABBIT') {
+            const furCol = this.level >= 35 ? '#dceef2' : '#9c7350';
+            const earCol = this.level >= 35 ? '#9cb0c2' : '#5c3d28';
+
+            ctx.fillStyle = earCol;
+            ctx.fillRect(sx - P + legAnim, y - P, P, P);
+            ctx.fillRect(sx + P - legAnim, y - P, P, P);
+
+            ctx.fillStyle = furCol;
+            ctx.fillRect(sx - P, y - P * 2, P * 3, P);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(state.isFleeing ? sx - P * 2 : sx + P * 2, y - P * 2, P, P);
+
+            const headX = state.isFleeing ? sx + P * 2 : (isAlert ? sx - P : sx - P * 2);
+            const headY = (state.isFleeing || isAlert) ? y - P * 3 : y - P * 2;
+            ctx.fillStyle = furCol;
+            ctx.fillRect(headX, headY, P, P);
+            ctx.fillStyle = earCol;
+            ctx.fillRect(headX, headY - P * 2, P, P * 2);
+        } else {
+            const bodyCol = state.species === 'IBEX' ? '#6e655f' : '#8c583a';
+
+            ctx.fillStyle = '#3d271d';
+            ctx.fillRect(sx - P * 2 - legAnim, y - P * 3, P, P * 3);
+            ctx.fillRect(sx + P + legAnim, y - P * 3, P, P * 3);
+
+            ctx.fillStyle = bodyCol;
+            ctx.fillRect(sx - P * 2, y - P * 5, P * 4, P * 2);
+            ctx.fillStyle = '#f2e8cf';
+            ctx.fillRect(state.isFleeing ? sx - P * 3 : sx + P * 2, y - P * 5, P, P);
+
+            if (state.isFleeing) {
+                ctx.fillStyle = bodyCol;
+                ctx.fillRect(sx + P * 2, y - P * 7, P, P * 3);
+                ctx.fillRect(sx + P * 2, y - P * 8, P * 2, P * 2);
+                if (state.species === 'IBEX') {
+                    ctx.fillStyle = '#cbd9de';
+                    ctx.fillRect(sx, y - P * 10, P * 2, P * 2);
+                } else {
+                    ctx.fillStyle = '#5c3824';
+                    ctx.fillRect(sx + P * 2, y - P * 9, P, P);
+                }
+            } else if (isAlert) {
+                ctx.fillStyle = bodyCol;
+                ctx.fillRect(sx - P * 2, y - P * 8, P, P * 3);
+                ctx.fillRect(sx - P * 3, y - P * 9, P * 2, P * 2);
+                if (state.species === 'IBEX') {
+                    ctx.fillStyle = '#cbd9de';
+                    ctx.fillRect(sx - P, y - P * 11, P * 2, P * 2);
+                } else {
+                    ctx.fillStyle = '#5c3824';
+                    ctx.fillRect(sx - P * 2, y - P * 10, P, P);
+                }
+            } else {
+                ctx.fillStyle = bodyCol;
+                ctx.fillRect(sx - P * 4, y - P * 4, P * 2, P * 2);
+            }
+        }
+    }
+
+    private drawSpringFountain(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, absDist: number, sector: number) {
+        const collected = this.collectedSpots.has(sector);
+        // Überdachter Alpen-Holzbrunnen
+        ctx.fillStyle = '#4a3525';
+        ctx.fillRect(sx - P * 4, y - P * 3, P * 8, P * 3);
+        ctx.fillStyle = '#225d6e';
+        ctx.fillRect(sx - P * 3, y - P * 3, P * 6, P);
+
+        ctx.fillStyle = '#5c4028';
+        ctx.fillRect(sx - P * 4, y - P * 9, P * 2, P * 9);
+        // Kleines Schindeldach über dem Brunnen
+        ctx.fillStyle = '#3d271d';
+        ctx.fillRect(sx - P * 6, y - P * 10, P * 7, P * 2);
+
+        ctx.fillStyle = '#8fa6b8';
+        ctx.fillRect(sx - P * 2, y - P * 6, P * 2, P);
+
+        ctx.fillStyle = '#7cd1ff';
+        ctx.fillRect(sx - P, y - P * 5, P, P * 3);
+
+        if (absDist < 190) {
+            this.pendingCards.push({
+                anchorX: sx,
+                anchorY: y - P * 11,
+                distToPlayer: absDist,
+                iconType: 'SPRING',
+                borderCol: collected ? '#8cb369' : '#7cd1ff',
+                line1Text: collected ? '✓ BERGQUELLE GENUTZT!' : '[LEERTASTE] BERGQUELLE',
+                line1Col: '#ffffff',
+                line2Text: '+8% KRAFT  •  +1 WASSERFLASCHE',
+                line2Col: collected ? '#a3d977' : '#7cd1ff'
+            });
+        }
+    }
+
+    private drawSummitVista(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, absDist: number, sector: number) {
+        const collected = this.collectedSpots.has(sector);
+
+        // Panorama-Holzbank neben dem Gipfelkreuz
+        ctx.fillStyle = '#4a3525';
+        ctx.fillRect(sx - P * 9, y - P * 2, P * 4, P);
+        ctx.fillRect(sx - P * 9, y - P, P, P);
+        ctx.fillRect(sx - P * 6, y - P, P, P);
+
+        ctx.fillStyle = '#34444f';
+        ctx.fillRect(sx - P * 3, y - P * 3, P * 6, P * 3);
+        ctx.fillStyle = '#5c4028';
+        ctx.fillRect(sx - P, y - P * 14, P * 2, P * 11);
+        ctx.fillRect(sx - P * 4, y - P * 11, P * 8, P * 2);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(sx - P, y - P * 11, P * 2, P * 2);
+
+        if (absDist < 190) {
+            this.pendingCards.push({
+                anchorX: sx,
+                anchorY: y - P * 15,
+                distToPlayer: absDist,
+                iconType: 'SUMMIT',
+                borderCol: '#ffd166',
+                line1Text: collected ? '★ GIPFEL-FLOW AKTIV!' : '[LEERTASTE] GIPFELKREUZ',
+                line1Col: '#ffd166',
+                line2Text: '+7% KRAFT  •  1.0 KM SPAR-MODUS',
+                line2Col: '#a3d977'
+            });
+        }
+    }
+
+    private drawMountainLake(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, absDist: number, sector: number) {
+        const collected = this.collectedSpots.has(sector);
+        const anim = Math.floor(Date.now() / 350) % 3;
+        const lakeW = P * 32;
+        const startX = sx - P * 16;
+
+        ctx.fillStyle = '#2d4f38';
+        for (let rx = startX + P * 2; rx < startX + lakeW - P * 2; rx += P * 3) {
+            const reedH = (3 + (rx % 3)) * P;
+            ctx.fillRect(rx, y - reedH, P, reedH);
+        }
+
+        ctx.fillStyle = '#153c4d';
+        ctx.fillRect(startX, y, lakeW, P * 6);
+        ctx.fillStyle = '#225d6e';
+        ctx.fillRect(startX + P * 2, y + P, lakeW - P * 4, P * 4);
+
+        ctx.fillStyle = '#7cd1e6';
+        for (let wx = startX + P * (3 + anim); wx < startX + lakeW - P * 4; wx += P * 6) {
+            ctx.fillRect(wx, y + P * 2, P * 3, P);
+        }
+
+        ctx.fillStyle = '#4a3525';
+        ctx.fillRect(startX - P * 2, y - P, lakeW + P * 4, P * 2);
+        ctx.fillStyle = '#291d17';
+        for (let px = startX; px <= startX + lakeW; px += P * 6) {
+            ctx.fillRect(px, y - P * 4, P, P * 6);
+        }
+
+        if (absDist < 190) {
+            this.pendingCards.push({
+                anchorX: sx,
+                anchorY: y - P * 8,
+                distToPlayer: absDist,
+                iconType: 'LAKE',
+                borderCol: collected ? '#8cb369' : '#7cd1ff',
+                line1Text: collected ? '★ SEE-FRISCHE AKTIV!' : '[LEERTASTE] BERGSEE-RAST',
+                line1Col: '#ffffff',
+                line2Text: '+7% KRAFT  •  0.9 KM FLOW-BOOST',
+                line2Col: collected ? '#a3d977' : '#7cd1ff'
+            });
+        }
+    }
+
+    private drawDeciduousTree(ctx: CanvasRenderingContext2D, sx: number, y: number, seed: number) {
+        const P = this.PIXEL;
+        const size = 1 + Math.floor(this.hash(seed * 2.1) * 2);
+        const trunkH = (5 + size * 3) * P;
+
+        ctx.fillStyle = '#2b1e16';
+        ctx.fillRect(sx - P, y - trunkH, P * (1 + size), trunkH + P * 2);
+        ctx.fillStyle = '#3d2b20';
+        ctx.fillRect(sx - P, y - trunkH, P, trunkH);
+
+        const crownY = y - trunkH;
+        const r = (4 + size * 2);
+
+        ctx.fillStyle = '#142b1d';
+        ctx.fillRect(sx - r * P, crownY - P * 3, (r * 2 + 1) * P, P * 5);
+        ctx.fillStyle = '#24472c';
+        ctx.fillRect(sx - (r - 1) * P, crownY - P * 7, (r * 2 - 1) * P, P * 6);
+        ctx.fillStyle = (seed % 5 === 0) ? '#6e8c42' : '#38663a';
+        ctx.fillRect(sx - (r - 2) * P, crownY - P * 9, (r * 2 - 3) * P, P * 4);
+    }
+
+    private drawBirchTree(ctx: CanvasRenderingContext2D, sx: number, y: number, seed: number) {
+        const P = this.PIXEL;
+        const trunkH = (8 + Math.floor(this.hash(seed * 4.3) * 4)) * P;
+
+        ctx.fillStyle = '#d8dfd6';
+        ctx.fillRect(sx, y - trunkH, P, trunkH + P);
+        ctx.fillStyle = '#222624';
+        for (let ty = y - trunkH + P * 2; ty < y; ty += P * 3) {
+            ctx.fillRect(sx, ty, P, P);
+        }
+
+        const crownCol = (seed % 3 === 0) ? '#7ea856' : '#4b7d49';
+        ctx.fillStyle = '#284a2c';
+        ctx.fillRect(sx - P * 3, y - trunkH - P * 2, P * 7, P * 5);
+        ctx.fillStyle = crownCol;
+        ctx.fillRect(sx - P * 2, y - trunkH - P * 5, P * 5, P * 5);
+        ctx.fillRect(sx - P, y - trunkH - P * 7, P * 3, P * 2);
+    }
+
+    private drawGiantConifer(ctx: CanvasRenderingContext2D, sx: number, y: number, seed: number) {
+        const P = this.PIXEL;
+        const treeType = this.hash(seed * 3.1);
+        const levels = 6 + Math.floor(treeType * 5);
+
+        ctx.fillStyle = '#241914';
+        ctx.fillRect(sx, y - P * 5, P * 2, P * 6);
+
+        for (let i = 0; i < levels; i++) {
+            const widthBlocks = Math.max(1, Math.ceil((levels - i) * 0.72));
+            const layerY = y - (P * 4) - (i * P * 2);
+            const jitter = (this.hash(seed + i) > 0.7) ? P : 0;
+
+            ctx.fillStyle = i % 2 === 0 ? '#11241a' : '#1c3829';
+            ctx.fillRect(sx - (widthBlocks * P) + jitter, layerY, (widthBlocks * 2 + 2) * P, P * 2);
+
+            if (this.biome.hasSnowCaps && i >= levels - 2) {
+                ctx.fillStyle = '#cde0e6';
+                ctx.fillRect(sx - (widthBlocks * P) + jitter, layerY, (widthBlocks * 2) * P, P);
+            }
+        }
+    }
+
+    private drawWideRiver(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, canvasHeight: number) {
+        const anim = Math.floor(Date.now() / 140) % 4;
+        const riverW = P * 14;
+        const rx = sx - P * 7;
+
+        ctx.fillStyle = '#173752';
+        ctx.fillRect(rx, y, riverW, canvasHeight - y);
+
+        ctx.fillStyle = '#68b5e8';
+        for (let wy = y + P * (1 + anim); wy < canvasHeight; wy += P * 5) {
+            ctx.fillRect(sx - P * 4, wy, P * 2, P * 2);
+            ctx.fillRect(sx + P * 2, wy + P * 2, P * 2, P * 2);
+        }
+
+        ctx.fillStyle = '#4a3525';
+        ctx.fillRect(rx - P * 2, y - P, riverW + P * 4, P * 2);
+        ctx.fillStyle = '#6b4c30';
+        ctx.fillRect(rx - P, y - P * 5, riverW + P * 2, P);
+        for (let px = rx; px <= rx + riverW; px += P * 4) {
+            ctx.fillStyle = '#291d17';
+            ctx.fillRect(px, y - P * 5, P, P * 5);
+        }
+    }
+
+    private drawStreamWithBridge(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, canvasHeight: number) {
+        const anim = Math.floor(Date.now() / 180) % 3;
+
+        ctx.fillStyle = '#18242b';
+        ctx.fillRect(sx - P * 5, y, P * 10, P * 5);
+        ctx.fillStyle = '#1f4e70';
+        ctx.fillRect(sx - P * 3, y + P, P * 6, canvasHeight - y);
+
+        ctx.fillStyle = '#68b5e8';
+        for (let wy = y + P * (1 + anim); wy < canvasHeight; wy += P * 4) {
+            ctx.fillRect(sx - P * 2, wy, P * 2, P);
+        }
+
+        ctx.fillStyle = '#4a3525';
+        ctx.fillRect(sx - P * 6, y - P, P * 12, P * 2);
+        ctx.fillStyle = '#291d17';
+        ctx.fillRect(sx - P * 5, y - P * 5, P, P * 5);
+        ctx.fillRect(sx + P * 4, y - P * 5, P, P * 5);
+        ctx.fillStyle = '#6b4c30';
+        ctx.fillRect(sx - P * 5, y - P * 5, P * 10, P);
+    }
+
+    private drawCliffWaterfall(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, canvasHeight: number) {
+        const anim = Math.floor(Date.now() / 120) % 4;
+
+        ctx.fillStyle = '#141c24';
+        ctx.fillRect(sx - P * 8, y - P * 18, P * 16, P * 18);
+        ctx.fillStyle = '#1f2b36';
+        ctx.fillRect(sx - P * 6, y - P * 22, P * 12, P * 22);
+
+        ctx.fillStyle = '#1c4966';
+        ctx.fillRect(sx - P * 2, y - P * 21, P * 5, canvasHeight - (y - P * 21));
+
+        ctx.fillStyle = '#7cd1ff';
+        for (let wy = y - P * 20 + (anim * P); wy < canvasHeight; wy += P * 4) {
+            ctx.fillRect(sx - P, wy, P * 2, P * 2);
+        }
+
+        ctx.fillStyle = '#dcf2ff';
+        ctx.fillRect(sx - P * 3, y - P * 2, P * 7, P * 2);
+        ctx.fillStyle = '#4a3525';
+        ctx.fillRect(sx - P * 6, y - P, P * 13, P * 2);
+    }
+
+    private drawRustlingBush(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, signedDx: number, sector: number, soundManager?: SoundManager) {
+        const isNear = Math.abs(signedDx) < 170;
+
+        if (isNear && !this.triggeredSpots.has(sector)) {
+            this.triggeredSpots.add(sector);
+            if (soundManager) {
+                const pan = Math.max(-0.9, Math.min(0.9, signedDx / 250));
+                soundManager.playLeafRustle(pan);
+            }
+        }
+
+        ctx.fillStyle = '#15291c';
+        ctx.fillRect(sx - P * 3, y - P * 3, P * 7, P * 3);
+        ctx.fillStyle = '#284731';
+        ctx.fillRect(sx - P * 2, y - P * 5, P * 5, P * 3);
+        ctx.fillStyle = '#b3423b';
+        ctx.fillRect(sx - P, y - P * 4, P, P);
+        ctx.fillRect(sx + P * 2, y - P * 2, P, P);
+
+        if (isNear) {
+            const mouseOffset = Math.floor((170 - signedDx) * 0.35);
+            if (mouseOffset > 0 && mouseOffset < 180) {
+                ctx.fillStyle = '#6b4c30';
+                ctx.fillRect(sx + P * 3 + mouseOffset, y - P, P * 2, P);
+                ctx.fillStyle = '#3d2b22';
+                ctx.fillRect(sx + P * 2 + mouseOffset, y - P, P, P);
+            }
+        }
+    }
+
+    private drawAlpineFeature(ctx: CanvasRenderingContext2D, sx: number, y: number, seed: number) {
+        const P = this.PIXEL;
+        const type = this.hash(seed * 5.7);
+
+        if (type < 0.35) {
+            ctx.fillStyle = '#4a5661';
+            ctx.fillRect(sx - P * 2, y - P * 2, P * 5, P * 2);
+            ctx.fillStyle = '#6c7d8c';
+            ctx.fillRect(sx - P, y - P * 4, P * 3, P * 2);
+            ctx.fillStyle = '#9cb0c2';
+            ctx.fillRect(sx, y - P * 6, P, P * 2);
+            ctx.fillStyle = '#d94136';
+            ctx.fillRect(sx - P, y - P * 3, P * 2, P);
+        } else {
+            const hBlocks = 4 + Math.floor(type * 6);
+            for (let i = 0; i < hBlocks; i++) {
+                const wBlocks = Math.max(1, Math.ceil((hBlocks - i) * 0.6));
+                ctx.fillStyle = i % 2 === 0 ? '#243038' : '#34444f';
+                ctx.fillRect(sx - wBlocks * P, y - (i + 1) * P, (wBlocks * 2 + 1) * P, P);
+                if (this.biome.hasSnowCaps && i === hBlocks - 1) {
+                    ctx.fillStyle = '#dceef2';
+                    ctx.fillRect(sx - P, y - (i + 1) * P, P * 2, P);
+                }
+            }
+        }
+    }
+
+    private drawStandardKmSign(ctx: CanvasRenderingContext2D, sx: number, y: number, km: number, P: number) {
+        ctx.fillStyle = '#291d17';
+        ctx.fillRect(sx - P, y - P * 10, P * 2, P * 10);
+
+        const bx = sx - P * 6;
+        const by = y - P * 16;
+        const bw = P * 12;
+        const bh = P * 6;
+
+        ctx.fillStyle = '#090d0b';
+        ctx.fillRect(bx + P, by + P, bw, bh);
+        ctx.fillStyle = '#14110e';
+        ctx.fillRect(bx, by, bw, bh);
+
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(bx, by, bw, 3);
+        ctx.fillRect(bx, by + bh - 3, bw, 3);
+        ctx.fillRect(bx, by, 3, bh);
+        ctx.fillRect(bx + bw - 3, by, 3, bh);
+
+        ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(`${km} KM`, sx, by + P * 4 + 2);
+    }
+}

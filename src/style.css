@@ -1,0 +1,263 @@
+* {
+  box-sizing: border-box;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+body,
+html {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #050807;
+  font-family: ui-monospace, "Cascadia Mono", "Segoe UI Mono", "Liberation Mono", Menlo, Consolas, monospace;
+}
+
+canvas {
+  display: block;
+}
+
+#ui-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10;
+}
+
+.menu-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(6, 9, 7, 0.82);
+  backdrop-filter: blur(3px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: auto;
+}
+
+/* Verwitterte Waldhütten-Holztafel mit gestuften Pixel-Ecken & Moos-Kante */
+.glass-panel {
+  position: relative;
+  background-color: #16120e;
+  /* Subtile horizontale Holzplanken-Struktur */
+  background-image: repeating-linear-gradient(0deg,
+      #16120e 0px,
+      #16120e 12px,
+      #1f1914 12px,
+      #1f1914 16px);
+  border: 6px solid #5c4028;
+  /* Oberer Rand sieht aus wie überwachsenes Moos */
+  border-top: 8px solid #4a6b53;
+  padding: 44px 40px;
+  color: #f2e8cf;
+  width: 580px;
+  text-align: center;
+  /* Harter Pixel-Schatten + innerer Moos-/Rindenrand */
+  box-shadow:
+    12px 12px 0px #050706,
+    inset 0 6px 0px #6b9071,
+    inset 0 0 0 4px #2b2118;
+  /* Abgeknabberte Pixel-Ecken */
+  clip-path: polygon(0 8px, 8px 8px, 8px 0,
+      calc(100% - 8px) 0, calc(100% - 8px) 8px, 100% 8px,
+      100% calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) 100%,
+      8px 100%, 8px calc(100% - 8px), 0 calc(100% - 8px));
+}
+
+.glass-panel h1 {
+  margin-top: 0;
+  margin-bottom: 10px;
+  color: #f2e8cf;
+  font-size: 42px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  text-shadow: 4px 4px 0px #090c0a, -2px -2px 0px #3d5943;
+}
+
+.menu-subtitle {
+  color: #8cb369;
+  font-size: 18px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 28px;
+  text-shadow: 2px 2px 0px #090c0a;
+}
+
+/* Auch allgemeine Absätze im Pause-/Endscreen (wie der Warnhinweis) jetzt groß & hell! */
+.glass-panel p {
+  color: #f2e8cf !important;
+  font-size: 18px !important;
+  font-weight: 700;
+  line-height: 1.5 !important;
+  background: #0e0b09;
+  border: 3px solid #3d2b22;
+  padding: 16px;
+  margin-bottom: 28px !important;
+  text-shadow: 2px 2px 0px #000000;
+}
+
+/* Statistik-Brett */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 28px;
+  background: #0e0b09;
+  border: 4px solid #3d2b22;
+  box-shadow: inset 0 4px 0 #070504;
+  padding: 20px 12px;
+}
+
+.stats-grid div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.stats-grid span {
+  font-size: 15px;
+  color: #d4b86a;
+  font-weight: 900;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  text-shadow: 2px 2px 0px #000;
+}
+
+.stats-grid strong {
+  font-size: 24px;
+  color: #f2e8cf;
+  font-weight: 900;
+  text-shadow: 2px 2px 0px #000;
+}
+
+.xp-container {
+  margin-bottom: 30px;
+  text-align: left;
+}
+
+.xp-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 16px;
+  color: #f2e8cf;
+  font-weight: 900;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  text-shadow: 2px 2px 0px #000;
+}
+
+.xp-bar-bg {
+  width: 100%;
+  height: 22px;
+  background: #0e0b09;
+  border: 4px solid #3d2b22;
+  padding: 3px;
+}
+
+.xp-bar-fill {
+  height: 100%;
+  background: repeating-linear-gradient(90deg,
+      #8cb369 0px,
+      #8cb369 12px,
+      #6b9071 12px,
+      #6b9071 16px);
+}
+
+/* Rustikale Holz- & Moos-Buttons */
+.btn {
+  display: block;
+  width: 100%;
+  padding: 20px 18px;
+  margin-bottom: 16px;
+  background: #243326;
+  border: 4px solid #6b9071;
+  border-bottom-width: 6px;
+  box-shadow: 6px 6px 0px #050706;
+  color: #f2e8cf;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 0px #090c0a;
+  cursor: pointer;
+  transition: transform 0.05s;
+}
+
+.btn:hover:not(:disabled) {
+  background: #3d5943;
+  border-color: #8cb369;
+  color: #ffffff;
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0px #050706;
+}
+
+.btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0px #050706;
+}
+
+.btn:disabled {
+  background: #14110f;
+  border-color: #3d2b22;
+  color: #a39585;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-primary {
+  background: #2b2116;
+  border-color: #e09f3e;
+  color: #ffd166;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #473522;
+  border-color: #ffd166;
+  color: #ffffff;
+}
+
+.menu-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(5, 10, 8, 0.65);
+  /* Dunkler Filter */
+  backdrop-filter: blur(6px);
+  /* Unscharfer Hintergrund */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Der kleine Fortschrittsbalken für XP */
+.xp-bar-bg {
+  width: 100%;
+  height: 6px;
+  background: #1e2d26;
+  border-radius: 3px;
+  margin-top: -15px;
+  margin-bottom: 25px;
+  overflow: hidden;
+}
+
+.xp-bar-fill {
+  height: 100%;
+  background: #00d2ff;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
