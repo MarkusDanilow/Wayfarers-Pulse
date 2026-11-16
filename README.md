@@ -1,110 +1,107 @@
 <div align="center">
 
-# 🥾 TRAILPULS
+# 🥾 WAYFARER’S PULSE
 
-### Pixel, Puls & Blasenpflaster – Die taktische 2D-Weitwander-Simulation
+### Pixels, Pulse & Blister Plasters – The Tactical 2D Thru-Hiking Simulation / Das taktische 2D-Weitwander-Abenteuer
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![HTML5 Canvas](https://img.shields.io/badge/Render-HTML5_Canvas_2D-E34F26?style=for-the-badge&logo=html5&logoColor=white)](#)
 [![Web Audio API](https://img.shields.io/badge/Audio-100%25_Procedural_Synth-8cb369?style=for-the-badge)](#)
-[![Zero Assets](https://img.shields.io/badge/Assets-Zero_External_Files-ffd166?style=for-the-badge)](#)
+[![Zero External Assets](https://img.shields.io/badge/Assets-Zero_External_Resources-ffd166?style=for-the-badge)](#)
+[![Languages](https://img.shields.io/badge/i18n-DE_%7C_EN-7cd1ff?style=for-the-badge)](#)
 
-_„Kilometer 38. Es schüttet aus Kübeln. Dein Puls hämmert bei 174 BPM an einer 18%-Rampe, die Cutoff-Uhr tickt unbarmherzig – und am Wegesrand bittet dich eine erschöpfte mitwandernde Person um dein allerletztes Blasenpflaster...“_
-
-[**🕹️ Jetzt im Browser spielen (Live-Demo)**](#) · [**📖 Spielprinzip**](#-das-spielprinzip) · [**⌨️ Steuerung**](#️-steuerung) · [**🛠️ Lokales Setup**](#-installation--start)
+_„Kilometer 38. Es schüttet aus Kübeln. Dein Puls hämmert bei 174 BPM an einer 18%-Rampe, die Handy-Abzweigung blinkt, die Cutoff-Uhr tickt – und am Wegesrand bittet dich eine erschöpfte mitwandernde Person um dein allerletztes Blasenpflaster…“_
 
 </div>
 
 ---
 
-## 🌲 Über das Spiel
+## 🌲 Über das Spiel / About the Game
 
-**TRAILPULS** ist kein gemütlicher Spaziergang-Klicker, sondern eine atmosphärische, inklusive **2D-Ausdauer- und Ressourcen-Simulation** für alle, die wissen, wie sich brennende Oberschenkel, nasse Socken und das erlösende Gefühl einer heißen Brühe am Verpflegungsposten anfühlen.
+**WAYFARER’S PULSE** ist eine atmosphärische, taktische **2D-Weitwander-, Ausdauer- und Ressourcen-Simulation** im einheitlichen Pixel-Art-Stil – komplett spielbar auf **Deutsch (`DE`) und Englisch (`EN`)**.
 
-Auf deinem Weg über die geschwungene Etappen-Karte von der idyllischen **11-km-Streuobstwiesen-Runde (Level 1)** bis zum hochalpinen **150-km-Gletscher-Monument (Level 100)** kämpfst du nicht gegen Monster, sondern gegen die Topografie, das Wetter, deinen eigenen Laktatwert und mentale Tiefphasen.
+Über **100 handgekurvte Etappen** (von der 12-km-Einsteigertour bis zum 150-km-Gletschermarsch) sowie im **Freien Training** stellst du dich wechselnden Landschaften, unberechenbarem Wetter, deinem Laktatwert, orientierungslosen Abzweigungen und echten Kameradschafts-Dilemmata.
 
-> 💡 **100 % Prozedural (Zero-Asset-Engine):** Kein einziges externes PNG, kein einziges MP3! Jeder Baum, jeder Steinbock, alle vielfältigen Mitwandernden, das Regenprasseln, der räumliche Wasserfall-Sound und das dumpfe Pochen deines Herzschlags werden in Echtzeit per TypeScript, HTML5 Canvas und Web Audio API berechnet.
+> 💡 **100 % Self-Contained / Zero-Asset-Engine:** Keine externen PNGs, keine MP3s, keine externen Webfonts oder CDN-Requests! Terrain, Animationen, Wetter, Tierlaute, Menü-Musik und sogar die **eigene Pixel-Art-TrueType-Schriftart (`TrailPixel`)** werden vollständig im Client generiert.
 
 ---
 
 ## 🔥 Features & Spielmechaniken
 
-### 💓 1. Echte Berg-Biomechanik & Puls-Steuerung
+### 💓 1. Echte Berg-Biomechanik, Puls-Steuerung & Tempo-Prämie
+- **Mausrad / Tastatur als Gangschaltung:** Reguliere deinen Krafteinsatz (`30 %` bis `200 %`) stufenlos per Mausrad oder `↑`/`↓` (`W`/`S`).
+- **Träge Herzfrequenz & Laktatschwelle:** Hoher Einsatz an steilen Anstiegen treibt den Puls über **168 BPM**. Der Bildschirmrand pulsiert im Takt zum Herzschlag, ein Tunnelblick entsteht und deine maximale Ausdauer-Obergrenze (`MAX %`) erodiert doppelt so schnell.
+- **Bergab-Glockenkurve:** Leichtes Gefälle (`-3 %` bis `-9 %`) regeneriert moderat Energie; steile Abstiege (`<= -10 %`, *BREMSEN! / BRAKE!*) belasten Beine und Füße erneut.
+- **Tempo- & Bestzeit-Prämie:** Schneller als das Zeitlimit ins Ziel zu kommen zahlt sich durch eine dynamische **Tempo-Prämie** sowie einen **Bestzeit-Bonus** aus (`Trail-Punkte / TP`).
 
-- **Das Mausrad ist deine Gangschaltung:** Reguliere deinen Krafteinsatz (`30 %` bis `200 %`) stufenlos an jedes Gefälle an.
-- **Träge Herzfrequenz & Laktatschwelle:** Wer mit 100 % Krafteinsatz in einen `+16%`-Anstieg rennt, treibt den Puls über **168 BPM**. Der Bildschirmrand beginnt synchron zum dumpfen _„Lub-Dub“_-Herzschlag rot zu pochen, der Energieverbrauch explodiert und ein schwarzer Tunnelblick verengt deine Sicht.
-- **Die Bergab-Glockenkurve:** Leichtes Gefälle (`-4 %` bis `-7 %`) lässt deine Beine locker rollen und regeneriert Ausdauer. Doch Vorsicht: Ab `-10 %` bis `-15 %` Gefälle kippt die Erholung in harte Bremsarbeit für die Muskulatur!
-- **Muskuläre Grund-Ermüdung (`MAX %`):** Über lange Distanzen verschleißt deine Kraftreserve. Deine maximale Ausdauer-Obergrenze sinkt Kilometer für Kilometer – bis du dir an einem VP eine echte Sanitäts-Rast gönnst.
+### 🗺️ 2. Abwechslungsreiche Landschaften (`5` Themen)
+Jede Etappe besitzt ein eigenes Landschafts-Thema samt passendem Etappen-Namen:
+- 🌲 **Tiefe Wälder & Forst (`FOREST`):** Dichte Tannen, Birken, Laubwälder, Eulen, Spechte und Eichhörnchen.
+- 🌿 **Wiesen- & Almland (`MEADOW`):** Weite offene Grashänge, Weidezäune und Wildblumen-Teppiche.
+- 🏘️ **Dörfer & Fachwerk-Idylle (`VILLAGE`):** Fachwerkhäuser, Schornsteine, beleuchtete Fenster und Dorfpflaster.
+- 🏙️ **Altstadt & Stadt-Etappen (`CITY`):** Stadtskyline im Parallax-Hintergrund, mehrstöckige Gebäude, Ladenmarkisen, Straßenlaternen und Kopfsteinpflaster (mit häufigeren Navi-Abzweigungen).
+- ⛰️ **Alpen & Gletscher (`ALPINE`):** Schroffe Felsgrate, Schneegipfel, Bergseen, Wasserfälle und Steinböcke.
 
-### 🌧️ 2. Dynamisches Bergwetter & Thermoregulation
+### 📱 3. Smartphone-GPX-Navigation (`[N]`) & Verlaufen-Mechanik
+- An unklaren Kreuzungen warnt die HUD-Leiste (`ABZWEIGUNG: [N] NAVI`).
+- Ein Druck auf `[N]` öffnet das Pixel-Smartphone (`TRAIL-NAVI GPX`) und zeigt gegen `-3 % Akku` die grüne GPX-Linie (`LINKS [1]` / `RECHTS [2]`).
+- Wer die Warnung verpasst oder falsch abbiegt, **verläuft sich (`VERLAUFEN: +320..520 M UMWEG`)** und verliert massiv Vortrieb, bis der Umweg abgelaufen ist oder `[N]` zurück auf die Spur führt (`-4 % Akku`). Am VP lädt dein Akku wieder auf.
 
-- Erlebe fließende Übergänge zwischen **Morgenrot, windstillem Sonnenschein, aufkommenden Windböen, dichtem Bergnebel, Regenschauern und Alpen-Gewittern** sowie Nachtmärschen im Lichtkegel deiner **Stirnlampe**.
-- **Hardshell-Management (`[3]` / `[R]`):** Zieht ein Regenschauer auf, musst du rechtzeitig deine Regenjacke überwerfen – sonst kühlst du aus (`-15 %` Tempo, `+40 %` Verbrauch) und läufst dir durch nasse Socken in Rekordzeit Blasen. Kommt die Sonne wieder raus, heißt es: Jacke aus, sonst droht der **Hitzestau**!
+### 📸 4. Kamera-Modus & Etappen-Fotoalbum (`[F]`)
+- Schieße bis zu **8 HUD-freie Pixel-Schnappschüsse** pro Etappe (`-2 % Akku`, mechanischer Auslöser-Sound & Sucher-Blitz).
+- Intelligente Motiv-Erkennung belohnt **Wildtiere, Waldkauz, Buntspecht, Eichhörnchen, Wasserfälle, Bergseen, Gipfelkreuze, Regenbögen oder Stadt-/Dorf-Kulissen** mit bis zu `+20 TP` einmalig pro Motiv.
+- Alle Fotos werden im Ziel als **Pixel-Postkarten-Galerie** im **Etappen-Album** präsentiert.
 
-### 🎒 3. Gürtel-Inventar, Fußpflege & Mentale Tiefs
-
-- **Wasser (`[1]`) & Hafer-Riegel (`[2]`):** Erfrische dich im Gehen, kühle deinen Puls herunter und überwinde plötzliche **Mentale Tiefphasen**, die dir eine dunkle Grübelwolke über den Kopf setzen.
-- **Blasen & Blasenpflaster (`[4]`):** Nasse Füße, steile Abstiege und dauerhaftes Überpacen treiben den Reibungswert deiner Füße auf 100 %. Entsteht eine Blase, schmerzt jeder Schritt – außer du hast noch ein rettendes Blasenpflaster für `2,5 km` Reibungsschutz im Gürtel.
-
-### 🤝 4. Lebendige, vielfältige Trail-Community & Dilemma-Entscheidungen
-
-- **Inklusive Trail-Welt:** Passe deine eigene Figur im Hauptmenü individuell an und begegne unterwegs einer vielfältigen Community aus Wandernden unterschiedlichster Hauttöne, Frisuren und Laufstile.
-- **Wuselige Verpflegungsposten (`VP 1`, `VP 2`, ...):** Triff an dampfenden Suppentöpfen, Bänken und Sanitätszelten eine taktische Entscheidung gegen die Cutoff-Uhr:
-  - ⚡ **Express-Stopp (0 Min.):** Schnell Flaschen füllen und weiter.
-  - 🍲 **Warme Brühe (+20 Min.):** Große Stärkung und Vorräte voll.
-  - 🩹 **Sanitäts-Rast & Massage (+45 Min.):** Heilt offene Blasen, füllt Pflaster auf und stellt **+10 % verlorene Maximal-Ausdauer (`MAX %`)** wieder her!
-- **Kameradschafts-Dilemmata unterwegs:** 80 % der Teilnehmenden ziehen still im eigenen Rhythmus an dir vorbei. Doch 20 % sitzen mit Krämpfen, Hungerast oder offener Ferse am Wegesrand. Gibst du dein **allerletztes Blasenpflaster** 14 Kilometer vor dem Ziel für einen starken **Karma-Flow-Boost (`+6 % MAX-Cap`)** ab, oder gehst du auf Nummer sicher?
-
----
-
-## ⌨️ Steuerung
-
-| Taste / Eingabe              | Aktion im Spiel                            | Taktischer Nutzen                                                            |
-| :--------------------------- | :----------------------------------------- | :--------------------------------------------------------------------------- |
-| **🖱️ Mausrad hoch / runter** | **Krafteinsatz regeln** (`30 %` – `200 %`) | Vor Anstiegen runterregeln, um Puls (`< 168 BPM`) & Körner zu schonen        |
-| **`[1]`**                    | **Wasser trinken** (`+14 %` Ausdauer)      | Senkt den Puls sofort um 10 BPM und kühlt bei Hitzestau                      |
-| **`[2]`**                    | **Hafer-Riegel essen** (`+20 %` Ausdauer)  | Gibt `550 m` Flow-Schub, wärmt innerlich & **beendet Mentales Tief sofort**  |
-| **`[3]`** oder **`[R]`**     | **Regenjacke an- / ausziehen**             | Schützt bei Regen/Sturm vor Unterkühlung & Blasen; bei Sonne ausziehen!      |
-| **`[4]`**                    | **Blasenpflaster kleben**                  | Heilt eine offene Blase sofort und schützt `2,50 km` vor neuer Reibung       |
-| **`[LEERTASTE]`**            | **Trail-Interaktion / Hilfe**              | Gipfelkreuz- & See-Boost mitnehmen, Quelle trinken oder Mitwandernden helfen |
-| **`[ESC]`**                  | **Pause-Menü**                             | Kurz durchatmen oder zurück zur Etappen-Karte                                |
+### 🌧️ 5. Dynamisches Bergwetter, Verpflegung & Natur-Details
+- **Wetter & Tag/Nacht:** Sonnenaufgang, Windböen, Nebel, Regen, Gewitter, Post-Regen-Regenbögen, Tagfalter, Nachtmärsche mit Stirnlampe und zufällige (`0..N`) Beerensträucher & Wanderstempel.
+- **Verpflegungsposten (`VP` / `AID STATION`):** Wähle taktisch zwischen **Express-Stopp (0 Min.)**, **Warmer Brühe (+20 Min.)** oder **Sanitäts-Rast (+45 Min.)** – Pausen fließen exakt in die Echtzeit-ETA-Prognose ein.
+- **Schilder & Splits:** Kilometerschilder und Zwischenzeit-Einblendungen halten den Trail sauber und erscheinen alle **5 KM** (sowie an Start, VPs und Ziel); im Ziel feiern beendende NPCs gemeinsam.
+- **Basislager-Progression & Charakter-Editor:** Frei anpassbare Spielfigur (6× HSL-Farbschieberegler) und ausbalancierte Basislager-Upgrades (`Trail-Schuhe`, `VO2max/Puls`, `Rucksack`, `Wetterschutz`).
 
 ---
 
-## 🛠️ Technische Architektur (Under the Hood)
+## ⌨️ Steuerung / Controls
 
-Dieses Projekt wurde komplett ohne externe Game-Engines, Bild-Sprites oder Audio-Dateien in **Vanilla TypeScript** entwickelt:
+| Taste / Input | Aktion |
+| :--- | :--- |
+| **Mausrad** oder **`↑`/`↓`** (`W`/`S`) | Krafteinsatz regeln (`30 %` – `200 %`) |
+| **`[1]`** | Wasser trinken (`+11 %` Ausdauer, `-8 BPM`, kühlt) |
+| **`[2]`** | Hafer-Riegel essen (`+15 %` Ausdauer, `400 m` Flow, beendet Mental-Tief) |
+| **`[3]`** oder **`[R]`** | Regenjacke an-/ausziehen (Regen/Sturm vs. Hitzestau) |
+| **`[4]`** | Blasenpflaster kleben (heilt Blase, `2,5 km` Reibungsschutz) |
+| **`[N]`** | Handy-GPX-Navi checken / zurück auf den Track finden |
+| **`[F]`** | Kamera auslösen (Pixel-Postkarte & Motiv-Bonus) |
+| **`[LEERTASTE / SPACE]`** | Interaktion (Quellen, Gipfel, Seen, Beeren, Stempel, Mitwandernde) |
+| **`[H]`** / **`[ESC]`** | Situativer Wander-Coach / Pause-Menü |
 
-- **Custom Pixel-Art-Renderer (`Terrain.ts`, `Player.ts`, `HUD.ts`):** Mehrstufiges Parallax-Terrain, dynamischer Tag-/Nacht-Zyklus mit Stirnlampen-Lichtkegeln und einem gecachten `5x7`-Pixel-Font-System mit prozedural bemoosten Holzrahmen.
-- **Prozedurale Web-Audio-Synthese (`SoundManager.ts`):**
-  - Echtzeit-Synthese auf Basis von moduliertem _Pink Noise_, Biquad-Filtern, Stereo-Pannern und einem Master-`DynamicsCompressorNode`.
-  - **Spatial Water Engine:** Bäche, Flüsse, Bergseen und Klippen-Wasserfälle wandern beim Vorbeigehen akustisch von rechts nach links durch das Stereo-Panorama.
-  - **Dynamische Natur-Regie:** Sanftes An- und Abschwellen von Windböen in den Baumkronen, 4 FM-modulierte Waldvogel-Stimmen, Donnergrollen, Schritt-Knirschen, Trink-Gluckern und mehrstimmige Ziel-Fanfaren.
-- **Interaktive Etappen-Karte (`App.ts` & `EventGenerator.ts`):** Geschwungener Level-Pfad von Level 1 bis 100 durch 4 Landschaftszonen inklusive freiem Trainingslager und Charakter-Editor.
+---
+
+## 🛠️ Technische Besonderheiten (Under the Hood)
+
+- **Eigener In-Memory TrueType- & Canvas-Font (`src/ui/PixelFont.ts`):**
+  - Proportionales `10`-Reihen-Bitmap-Glyphsystem (`0–9`, `A–Z`, `a–z`, `ÄÖÜäöüß`, Satzzeichen, Emoji-Fallback).
+  - Generiert beim Start zur Laufzeit **zwei vollständige TrueType-Webfonts (`TrailPixel` Regular `400` & Bold `700`)** als SFNT-Binary-Buffer (`OS/2`, `cmap`, `glyf`, `head`, `hhea`, `hmtx`, `loca`, `maxp`, `name`, `post`) via `FontFace` – für identische Pixel-Typografie in Canvas und HTML-DOM ohne externe Dateien.
+- **100 % Prozedurale Web-Audio-Synthese (`src/core/SoundManager.ts`):**
+  - Kontinuierliche Pink-Noise-Wind-/Regen-/Wasser-Engines mit Stereo-Panning & Biquad-Filtern.
+  - 4-teilige Akustik-Menümusik erst nach User-Gesture-Unlock (vermeidet AudioContext-Warnungen).
+  - Spezifische Tierstimmen: **Waldkauz (`playOwlHoot`), Buntspecht (`playWoodpeckerTap`), Eichhörnchen (`playSquirrelChatter`), Hase (`playRabbitHop`), Reh/Steinbock (`playDeerAlert`)**, dazu Auslöser-Klick, Navi-Ping und 4 Vogelgesangs-Varianten.
+- **Live-i18n (`src/i18n/i18n.ts`):**
+  - Zweisprachige Unterstützung (`DE` / `EN`) wählbar direkt beim Erststart vor dem Charakter-Editor sowie jederzeit im Hauptmenü.
 
 ---
 
 ## 🚀 Installation & Start
 
-Du benötigst lediglich [Node.js](https://nodejs.org/) (und idealerweise `pnpm` oder `npm`):
-
 ```bash
-# 1. Repository klonen
-git clone [https://github.com/DEIN-USERNAME/trailpuls.git](https://github.com/DEIN-USERNAME/trailpuls.git)
-cd trailpuls
+# Abhängigkeiten installieren
+npm install
 
-# 2. Abhängigkeiten installieren
-pnpm install
+# Entwicklungsserver starten (http://localhost:5173)
+npm run dev
 
-# 3. Entwicklungsserver starten (http://localhost:5173)
-pnpm dev
-
-# 4. Produktions-Build erstellen (z. B. für GitHub Pages oder itch.io)
-pnpm build
+# TypeScript-Check & Produktions-Build erstellen
+npm run build
 ```
 
----
-
-
 ## 📜 Lizenz
-Veröffentlicht unter der MIT-Lizenz – viel Spaß beim Wandern, Coden und Blasenpflaster-Einteilen! 🥾⛰️
+MIT License

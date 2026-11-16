@@ -2,6 +2,7 @@ import { GAME_CONFIG } from '../config';
 import { Player } from '../entities/Player';
 import { Terrain } from '../entities/Terrain';
 import { Game } from '../core/Game';
+import { tr } from '../i18n/i18n';
 
 const PIXEL_FONT_5X7: Record<string, string[]> = {
     '0': ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
@@ -274,7 +275,7 @@ export class HUD {
         const y = margin;
 
         const capPercent = Math.round(player.maxStaminaCap);
-        this.drawPixelText(ctx, `AUSDAUER (MAX ${capPercent}%)`, x, y, 2, '#fff8e7', 'left');
+        this.drawPixelText(ctx, tr(`AUSDAUER (MAX ${capPercent}%)`, `STAMINA (MAX ${capPercent}%)`), x, y, 2, '#fff8e7', 'left');
 
         const barY = y + 22;
         const barWidth = 320;
@@ -328,8 +329,8 @@ export class HUD {
         const effortColor = effortPercent > 105 ? '#ff6b5b' : (effortPercent <= 65 ? '#8cb369' : '#ffffff');
         const bpmColor = isRedline ? '#ff4d4d' : (isElevated ? '#ffd166' : '#a3d977');
 
-        this.drawPixelText(ctx, 'KRAFT (↑/↓)', x, effortY, 2, '#fff8e7', 'left');
-        this.drawPixelText(ctx, isRedline ? 'PULS (LAKTAT!)' : 'HERZFREQUENZ', x + 148, effortY, 2, isRedline ? '#ff6b5b' : '#fff8e7', 'left');
+        this.drawPixelText(ctx, tr('KRAFT (↑/↓)', 'EFFORT (↑/↓)'), x, effortY, 2, '#fff8e7', 'left');
+        this.drawPixelText(ctx, isRedline ? tr('PULS (LAKTAT!)', 'PULSE (LACTATE!)') : tr('HERZFREQUENZ', 'HEART RATE'), x + 148, effortY, 2, isRedline ? '#ff6b5b' : '#fff8e7', 'left');
 
         this.drawNatureBox(ctx, x, effortY + 22, 136, 46, 202, '#6b4c30');
         this.drawPixelText(ctx, `${effortPercent}%`, x + 68, effortY + 34, 3, effortColor, 'center');
@@ -373,18 +374,18 @@ export class HUD {
         const phoneCol = nav.offTrackMeters > 0 ? '#ff6b5b' : (nav.activeJunction ? '#ffd166' : '#4a6b53');
         this.drawNatureBox(ctx, x, statusY, 356, 36, 306, phoneCol);
         this.drawPixelText(ctx, `[N] NAVI ${nav.battery}%`, x + 16, statusY + 11, 2, nav.battery <= 15 ? '#ff6b5b' : '#7cd1ff', 'left');
-        this.drawPixelText(ctx, `[F] FOTO ${player.capturedPhotos.length}/${player.maxPhotosPerStage}`, x + 340, statusY + 11, 2, '#ffd166', 'right');
+        this.drawPixelText(ctx, `[F] ${tr('FOTO', 'PHOTO')} ${player.capturedPhotos.length}/${player.maxPhotosPerStage}`, x + 340, statusY + 11, 2, '#ffd166', 'right');
         statusY += 44;
 
         if (nav.offTrackMeters > 0) {
             const blinkCol = Math.floor(Date.now() / 240) % 2 === 0 ? '#ff6b5b' : '#ffd166';
             this.drawNatureBox(ctx, x, statusY, statusW, 38, 307, '#ff6b5b');
-            this.drawPixelText(ctx, `! VERLAUFEN: ${nav.offTrackMeters}M UMWEG [N] !`, statusCenterX, statusY + 12, 2, blinkCol, 'center');
+            this.drawPixelText(ctx, tr(`! VERLAUFEN: ${nav.offTrackMeters}M UMWEG [N] !`, `! LOST: ${nav.offTrackMeters}M DETOUR [N] !`), statusCenterX, statusY + 12, 2, blinkCol, 'center');
             statusY += 46;
         } else if (nav.activeJunction) {
             const blinkCol = Math.floor(Date.now() / 240) % 2 === 0 ? '#ffd166' : '#7cd1ff';
             this.drawNatureBox(ctx, x, statusY, statusW, 38, 308, '#ffd166');
-            this.drawPixelText(ctx, `! ABZWEIGUNG: [N] NAVI (${nav.junctionMeters}M) !`, statusCenterX, statusY + 12, 2, blinkCol, 'center');
+            this.drawPixelText(ctx, tr(`! ABZWEIGUNG: [N] NAVI (${nav.junctionMeters}M) !`, `! JUNCTION: [N] NAVI (${nav.junctionMeters}M) !`), statusCenterX, statusY + 12, 2, blinkCol, 'center');
             statusY += 46;
         }
 
@@ -395,7 +396,7 @@ export class HUD {
             this.drawNatureBox(ctx, x, statusY, statusW, 38, 309, isRidge ? '#e09f3e' : '#8cb369');
             this.drawPixelText(
                 ctx,
-                isRidge ? `GRAT-STEIG: NOCH ${remKm} KM` : `UFER-TALWEG: NOCH ${remKm} KM`,
+                isRidge ? tr(`GRAT-STEIG: NOCH ${remKm} KM`, `RIDGE TRAIL: ${remKm} KM LEFT`) : tr(`UFER-TALWEG: NOCH ${remKm} KM`, `VALLEY PATH: ${remKm} KM LEFT`),
                 statusCenterX,
                 statusY + 12,
                 2,
@@ -407,28 +408,28 @@ export class HUD {
 
         if (player.hasBlister) {
             this.drawNatureBox(ctx, x, statusY, statusW, 38, 311, '#ff6b5b');
-            this.drawPixelText(ctx, '! BLASE! [4] PFLASTER !', statusCenterX, statusY + 12, 2, '#ff6b5b', 'center');
+            this.drawPixelText(ctx, tr('! BLASE! [4] PFLASTER !', '! BLISTER! [4] PLASTER !'), statusCenterX, statusY + 12, 2, '#ff6b5b', 'center');
             statusY += 46;
         } else if (player.blisterImmunityMeters > 0) {
             const remProt = (player.blisterImmunityMeters / 1000).toFixed(1);
             this.drawNatureBox(ctx, x, statusY, statusW, 38, 312, '#8cb369');
-            this.drawPixelText(ctx, `PFLASTER-SCHUTZ: ${remProt} KM`, statusCenterX, statusY + 12, 2, '#a3d977', 'center');
+            this.drawPixelText(ctx, tr(`PFLASTER-SCHUTZ: ${remProt} KM`, `BLISTER SHIELD: ${remProt} KM`), statusCenterX, statusY + 12, 2, '#a3d977', 'center');
             statusY += 46;
         }
 
         if (player.isChilled) {
             this.drawNatureBox(ctx, x, statusY, statusW, 38, 313, '#7cd1ff');
-            this.drawPixelText(ctx, 'UNTERKÜHLT! [3] JACKE AN!', statusCenterX, statusY + 12, 2, '#7cd1ff', 'center');
+            this.drawPixelText(ctx, tr('UNTERKÜHLT! [3] JACKE AN!', 'CHILLED! [3] JACKET ON!'), statusCenterX, statusY + 12, 2, '#7cd1ff', 'center');
             statusY += 46;
         } else if (player.isOverheated) {
             this.drawNatureBox(ctx, x, statusY, statusW, 38, 314, '#ff6b5b');
-            this.drawPixelText(ctx, 'HITZESTAU! [3] JACKE AUS!', statusCenterX, statusY + 12, 2, '#ff6b5b', 'center');
+            this.drawPixelText(ctx, tr('HITZESTAU! [3] JACKE AUS!', 'OVERHEATED! [3] JACKET OFF!'), statusCenterX, statusY + 12, 2, '#ff6b5b', 'center');
             statusY += 46;
         }
 
         if (player.mentalSlumpMeters > 0) {
             this.drawNatureBox(ctx, x, statusY, statusW, 38, 315, '#9cb0c2');
-            this.drawPixelText(ctx, 'MENTAL-TIEF! [2] RIEGEL', statusCenterX, statusY + 12, 2, '#ffd166', 'center');
+            this.drawPixelText(ctx, tr('MENTAL-TIEF! [2] RIEGEL', 'MENTAL SLUMP! [2] SNACK'), statusCenterX, statusY + 12, 2, '#ffd166', 'center');
         }
     }
 
@@ -462,20 +463,20 @@ export class HUD {
 
         const absSlope = Math.abs(this.cachedSlope);
         let slopeColor = '#a3d977';
-        let slopeZoneLabel = 'EBENE';
+        let slopeZoneLabel = tr('EBENE', 'FLAT');
 
         if (this.cachedSlope <= -10) {
             slopeColor = '#f48c42';
-            slopeZoneLabel = 'BREMSEN!';
+            slopeZoneLabel = tr('BREMSEN!', 'BRAKE!');
         } else if (this.cachedSlope <= -3) {
             slopeColor = '#8cb369';
-            slopeZoneLabel = 'ERHOLUNG';
+            slopeZoneLabel = tr('ERHOLUNG', 'RECOVER');
         } else if (this.cachedSlope >= 12) {
             slopeColor = '#ff6b5b';
-            slopeZoneLabel = 'STEIL!';
+            slopeZoneLabel = tr('STEIL!', 'STEEP!');
         } else if (this.cachedSlope >= 4) {
             slopeColor = '#ffd166';
-            slopeZoneLabel = 'ANSTIEG';
+            slopeZoneLabel = tr('ANSTIEG', 'CLIMB');
         }
 
         const slopePrefix = this.cachedSlope > 2 ? "+" : (this.cachedSlope < -2 ? "-" : "=");
@@ -484,7 +485,7 @@ export class HUD {
         this.drawPixelText(ctx, slopeZoneLabel, dashX + dashWidth - 78, dashY + 54, 2, slopeColor, 'center');
 
         let currentY = dashY + 24;
-        this.drawPixelText(ctx, 'STRECKEN-KM', dashX + 26, currentY, 2, '#ffd166', 'left');
+        this.drawPixelText(ctx, tr('STRECKEN-KM', 'DISTANCE'), dashX + 26, currentY, 2, '#ffd166', 'left');
 
         currentY += 26;
         this.drawPixelText(ctx, this.cachedDistance, dashX + 26, currentY, 6, '#ffffff', 'left');
@@ -499,13 +500,13 @@ export class HUD {
         }
 
         currentY += 16;
-        this.drawPixelText(ctx, 'MARSCHZEIT', dashX + 26, currentY, 2, '#ffd166', 'left');
+        this.drawPixelText(ctx, tr('MARSCHZEIT', 'ELAPSED'), dashX + 26, currentY, 2, '#ffd166', 'left');
         this.drawPixelText(ctx, this.cachedTime, dashX + 26, currentY + 22, 3, '#ffffff', 'left');
 
-        this.drawPixelText(ctx, 'TEMPO', dashX + 196, currentY, 2, '#ffd166', 'left');
+        this.drawPixelText(ctx, tr('TEMPO', 'PACE'), dashX + 196, currentY, 2, '#ffd166', 'left');
         this.drawPixelText(ctx, `~${this.cachedPace}`, dashX + 196, currentY + 22, 3, '#ffffff', 'left');
 
-        this.drawPixelText(ctx, 'HÖHENMETER', dashX + 310, currentY, 2, '#ffd166', 'left');
+        this.drawPixelText(ctx, tr('HÖHENMETER', 'ELEVATION'), dashX + 310, currentY, 2, '#ffd166', 'left');
         this.drawPixelText(ctx, `+${this.cachedElevation}M`, dashX + 310, currentY + 22, 3, '#a3d977', 'left');
 
         if (hasEvent) {
@@ -524,7 +525,7 @@ export class HUD {
             ctx.fillRect(pbX, currentY, Math.floor((pbW * progressPct) / P) * P, P * 4);
 
             currentY += 24;
-            this.drawPixelText(ctx, `NOCH ${remainingDist.toFixed(2)} KM BIS ZIEL`, dashX + dashWidth / 2, currentY, 2, '#a3d977', 'center');
+            this.drawPixelText(ctx, tr(`NOCH ${remainingDist.toFixed(2)} KM BIS ZIEL`, `${remainingDist.toFixed(2)} KM TO FINISH`), dashX + dashWidth / 2, currentY, 2, '#a3d977', 'center');
 
             currentY += 26;
             // Reine Marschzeit ohne VP-Pausen für die Durchschnittsgeschwindigkeit nutzen,
@@ -550,7 +551,7 @@ export class HUD {
                 };
 
                 const etaColor = projectedTotalSeconds > maxTime ? '#ff6b5b' : '#a3d977';
-                this.drawPixelText(ctx, 'PROGNOSE', dashX + 26, currentY, 2, '#ffd166', 'left');
+                this.drawPixelText(ctx, tr('PROGNOSE', 'ETA'), dashX + 26, currentY, 2, '#ffd166', 'left');
                 this.drawPixelText(ctx, formatTime(projectedTotalSeconds), dashX + 26, currentY + 22, 3, etaColor, 'left');
 
                 this.drawPixelText(ctx, 'LIMIT', dashX + 250, currentY, 2, '#ffd166', 'left');
@@ -567,7 +568,7 @@ export class HUD {
 
         this.drawNatureBox(ctx, offsetX + margin, pauseY, pauseW, pauseH, 707, '#4a6b53');
         this.drawPixelText(ctx, '[ESC] PAUSE', offsetX + margin + pauseW / 2, pauseY + 13, 2, '#ffffff', 'center');
-        this.drawPixelText(ctx, '[H] HILFE', offsetX + margin + pauseW / 2, pauseY + 33, 2, '#a3d977', 'center');
+        this.drawPixelText(ctx, tr('[H] HILFE', '[H] HELP'), offsetX + margin + pauseW / 2, pauseY + 33, 2, '#a3d977', 'center');
 
         const fps = game.getFps();
         const fpsColor = fps >= 45 ? '#a3d977' : (fps >= 30 ? '#ffd166' : '#ff6b5b');
@@ -609,8 +610,8 @@ export class HUD {
         ctx.fillStyle = hasWater ? '#4da6ff' : '#2b343b';
         ctx.fillRect(s1X, barY + 18, 16, 24);
 
-        this.drawPixelText(ctx, '[1] WASSER', s1X + 22, barY + 13, 2, hasWater ? '#ffffff' : '#7a7267', 'left');
-        this.drawPixelText(ctx, hasWater ? `${player.waterCharges}/${player.maxWaterCharges} (+11%)` : 'LEER', s1X + 22, barY + 33, 2, hasWater ? '#7cd1ff' : '#e65c4f', 'left');
+        this.drawPixelText(ctx, tr('[1] WASSER', '[1] WATER'), s1X + 22, barY + 13, 2, hasWater ? '#ffffff' : '#7a7267', 'left');
+        this.drawPixelText(ctx, hasWater ? `${player.waterCharges}/${player.maxWaterCharges} (+11%)` : tr('LEER', 'EMPTY'), s1X + 22, barY + 33, 2, hasWater ? '#7cd1ff' : '#e65c4f', 'left');
         for (let w = 0; w < player.maxWaterCharges; w++) {
             ctx.fillStyle = w < player.waterCharges ? '#4da6ff' : '#1c1815';
             ctx.fillRect(s1X + w * 50, barY + 55, 44, 6);
@@ -624,8 +625,8 @@ export class HUD {
         ctx.fillStyle = hasSnack ? '#ffd166' : '#423830';
         ctx.fillRect(s2X + 2, barY + 20, 12, 6);
 
-        this.drawPixelText(ctx, '[2] RIEGEL', s2X + 22, barY + 13, 2, hasSnack ? '#ffffff' : '#7a7267', 'left');
-        this.drawPixelText(ctx, hasSnack ? `${player.snackCharges}/${player.maxSnackCharges} (+15%)` : 'LEER', s2X + 22, barY + 33, 2, hasSnack ? '#ffd166' : '#e65c4f', 'left');
+        this.drawPixelText(ctx, tr('[2] RIEGEL', '[2] SNACK'), s2X + 22, barY + 13, 2, hasSnack ? '#ffffff' : '#7a7267', 'left');
+        this.drawPixelText(ctx, hasSnack ? `${player.snackCharges}/${player.maxSnackCharges} (+15%)` : tr('LEER', 'EMPTY'), s2X + 22, barY + 33, 2, hasSnack ? '#ffd166' : '#e65c4f', 'left');
         for (let s = 0; s < player.maxSnackCharges; s++) {
             ctx.fillStyle = s < player.snackCharges ? '#f4b942' : '#1c1815';
             ctx.fillRect(s2X + s * 50, barY + 55, 44, 6);
@@ -635,15 +636,15 @@ export class HUD {
         const s3X = div2X + 16;
         ctx.fillStyle = player.isWearingRainJacket ? '#f4b942' : '#3b464f';
         ctx.fillRect(s3X, barY + 16, 16, 24);
-        this.drawPixelText(ctx, '[3] JACKE', s3X + 22, barY + 13, 2, '#ffffff', 'left');
+        this.drawPixelText(ctx, tr('[3] JACKE', '[3] JACKET'), s3X + 22, barY + 13, 2, '#ffffff', 'left');
 
-        let jacketStatus = player.isWearingRainJacket ? 'AN (SCHUTZ)' : 'RUCKSACK';
+        let jacketStatus = player.isWearingRainJacket ? tr('AN (SCHUTZ)', 'ON (SAFE)') : tr('RUCKSACK', 'PACKED');
         let jacketCol = player.isWearingRainJacket ? '#ffd166' : '#a3d977';
         if (isWet && !player.isWearingRainJacket) {
-            jacketStatus = 'ANZIEHEN!';
+            jacketStatus = tr('ANZIEHEN!', 'PUT ON!');
             jacketCol = '#ff6b5b';
         } else if (weather === 'CLEAR' && player.isWearingRainJacket) {
-            jacketStatus = 'HITZESTAU!';
+            jacketStatus = tr('HITZESTAU!', 'TOO HOT!');
             jacketCol = '#ff6b5b';
         }
         this.drawPixelText(ctx, jacketStatus, s3X + 22, barY + 33, 2, jacketCol, 'left');
@@ -660,15 +661,15 @@ export class HUD {
         ctx.fillRect(s4X + 6, barY + 23, 4, 12);
         ctx.fillRect(s4X + 2, barY + 27, 12, 4);
 
-        this.drawPixelText(ctx, '[4] PFLASTER', s4X + 22, barY + 13, 2, hasPlaster ? '#ffffff' : '#7a7267', 'left');
+        this.drawPixelText(ctx, tr('[4] PFLASTER', '[4] PLASTER'), s4X + 22, barY + 13, 2, hasPlaster ? '#ffffff' : '#7a7267', 'left');
 
-        let footText = `${player.plasterCharges}/${player.maxPlasterCharges} BEREIT`;
+        let footText = `${player.plasterCharges}/${player.maxPlasterCharges} ${tr('BEREIT', 'READY')}`;
         let footCol = '#a3d977';
         if (player.hasBlister) {
-            footText = 'BLASE! [4]!';
+            footText = tr('BLASE! [4]!', 'BLISTER [4]');
             footCol = '#ff6b5b';
         } else if (player.blisterRisk >= 45) {
-            footText = `REIBUNG ${Math.round(player.blisterRisk)}%`;
+            footText = `${tr('REIBUNG', 'RUB')} ${Math.round(player.blisterRisk)}%`;
             footCol = '#ffd166';
         }
         this.drawPixelText(ctx, footText, s4X + 22, barY + 33, 2, footCol, 'left');
@@ -696,13 +697,13 @@ export class HUD {
             ctx.fillRect(s5X, barY + 53, Math.floor((s5W * pct) / P) * P, 10);
         } else if (player.mentalSlumpMeters > 0) {
             const remSlump = (player.mentalSlumpMeters / 1000).toFixed(2);
-            this.drawPixelText(ctx, 'MENTAL-TIEF', s5X, barY + 13, 2, '#ff6b5b', 'left');
-            this.drawPixelText(ctx, `NOCH ${remSlump} KM`, s5X, barY + 33, 2, '#ffd166', 'left');
+            this.drawPixelText(ctx, tr('MENTAL-TIEF', 'MENTAL SLUMP'), s5X, barY + 13, 2, '#ff6b5b', 'left');
+            this.drawPixelText(ctx, tr(`NOCH ${remSlump} KM`, `${remSlump} KM LEFT`), s5X, barY + 33, 2, '#ffd166', 'left');
             ctx.fillStyle = '#e65c4f';
             ctx.fillRect(s5X, barY + 55, s5W, 6);
         } else {
             this.drawPixelText(ctx, '[SPACE] BOOST', s5X, barY + 15, 2, '#a3d977', 'left');
-            this.drawPixelText(ctx, 'GIPFEL / SEE', s5X, barY + 36, 2, '#fff8e7', 'left');
+            this.drawPixelText(ctx, tr('GIPFEL / SEE', 'SUMMIT / LAKE'), s5X, barY + 36, 2, '#fff8e7', 'left');
             ctx.fillStyle = '#263829';
             ctx.fillRect(s5X, barY + 55, s5W, 6);
         }

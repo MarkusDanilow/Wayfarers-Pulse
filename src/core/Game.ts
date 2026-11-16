@@ -4,6 +4,7 @@ import { Atmosphere } from '../entities/Atmosphere';
 import { HUD } from '../ui/HUD';
 import { GAME_CONFIG, getLandscapeThemeForLevel, PIXEL_UI_FONT } from '../config';
 import { SoundManager } from './SoundManager';
+import { tr } from '../i18n/i18n';
 
 export interface GameOverStats {
     distanceKm: number;
@@ -164,7 +165,7 @@ export class Game {
                         ">${tip.icon}</div>
                         <div>
                             <div style="font-size: 16px; font-weight: 700; color: ${tip.borderCol}; letter-spacing: 1.5px; text-transform: uppercase;">
-                                🧭 WANDER-COACH
+                                🧭 ${tr('WANDER-COACH', 'TRAIL COACH')}
                             </div>
                             <div style="font-size: 30px; font-weight: 700; color: #ffffff; line-height: 1.15; margin-top: 4px;">
                                 ${tip.title}
@@ -216,7 +217,7 @@ export class Game {
                         font-weight: 700;
                         cursor: pointer;
                     ">
-                        👍 VERSTANDEN – WEITER [LEERTASTE]
+                        👍 ${tr('VERSTANDEN – WEITER [LEERTASTE]', 'GOT IT – CONTINUE [SPACE]')}
                     </button>
 
                     ${forceShow ? `
@@ -231,7 +232,7 @@ export class Game {
                             font-weight: 700;
                             cursor: pointer;
                         ">
-                            🔄 Alle Coach-Tipps noch einmal von vorn aktivieren
+                            🔄 ${tr('Alle Coach-Tipps noch einmal von vorn aktivieren', 'Re-enable all coach tips from the start')}
                         </button>
                     ` : ''}
                 </div>
@@ -326,24 +327,24 @@ export class Game {
                     this.player.waterCharges = Math.min(this.player.maxWaterCharges, this.player.waterCharges + 1);
                     this.player.addStamina(5);
                     this.player.recordDiscovery(10);
-                    this.player.notifySimple('💧 QUELLE: +5% KRAFT, +1 WASSER & +10 TP!', '#7cd1ff', 2.8);
+                    this.player.notifySimple(tr('💧 QUELLE: +5% KRAFT, +1 WASSER & +10 TP!', '💧 SPRING: +5% STAMINA, +1 WATER & +10 TP!'), '#7cd1ff', 2.8);
                     this.soundManager.playDrinkSound();
                 } else if (hit === 'SUMMIT_VISTA') {
                     this.player.recordDiscovery(10);
-                    this.player.triggerFlowBoost(600, 4, '+4% GIPFEL-FLOW & +10 TP!');
+                    this.player.triggerFlowBoost(600, 4, tr('+4% GIPFEL-FLOW & +10 TP!', '+4% SUMMIT FLOW & +10 TP!'));
                     this.soundManager.playBoostFanfare();
                 } else if (hit === 'MOUNTAIN_LAKE') {
                     this.player.recordDiscovery(10);
-                    this.player.triggerFlowBoost(500, 4, '+4% SEE-FRISCHE & +10 TP!');
+                    this.player.triggerFlowBoost(500, 4, tr('+4% SEE-FRISCHE & +10 TP!', '+4% LAKE BREEZE & +10 TP!'));
                     this.soundManager.playBoostFanfare();
                 } else if (hit === 'BERRY_PATCH') {
                     this.player.recordDiscovery(5);
                     this.player.addStamina(4);
-                    this.player.notifySimple('🍓 WALDBEEREN: +4% KRAFT & +5 TP!', '#ff8fa3', 2.8);
+                    this.player.notifySimple(tr('🍓 WALDBEEREN: +4% KRAFT & +5 TP!', '🍓 WILD BERRIES: +4% STAMINA & +5 TP!'), '#ff8fa3', 2.8);
                     this.soundManager.playDiscoveryChime();
                 } else if (hit === 'TRAIL_SHRINE') {
                     this.player.recordDiscovery(10);
-                    this.player.triggerFlowBoost(400, 5, '📖 WANDERSTEMPEL: +5% & +10 TP!');
+                    this.player.triggerFlowBoost(400, 5, tr('📖 WANDERSTEMPEL: +5% & +10 TP!', '📖 TRAIL STAMP: +5% & +10 TP!'));
                     this.soundManager.playDiscoveryChime();
                 }
             }
@@ -356,30 +357,30 @@ export class Game {
             this.triggerCoachPopup({
                 id: 'manual_hr',
                 icon: '💓',
-                title: 'PULS ZU HOCH (>168 BPM)!',
-                bullet1: 'Deine Muskeln übersäuern gerade stark.',
-                bullet2: 'Deine Maximal-Ausdauer (MAX %) sinkt doppelt so schnell!',
-                actionRule: 'MAUSRAD runterdrehen (60%) oder [1] Wasser trinken!',
+                title: tr('PULS ZU HOCH (>168 BPM)!', 'HEART RATE TOO HIGH (>168 BPM)!'),
+                bullet1: tr('Deine Muskeln übersäuern gerade stark.', 'Your leg muscles are accumulating lactate rapidly.'),
+                bullet2: tr('Deine Maximal-Ausdauer (MAX %) sinkt doppelt so schnell!', 'Your maximum stamina cap (MAX %) drops twice as fast!'),
+                actionRule: tr('MAUSRAD runterdrehen (60%) oder [1] Wasser trinken!', 'Scroll DOWN (60%) or press [1] to drink water!'),
                 borderCol: '#ff6b5b'
             }, true);
         } else if (slope >= 5) {
             this.triggerCoachPopup({
                 id: 'manual_up',
                 icon: '⛰️',
-                title: 'STEIGUNG VORAUS!',
-                bullet1: 'Hoher Krafteinsatz am Berg frisst extrem viel Ausdauer.',
-                bullet2: 'Mit 60–70% Kraft sparst du über die Hälfte deiner Energie!',
-                actionRule: 'Am Berg immer per MAUSRAD auf 60–70% runterschalten!',
+                title: tr('STEIGUNG VORAUS!', 'CLIMB AHEAD!'),
+                bullet1: tr('Hoher Krafteinsatz am Berg frisst extrem viel Ausdauer.', 'High effort on steep inclines drains stamina exponentially.'),
+                bullet2: tr('Mit 60–70% Kraft sparst du über die Hälfte deiner Energie!', 'At 60–70% effort you save over half your energy!'),
+                actionRule: tr('Am Berg immer per MAUSRAD auf 60–70% runterschalten!', 'Lower your effort to 60–70% on climbs!'),
                 borderCol: '#ffd166'
             }, true);
         } else {
             this.triggerCoachPopup({
                 id: 'manual_general',
                 icon: '🥾',
-                title: 'STEUERUNG AUF EINEN BLICK',
-                bullet1: '🖱️ MAUSRAD oder ↑ / ↓ (W/S) = Tempo & Puls steuern (Ebene 80%, Berg 65%)',
-                bullet2: '[1] Wasser • [2] Riegel • [3] Jacke • [4] Pflaster • [N] Handy-Navi • [F] Foto',
-                actionRule: '[LEERTASTE] an Quellen, Gipfeln, Beeren & bei Hilfesuchenden!',
+                title: tr('STEUERUNG AUF EINEN BLICK', 'CONTROLS AT A GLANCE'),
+                bullet1: tr('🖱️ MAUSRAD oder ↑ / ↓ (W/S) = Tempo & Puls steuern (Ebene 80%, Berg 65%)', '🖱️ WHEEL or ↑ / ↓ (W/S) = Effort & Pulse (Flat 80%, Climb 65%)'),
+                bullet2: tr('[1] Wasser • [2] Riegel • [3] Jacke • [4] Pflaster • [N] Handy-Navi • [F] Foto', '[1] Water • [2] Snack • [3] Jacket • [4] Plaster • [N] Phone Navi • [F] Photo'),
+                actionRule: tr('[LEERTASTE] an Quellen, Gipfeln, Beeren & bei Hilfesuchenden!', '[SPACE] at springs, summits, berries & helping hikers!'),
                 borderCol: '#a3d977'
             }, true);
         }
@@ -392,10 +393,10 @@ export class Game {
             this.triggerCoachPopup({
                 id: 'tip_welcome_wheel',
                 icon: '🥾',
-                title: 'DAS MAUSRAD IST DEINE SCHALTUNG',
-                bullet1: 'Mit dem MAUSRAD (oder ↑ / ↓ bzw. W / S) regelst du deinen Krafteinsatz (30% – 200%).',
-                bullet2: 'Achte oben links auf deinen Puls (BPM) und rechts auf die Steigung (%).',
-                actionRule: 'Ebene: 75–85% Kraft  •  Am Berg: runter auf 65%!',
+                title: tr('DAS MAUSRAD IST DEINE SCHALTUNG', 'THE MOUSE WHEEL IS YOUR GEARBOX'),
+                bullet1: tr('Mit dem MAUSRAD (oder ↑ / ↓ bzw. W / S) regelst du deinen Krafteinsatz (30% – 200%).', 'Adjust your effort (30% – 200%) anytime using the wheel or ↑ / ↓ (W / S).'),
+                bullet2: tr('Achte oben links auf deinen Puls (BPM) und rechts auf die Steigung (%).', 'Watch your heart rate (BPM) top-left and the trail slope (%) top-right.'),
+                actionRule: tr('Ebene: 75–85% Kraft  •  Am Berg: runter auf 65%!', 'Flat: 75–85% Effort  •  Steep climbs: downshift to 65%!'),
                 borderCol: '#a3d977'
             });
             return;
@@ -405,10 +406,10 @@ export class Game {
             this.triggerCoachPopup({
                 id: 'tip_uphill_pacing',
                 icon: '⛰️',
-                title: 'BERG VORAUS: RUNTERSCHALTEN!',
-                bullet1: 'Mit >80% Kraft am Berg explodiert dein Energieverbrauch.',
-                bullet2: 'Schaltest du zurück, bist du kaum langsamer, sparst aber 50% Kraft!',
-                actionRule: 'Drehe das MAUSRAD jetzt auf 60–70% herunter!',
+                title: tr('BERG VORAUS: RUNTERSCHALTEN!', 'STEEP CLIMB: DOWNSHIFT!'),
+                bullet1: tr('Mit >80% Kraft am Berg explodiert dein Energieverbrauch.', 'Pushing >80% effort uphill causes stamina drain to skyrocket.'),
+                bullet2: tr('Schaltest du zurück, bist du kaum langsamer, sparst aber 50% Kraft!', 'Easing off keeps pace steady while saving 50% of your stamina!'),
+                actionRule: tr('Drehe das MAUSRAD jetzt auf 60–70% herunter!', 'Scroll down to 60–70% effort now!'),
                 borderCol: '#ffd166'
             });
             return;
@@ -418,10 +419,10 @@ export class Game {
             this.triggerCoachPopup({
                 id: 'tip_redline_pulse',
                 icon: '💓',
-                title: 'PULS IM ROTEN BEREICH (>168 BPM)!',
-                bullet1: 'Der Bildschirmrand pocht rot – deine Beine übersäuern!',
-                bullet2: 'Im roten Bereich verschleißt deine MAX-Ausdauer doppelt so schnell.',
-                actionRule: 'MAUSRAD runterdrehen oder [1] Wasser trinken (-10 BPM)!',
+                title: tr('PULS IM ROTEN BEREICH (>168 BPM)!', 'HEART RATE REDLINE (>168 BPM)!'),
+                bullet1: tr('Der Bildschirmrand pocht rot – deine Beine übersäuern!', 'Your screen pulses red — lactate is building up fast!'),
+                bullet2: tr('Im roten Bereich verschleißt deine MAX-Ausdauer doppelt so schnell.', 'In the redline zone your MAX stamina cap erodes twice as fast.'),
+                actionRule: tr('MAUSRAD runterdrehen oder [1] Wasser trinken (-8 BPM)!', 'Lower effort or press [1] to drink water (-8 BPM)!'),
                 borderCol: '#ff6b5b'
             });
             return;
@@ -431,10 +432,10 @@ export class Game {
             this.triggerCoachPopup({
                 id: 'tip_downhill_recovery',
                 icon: '📉',
-                title: 'LEICHT BERGAB = GRATIS-ERHOLUNG!',
-                bullet1: 'Zwischen -3% und -9% Gefälle rollen deine Beine locker.',
-                bullet2: 'Ab -10% Steilabstieg („BREMSEN!“) kostet es wieder Muskelkraft.',
-                actionRule: 'Lass es bei leichtem Gefälle entspannt rollen!',
+                title: tr('LEICHT BERGAB = GRATIS-ERHOLUNG!', 'GENTLE DESCENT = FREE RECOVERY!'),
+                bullet1: tr('Zwischen -3% und -9% Gefälle rollen deine Beine locker.', 'On -3% to -9% descents your legs roll smoothly and recover stamina.'),
+                bullet2: tr('Ab -10% Steilabstieg („BREMSEN!“) kostet es wieder Muskelkraft.', 'Steeper drops beyond -10% ("BRAKE!") require heavy braking effort.'),
+                actionRule: tr('Lass es bei leichtem Gefälle entspannt rollen!', 'Relax and cruise on gentle downhills!'),
                 borderCol: '#8cb369'
             });
             return;
@@ -445,10 +446,10 @@ export class Game {
             this.triggerCoachPopup({
                 id: 'tip_rain_jacket',
                 icon: '🌧️',
-                title: 'ES REGNET: JACKE ANZIEHEN!',
-                bullet1: 'Ohne Jacke kühlst du aus und nasse Socken erzeugen schnell Blasen.',
-                bullet2: 'Wichtig: Bei Sonne wieder ausziehen, sonst droht Hitzestau!',
-                actionRule: 'Drücke jetzt Taste [3] für deine Regenjacke!',
+                title: tr('ES REGNET: JACKE ANZIEHEN!', 'RAIN STARTING: PUT ON JACKET!'),
+                bullet1: tr('Ohne Jacke kühlst du aus und nasse Socken erzeugen schnell Blasen.', 'Without a shell you get chilled and wet socks cause rapid blisters.'),
+                bullet2: tr('Wichtig: Bei Sonne wieder ausziehen, sonst droht Hitzestau!', 'Remember to take it off in sunshine to avoid overheating!'),
+                actionRule: tr('Drücke jetzt Taste [3] für deine Regenjacke!', 'Press [3] now to put on your rain jacket!'),
                 borderCol: '#7cd1ff'
             });
             return;
@@ -458,10 +459,10 @@ export class Game {
             this.triggerCoachPopup({
                 id: 'tip_blister_prevention',
                 icon: '🩹',
-                title: 'REIBUNG IM SCHUH STEIGT!',
-                bullet1: 'Bei 100% Reibung entsteht eine schmerzhafte Blase am Fuß.',
-                bullet2: 'Ein Pflaster heilt sofort und schützt dich für 2,5 KM vor Reibung.',
-                actionRule: 'Drücke [4], um vorsorglich ein Pflaster zu kleben!',
+                title: tr('REIBUNG IM SCHUH STEIGT!', 'SHOE FRICTION RISING!'),
+                bullet1: tr('Bei 100% Reibung entsteht eine schmerzhafte Blase am Fuß.', 'At 100% friction a painful foot blister slows you down.'),
+                bullet2: tr('Ein Pflaster heilt sofort und schützt dich für 2,5 KM vor Reibung.', 'A blister plaster heals instantly and shields you for 2.5 KM.'),
+                actionRule: tr('Drücke [4], um vorsorglich ein Pflaster zu kleben!', 'Press [4] to apply a preventive plaster!'),
                 borderCol: '#ffd166'
             });
         }
@@ -500,11 +501,11 @@ export class Game {
 
     public requestTrailPhoto() {
         if (this.player.capturedPhotos.length >= this.player.maxPhotosPerStage) {
-            this.player.notifySimple(`📷 ALBUM VOLL (${this.player.maxPhotosPerStage}/${this.player.maxPhotosPerStage})!`, '#ffd166', 2.2);
+            this.player.notifySimple(tr(`📷 ALBUM VOLL (${this.player.maxPhotosPerStage}/${this.player.maxPhotosPerStage})!`, `📷 ALBUM FULL (${this.player.maxPhotosPerStage}/${this.player.maxPhotosPerStage})!`), '#ffd166', 2.2);
             return;
         }
         if (this.player.phoneBattery < 2) {
-            this.player.notifySimple('🪫 HANDY-AKKU LEER! AM VP LADEN!', '#ff6b5b', 2.4);
+            this.player.notifySimple(tr('🪫 HANDY-AKKU LEER! AM VP LADEN!', '🪫 BATTERY EMPTY! CHARGE AT AID STATION!'), '#ff6b5b', 2.4);
             return;
         }
         this.pendingPhotoCapture = true;
@@ -542,7 +543,7 @@ export class Game {
             if (this.player.snapBackOnTrack()) {
                 this.soundManager.playPhonePing();
             } else {
-                this.player.notifySimple('🪫 HANDY-AKKU LEER! LAUF DEN UMWEG AB!', '#ff6b5b', 2.5);
+                this.player.notifySimple(tr('🪫 HANDY-AKKU LEER! LAUF DEN UMWEG AB!', '🪫 BATTERY EMPTY! WALK OFF THE DETOUR!'), '#ff6b5b', 2.5);
                 this.soundManager.playNegativeEventSound();
             }
             return;
@@ -553,7 +554,7 @@ export class Game {
             return;
         }
 
-        this.player.notifySimple(`📱 HANDY-NAVI (${Math.round(this.player.phoneBattery)}%): GENAU AUF GPX-KURS!`, '#a3d977', 2.2);
+        this.player.notifySimple(tr(`📱 HANDY-NAVI (${Math.round(this.player.phoneBattery)}%): GENAU AUF GPX-KURS!`, `📱 PHONE NAVI (${Math.round(this.player.phoneBattery)}%): ON GPX TRACK!`), '#a3d977', 2.2);
         this.soundManager.playPhonePing();
     }
 
@@ -585,10 +586,10 @@ export class Game {
                         <span>🔋 ${Math.round(this.player.phoneBattery)}%</span>
                     </div>
                     <div style="font-size: 24px; font-weight: 700; color: #ffffff; margin-bottom: 6px;">
-                        UNKLARE ABZWEIGUNG!
+                        ${tr('UNKLARE ABZWEIGUNG!', 'UNCLEAR JUNCTION!')}
                     </div>
                     <div style="font-size: 15px; font-weight: 600; color: #a3d977; margin-bottom: 14px;">
-                        Folge der grünen GPX-Linie (-3% Akku):
+                        ${tr('Folge der grünen GPX-Linie (-3% Akku):', 'Follow the green GPX track (-3% battery):')}
                     </div>
 
                     <!-- Mini-GPX-Kartenanzeige -->
@@ -604,11 +605,11 @@ export class Game {
                         font-weight: 700;
                     ">
                         <div style="color: ${isLeft ? '#a3d977' : '#ff6b5b'};">
-                            ${isLeft ? '⬅️ GPX-ROUTE' : '⬅️ IRRWEG'}
+                            ${isLeft ? tr('⬅️ GPX-ROUTE', '⬅️ GPX TRACK') : tr('⬅️ IRRWEG', '⬅️ WRONG WAY')}
                         </div>
                         <div style="width: 14px; height: 14px; background: #7cd1ff; border: 2px solid #ffffff;"></div>
                         <div style="color: ${!isLeft ? '#a3d977' : '#ff6b5b'};">
-                            ${!isLeft ? 'GPX-ROUTE ➡️' : 'IRRWEG ➡️'}
+                            ${!isLeft ? tr('GPX-ROUTE ➡️', 'GPX TRACK ➡️') : tr('IRRWEG ➡️', 'WRONG WAY ➡️')}
                         </div>
                     </div>
 
@@ -618,13 +619,13 @@ export class Game {
                             background: ${isLeft ? '#182b1e' : '#241616'};
                             border: 3px solid ${isLeft ? '#a3d977' : '#6b4c30'};
                             color: #ffffff; font-size: 19px; font-weight: 700;
-                        ">⬅️ LINKS [1]</button>
+                        ">⬅️ ${tr('LINKS', 'LEFT')} [1]</button>
                         <button id="btn-nav-right" class="pixel-btn" style="
                             flex: 1; padding: 14px; cursor: pointer;
                             background: ${!isLeft ? '#182b1e' : '#241616'};
                             border: 3px solid ${!isLeft ? '#a3d977' : '#6b4c30'};
                             color: #ffffff; font-size: 19px; font-weight: 700;
-                        ">RECHTS [2] ➡️</button>
+                        ">${tr('RECHTS', 'RIGHT')} [2] ➡️</button>
                     </div>
                 </div>
             </div>
@@ -638,7 +639,7 @@ export class Game {
             if (dir === this.navTrueDirection) {
                 this.player.navSuccessCount++;
                 this.player.recordDiscovery(10);
-                this.player.notifySimple('📱 RICHTIG ABGEBOGEN! +10 TP!', '#a3d977', 2.5);
+                this.player.notifySimple(tr('📱 RICHTIG ABGEBOGEN! +10 TP!', '📱 RIGHT TURN! +10 TP!'), '#a3d977', 2.5);
                 this.soundManager.playSpotAvailableCue(0);
             } else {
                 this.player.triggerLostDetour(380);
@@ -708,16 +709,16 @@ export class Game {
         const vpNum = this.terrain.getVpNumber(km);
 
         const remKmText = this.targetDistanceKm !== undefined
-            ? `${Math.max(0, this.targetDistanceKm - km).toFixed(1)} KM bis Ziel`
-            : 'Freies Training';
+            ? tr(`${Math.max(0, this.targetDistanceKm - km).toFixed(1)} KM bis Ziel`, `${Math.max(0, this.targetDistanceKm - km).toFixed(1)} KM to finish`)
+            : tr('Freies Training', 'Free Training');
         const fmt = (s: number) => {
             const h = Math.floor(s / 3600);
             const m = Math.floor((s % 3600) / 60);
             return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}h`;
         };
         const timeInfo = this.maxTimeSeconds
-            ? `Zeit: ${fmt(this.player.elapsedSeconds)} / Limit: ${fmt(this.maxTimeSeconds)}`
-            : `Marschzeit: ${fmt(this.player.elapsedSeconds)}`;
+            ? tr(`Zeit: ${fmt(this.player.elapsedSeconds)} / Limit: ${fmt(this.maxTimeSeconds)}`, `Time: ${fmt(this.player.elapsedSeconds)} / Limit: ${fmt(this.maxTimeSeconds)}`)
+            : tr(`Marschzeit: ${fmt(this.player.elapsedSeconds)}`, `Elapsed: ${fmt(this.player.elapsedSeconds)}`);
 
         uiLayer.innerHTML = `
             <div class="menu-backdrop" style="background: rgba(0,0,0,0.82);">
@@ -732,10 +733,10 @@ export class Game {
                 ">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
                         <div style="font-size: 32px; font-weight: 700; color: #ffd166;">
-                            ⛺ VP ${vpNum} (${km} KM)
+                            ⛺ ${tr('VP', 'AID STATION')} ${vpNum} (${km} KM)
                         </div>
                         <div class="pixel-panel" style="background: #16221c; border: 2px solid #8cb369; padding: 6px 14px; font-size: 17px; font-weight: 700; color: #a3d977;">
-                            MAX-AUSDAUER: ${currentCap}% • KRAFT: ${Math.round(this.player.stamina)}%
+                            ${tr(`MAX-AUSDAUER: ${currentCap}% • KRAFT: ${Math.round(this.player.stamina)}%`, `MAX STAMINA: ${currentCap}% • STAMINA: ${Math.round(this.player.stamina)}%`)}
                         </div>
                     </div>
 
@@ -753,7 +754,7 @@ export class Game {
                         color: #cbd9de;
                     ">
                         <span>📏 ${remKmText} • ⏱️ ${timeInfo}</span>
-                        <span>💧 ${this.player.waterCharges}/${this.player.maxWaterCharges} • 🍫 ${this.player.snackCharges}/${this.player.maxSnackCharges} • 🩹 ${this.player.plasterCharges}/${this.player.maxPlasterCharges}${this.player.hasBlister ? ' (BLASE!)' : ''}</span>
+                        <span>💧 ${this.player.waterCharges}/${this.player.maxWaterCharges} • 🍫 ${this.player.snackCharges}/${this.player.maxSnackCharges} • 🩹 ${this.player.plasterCharges}/${this.player.maxPlasterCharges}${this.player.hasBlister ? tr(' (BLASE!)', ' (BLISTER!)') : ''}</span>
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: 12px;">
@@ -762,11 +763,11 @@ export class Game {
                             background: #141c18; border: 3px solid #7cd1ff; color: #ffffff;
                         ">
                             <div style="display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; margin-bottom: 4px;">
-                                <span>⚡ EXPRESS-STOPP</span>
+                                <span>⚡ ${tr('EXPRESS-STOPP', 'EXPRESS STOP')}</span>
                                 <span style="color: #7cd1ff;">⏱️ 0 MIN.</span>
                             </div>
                             <div style="font-size: 17px; font-weight: 600; color: #cbd9de;">
-                                +12% Kraft  •  +1 Wasser
+                                ${tr('+12% Kraft  •  +1 Wasser  •  +15% Akku', '+12% Stamina  •  +1 Water  •  +15% Battery')}
                             </div>
                         </button>
 
@@ -775,11 +776,11 @@ export class Game {
                             background: #16241b; border: 3px solid #8cb369; color: #ffffff;
                         ">
                             <div style="display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; margin-bottom: 4px;">
-                                <span>🍲 WARME BRÜHE</span>
+                                <span>🍲 ${tr('WARME BRÜHE', 'HOT BROTH BREAK')}</span>
                                 <span style="color: #a3d977;">⏱️ +20 MIN.</span>
                             </div>
                             <div style="font-size: 17px; font-weight: 600; color: #a3d977;">
-                                +35% Kraft  •  Wasser & Riegel komplett voll
+                                ${tr('+35% Kraft  •  Wasser & Riegel voll  •  +50% Akku', '+35% Stamina  •  Water & Snacks full  •  +50% Battery')}
                             </div>
                         </button>
 
@@ -788,11 +789,11 @@ export class Game {
                             background: #241911; border: 3px solid #ffd166; color: #ffffff;
                         ">
                             <div style="display: flex; justify-content: space-between; font-size: 22px; font-weight: 700; margin-bottom: 4px;">
-                                <span style="color: #ffd166;">🩹 SANITÄTS-RAST & MASSAGE</span>
+                                <span style="color: #ffd166;">🩹 ${tr('SANITÄTS-RAST & MASSAGE', 'FIRST-AID REST & MASSAGE')}</span>
                                 <span style="color: #ff6b5b;">⏱️ +45 MIN.</span>
                             </div>
                             <div style="font-size: 17px; font-weight: 600; color: #ffd166;">
-                                Kraft voll  •  +8% MAX-Cap  •  Blasen geheilt & +1 Pflaster
+                                ${tr('Kraft voll  •  +8% MAX-Cap  •  Blasen geheilt, +1 Pflaster & 100% Akku', 'Full Stamina  •  +8% MAX Cap  •  Blisters healed, +1 Plaster & 100% Battery')}
                             </div>
                         </button>
                     </div>
@@ -861,10 +862,10 @@ export class Game {
                     text-align: left;
                 ">
                     <div style="font-size: 30px; font-weight: 700; color: #ffffff; margin-bottom: 6px;">
-                        🔀 WEGGABELUNG (${km} KM)
+                        🔀 ${tr(`WEGGABELUNG (${km} KM)`, `TRAIL FORK (${km} KM)`)}
                     </div>
                     <div style="font-size: 19px; font-weight: 600; color: #a3d977; margin-bottom: 20px;">
-                        Wähle deine Route für die nächsten 2,5 KM:
+                        ${tr('Wähle deine Route für die nächsten 2,5 KM:', 'Choose your route for the next 2.5 KM:')}
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: 14px;">
@@ -873,10 +874,10 @@ export class Game {
                             background: #241911; border: 3px solid #ffd166; color: #ffffff;
                         ">
                             <div style="font-size: 22px; font-weight: 700; color: #ffd166; margin-bottom: 4px;">
-                                ⛰️ FELSGRAT-ABKÜRZUNG (STEIL!)
+                                ⛰️ ${tr('FELSGRAT-ABKÜRZUNG (STEIL!)', 'ROCKY RIDGE SHORTCUT (STEEP!)')}
                             </div>
                             <div style="font-size: 17px; font-weight: 600; color: #ffffff;">
-                                +0,8 KM geschenkt & +120 HM  •  Kostet mehr Kraft am Berg
+                                ${tr('+0,8 KM geschenkt & +120 HM  •  Kostet mehr Kraft am Berg', '+0.8 KM shortcut & +120 M gain  •  Costs extra uphill stamina')}
                             </div>
                         </button>
 
@@ -885,10 +886,10 @@ export class Game {
                             background: #142219; border: 3px solid #8cb369; color: #ffffff;
                         ">
                             <div style="font-size: 22px; font-weight: 700; color: #a3d977; margin-bottom: 4px;">
-                                🌲 FLACHER UFERWEG (ERHOLSAM)
+                                🌲 ${tr('FLACHER UFERWEG (ERHOLSAM)', 'FLAT RIVERSIDE PATH (EASY)')}
                             </div>
                             <div style="font-size: 17px; font-weight: 600; color: #ffffff;">
-                                +10% Kraft & +1 Wasser sofort  •  2,5 KM flaches Gelände
+                                ${tr('+10% Kraft & +1 Wasser sofort  •  2,5 KM flaches Gelände', '+10% Stamina & +1 Water now  •  2.5 KM gentle terrain')}
                             </div>
                         </button>
                     </div>
@@ -900,7 +901,7 @@ export class Game {
             this.terrain.setRouteOverride('RIDGE', 2500);
             this.terrain.addBonusOffsetMeters(800);
             this.player.totalElevationGainMeters += 120;
-            this.player.triggerFlowBoost(800, 4, 'GRAT-ABKÜRZUNG (+0.8 KM)!');
+            this.player.triggerFlowBoost(800, 4, tr('GRAT-ABKÜRZUNG (+0.8 KM)!', 'RIDGE SHORTCUT (+0.8 KM)!'));
             this.soundManager.playBoostFanfare();
             uiLayer.innerHTML = '';
             this.resume();
@@ -1006,7 +1007,7 @@ export class Game {
                     this.navJunctionActive = true;
                     this.navJunctionMetersLeft = 230;
                     this.navTrueDirection = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
-                    this.player.notifySimple('📱 ABZWEIGUNG! [N] HANDY-NAVI CHECKEN!', '#7cd1ff', 3.0);
+                    this.player.notifySimple(tr('📱 ABZWEIGUNG! [N] HANDY-NAVI CHECKEN!', '📱 JUNCTION! PRESS [N] FOR PHONE NAVI!'), '#7cd1ff', 3.0);
                     this.soundManager.playPhonePing();
                 }
             }

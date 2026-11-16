@@ -1,5 +1,6 @@
 import { Terrain } from '../entities/Terrain';
 import { getLandscapeThemeForLevel, type LandscapeTheme } from '../config';
+import { getLanguage, tr } from '../i18n/i18n';
 
 export interface HikingEventConfig {
     id: string;
@@ -15,7 +16,7 @@ export interface HikingEventConfig {
 }
 
 export class EventGenerator {
-    private static readonly THEME_PREFIXES: Record<LandscapeTheme, string[]> = {
+    private static readonly THEME_PREFIXES_DE: Record<LandscapeTheme, string[]> = {
         FOREST: [
             'Waldkauz', 'Tannenzapfen', 'Moosgrund', 'Buchenhain', 'Eichhörnchen',
             'Wurzelwerk', 'Fichtengrund', 'Dachsbau', 'Fuchspfad', 'Spechtschneise'
@@ -38,12 +39,43 @@ export class EventGenerator {
         ]
     };
 
-    private static readonly THEME_SUFFIXES: Record<LandscapeTheme, string[]> = {
+    private static readonly THEME_SUFFIXES_DE: Record<LandscapeTheme, string[]> = {
         FOREST: ['Forstpfad', 'Waldlauf', 'Schneise', 'Streifzug', 'Wanderung'],
         MEADOW: ['Wiesenweg', 'Almschleife', 'Tagestour', 'Panoramarunde', 'Auftakt'],
         VILLAGE: ['Dorfschleife', 'Weiler-Pfad', 'Kirchsteig', 'Landmarsch', 'Etappe'],
         CITY: ['Stadtmarsch', 'Pflastertour', 'Durchquerung', 'Viertel-Runde', 'Altstadtweg'],
         ALPINE: ['Gipfelsturm', 'Gratpfad', 'Alpin-Prüfung', 'Höhenrausch', 'Epos']
+    };
+
+    private static readonly THEME_PREFIXES_EN: Record<LandscapeTheme, string[]> = {
+        FOREST: [
+            'Tawny Owl', 'Pinecone', 'Moss Hollow', 'Beechwood', 'Squirrel',
+            'Rootwork', 'Spruce Vale', 'Badger Hollow', 'Fox Trail', 'Woodpecker'
+        ],
+        MEADOW: [
+            'Sunlit Alp', 'Wildflower', 'Juniper Heath', 'Clover Meadow', 'Misty Pasture',
+            'Millbrook', 'Hayloft', 'Orchard', 'High Pasture', 'Grassy Slope'
+        ],
+        VILLAGE: [
+            'Timber Village', 'Mill Valley', 'Chapel', 'Farmstead', 'Vineyard Hamlet',
+            'Bakehouse', 'Blacksmith', 'Bell Tower', 'Fountain Brook', 'Village Green'
+        ],
+        CITY: [
+            'Old Town', 'Market Square', 'Watchtower', 'City Park', 'Bridge Quarter',
+            'Cobblestone', 'Riverwalk', 'Guild Lane', 'Town Hall', 'Clocktower'
+        ],
+        ALPINE: [
+            'Alpine Ibex', 'Granite Edge', 'Glacier Soul', 'Eternal Ice', 'Sky Ladder',
+            'Crystal Ridge', 'Alpenglow', 'Chamois Crest', 'Crag Wall', 'North Face'
+        ]
+    };
+
+    private static readonly THEME_SUFFIXES_EN: Record<LandscapeTheme, string[]> = {
+        FOREST: ['Forest Path', 'Woodland Run', 'Timber Trail', 'Traverse', 'Trek'],
+        MEADOW: ['Meadow Walk', 'Pasture Loop', 'Day Hike', 'Panorama Loop', 'Opener'],
+        VILLAGE: ['Village Loop', 'Hamlet Way', 'Steeple Path', 'Country March', 'Stage'],
+        CITY: ['City March', 'Cobble Tour', 'Urban Crossing', 'Quarter Loop', 'Old Town Way'],
+        ALPINE: ['Summit Push', 'Ridge Trail', 'Alpine Trial', 'High Rush', 'Epic']
     };
 
     private static hash(seed: number): number {
@@ -52,11 +84,18 @@ export class EventGenerator {
 
     public static getBiomeInfoForLevel(level: number): { name: string; color: string; icon: string; theme: LandscapeTheme } {
         const theme = getLandscapeThemeForLevel(level);
-        if (theme === 'CITY') return { name: 'Altstadt & Stadt-Etappe', color: '#7cd1ff', icon: '🏙️', theme };
-        if (theme === 'VILLAGE') return { name: 'Dörfer & Fachwerk-Idylle', color: '#ffd166', icon: '🏘️', theme };
-        if (theme === 'MEADOW') return { name: 'Wiesen- & Almland', color: '#a3d977', icon: '🌿', theme };
-        if (theme === 'ALPINE') return { name: level >= 60 ? 'Ewiges Gletscher-Massiv' : 'Alpines Felsenreich', color: '#e09f3e', icon: '⛰️', theme };
-        return { name: 'Tiefe Wälder & Forst', color: '#8cb369', icon: '🌲', theme };
+        if (theme === 'CITY') return { name: tr('Altstadt & Stadt-Etappe', 'Old Town & City Stage'), color: '#7cd1ff', icon: '🏙️', theme };
+        if (theme === 'VILLAGE') return { name: tr('Dörfer & Fachwerk-Idylle', 'Villages & Timber Hamlet'), color: '#ffd166', icon: '🏘️', theme };
+        if (theme === 'MEADOW') return { name: tr('Wiesen- & Almland', 'Meadows & High Pastures'), color: '#a3d977', icon: '🌿', theme };
+        if (theme === 'ALPINE') {
+            return {
+                name: level >= 60 ? tr('Ewiges Gletscher-Massiv', 'Eternal Glacier Massif') : tr('Alpines Felsenreich', 'Alpine Crag Realm'),
+                color: '#e09f3e',
+                icon: '⛰️',
+                theme
+            };
+        }
+        return { name: tr('Tiefe Wälder & Forst', 'Deep Woods & Forest'), color: '#8cb369', icon: '🌲', theme };
     }
 
     public static getEventForLevel(level: number): HikingEventConfig {
@@ -82,7 +121,7 @@ export class EventGenerator {
             title,
             regionName,
             landscapeTheme: theme,
-            subtitle: `${regionName} • ${distanceKm} KM • +${elevationHm} HM`,
+            subtitle: `${regionName} • ${distanceKm} KM • +${elevationHm} ${tr('HM', 'M')}`,
             distanceKm,
             elevationHm,
             maxTimeSeconds,
@@ -99,8 +138,9 @@ export class EventGenerator {
 
     private static pickMarketingCopy(level: number, seed: number): { title: string; regionName: string; theme: LandscapeTheme } {
         const biomeInfo = this.getBiomeInfoForLevel(level);
-        const prefixes = this.THEME_PREFIXES[biomeInfo.theme];
-        const suffixes = this.THEME_SUFFIXES[biomeInfo.theme];
+        const isEn = getLanguage() === 'en';
+        const prefixes = (isEn ? this.THEME_PREFIXES_EN : this.THEME_PREFIXES_DE)[biomeInfo.theme];
+        const suffixes = (isEn ? this.THEME_SUFFIXES_EN : this.THEME_SUFFIXES_DE)[biomeInfo.theme];
 
         const pIdx = Math.floor(this.hash(seed * 1.7 + level) * prefixes.length) % prefixes.length;
         const sIdx = Math.floor(this.hash(seed * 3.1 + level * 2) * suffixes.length) % suffixes.length;
@@ -108,7 +148,7 @@ export class EventGenerator {
         const prefix = prefixes[pIdx];
         const suffix = suffixes[sIdx].trim();
         return {
-            title: `${prefix}-${suffix}`,
+            title: isEn ? `${prefix} ${suffix}` : `${prefix}-${suffix}`,
             regionName: biomeInfo.name,
             theme: biomeInfo.theme
         };

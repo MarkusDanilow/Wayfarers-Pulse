@@ -1,6 +1,7 @@
 import { GAME_CONFIG } from '../config';
 import { Terrain } from './Terrain';
 import { type WeatherType } from '../core/SoundManager';
+import { tr } from '../i18n/i18n';
 
 export type BodyGenderStyle = 'FEMALE' | 'MALE' | 'NEUTRAL';
 export type HairOrHeadgearStyle =
@@ -65,6 +66,25 @@ export function getUpgradeCost(currentLevel: number): number {
 /**
  * Überarbeitete, respektvolle & klar benannte Presets
  */
+export function getBodyTypeLabel(id: BodyGenderStyle): string {
+    if (id === 'FEMALE') return tr('Weiblich', 'Female');
+    if (id === 'MALE') return tr('Männlich', 'Male');
+    return tr('Divers', 'Diverse');
+}
+
+export function getHairStyleLabel(style: HairOrHeadgearStyle): string {
+    switch (style) {
+        case 'PONYTAIL': return tr('Zöpfe', 'Braids');
+        case 'BUN': return tr('Dutt', 'Bun');
+        case 'CURLY': return tr('Locken', 'Curly');
+        case 'LONG': return tr('Langhaar', 'Long Hair');
+        case 'SHORT': return tr('Kurzschnitt', 'Short Hair');
+        case 'HEADBAND': return tr('Stirnband', 'Headband');
+        case 'CAP': return tr('Trail-Cap', 'Trail Cap');
+        case 'BEANIE': return tr('Beanie', 'Beanie');
+    }
+}
+
 export const APPEARANCE_PRESETS = {
     bodyTypes: [
         { id: 'FEMALE' as BodyGenderStyle, label: 'Weiblich' },
@@ -368,7 +388,7 @@ export class Player {
         this.offTrackCount++;
         this.spawnActionFeedback(
             'CRISIS',
-            `🧭 VERLAUFEN! +${Math.round(meters)}M UMWEG! [N]`,
+            tr(`🧭 VERLAUFEN! +${Math.round(meters)}M UMWEG! [N]`, `🧭 LOST! +${Math.round(meters)}M DETOUR! [N]`),
             '#ff6b5b',
             ['#ff6b5b', '#ffd166']
         );
@@ -379,7 +399,7 @@ export class Player {
         this.phoneBattery = Math.max(0, this.phoneBattery - 4);
         this.offTrackMeters = 0;
         this.navSuccessCount++;
-        this.notifySimple('📱 GPX-ROUTE GEFUNDEN! AUF KURS!', '#a3d977', 2.6);
+        this.notifySimple(tr('📱 GPX-ROUTE GEFUNDEN! AUF KURS!', '📱 GPX ROUTE FOUND! BACK ON TRACK!'), '#a3d977', 2.6);
         return true;
     }
 
@@ -396,7 +416,7 @@ export class Player {
         this.mentalSlumpMeters = 0;
         this.discoveryBonusTp += 10;
         this.discoveriesCount++;
-        this.spawnActionFeedback('BOOST', '🌈 REGENBOGEN! +5% KRAFT & +10 TP!', '#ffd166', ['#ff595e', '#ffca3a', '#8ac926', '#1982c4']);
+        this.spawnActionFeedback('BOOST', tr('🌈 REGENBOGEN! +5% KRAFT & +10 TP!', '🌈 RAINBOW! +5% STAMINA & +10 TP!'), '#ffd166', ['#ff595e', '#ffca3a', '#8ac926', '#1982c4']);
     }
 
     public notifySimple(text: string, color: string, duration = 2.8) {
@@ -405,7 +425,7 @@ export class Player {
 
     public showKmSplitPopup(km: number, paceMinutes: number, paceSeconds: number) {
         const pad = (n: number) => n.toString().padStart(2, '0');
-        this.addNotification(`⏱️ ZWISCHENZEIT ${km} KM: ${paceMinutes}:${pad(paceSeconds)}/KM (+25 TP)`, '#a3d977', 3.0);
+        this.addNotification(tr(`⏱️ ZWISCHENZEIT ${km} KM: ${paceMinutes}:${pad(paceSeconds)}/KM (+25 TP)`, `⏱️ 5-KM SPLIT ${km} KM: ${paceMinutes}:${pad(paceSeconds)}/KM (+25 TP)`), '#a3d977', 3.0);
     }
 
     private spawnActionFeedback(
@@ -446,7 +466,7 @@ export class Player {
         this.addStamina(11);
         this.heartRate = Math.max(70, this.heartRate - 8);
         if (this.thermalBalance > 0) this.thermalBalance = Math.max(0, this.thermalBalance - 35);
-        this.spawnActionFeedback('DRINK', '+11% WASSER!', '#7cd1ff', ['#4da6ff', '#a6e1ff', '#ffffff']);
+        this.spawnActionFeedback('DRINK', tr('+11% WASSER!', '+11% WATER!'), '#7cd1ff', ['#4da6ff', '#a6e1ff', '#ffffff']);
         return true;
     }
 
@@ -463,7 +483,7 @@ export class Player {
 
         this.spawnActionFeedback(
             'EAT',
-            curedSlump ? 'TIEF ÜBERWUNDEN (+15%)!' : '+15% RIEGEL & FLOW!',
+            curedSlump ? tr('TIEF ÜBERWUNDEN (+15%)!', 'SLUMP CLEARED (+15%)!') : tr('+15% RIEGEL & FLOW!', '+15% SNACK & FLOW!'),
             '#ffd166',
             ['#e09f3e', '#ffd166', '#d67438']
         );
@@ -473,7 +493,7 @@ export class Player {
     public toggleRainJacket(): boolean {
         this.isWearingRainJacket = !this.isWearingRainJacket;
         this.addNotification(
-            this.isWearingRainJacket ? 'REGENJACKE AN!' : 'REGENJACKE AUS!',
+            this.isWearingRainJacket ? tr('REGENJACKE AN!', 'RAIN JACKET ON!') : tr('REGENJACKE AUS!', 'RAIN JACKET OFF!'),
             this.isWearingRainJacket ? '#ffd166' : '#a3d977',
             1.8
         );
@@ -483,7 +503,7 @@ export class Player {
     public usePlaster(): boolean {
         if (this.plasterCharges <= 0) return false;
         if (!this.hasBlister && this.blisterRisk < 35) {
-            this.addNotification('FÜSSE NOCH OK!', '#a3d977', 1.6);
+            this.addNotification(tr('FÜSSE NOCH OK!', 'FEET STILL OK!'), '#a3d977', 1.6);
             return false;
         }
 
@@ -493,7 +513,7 @@ export class Player {
         this.blisterImmunityMeters = 2500 + (this.upgrades.shoeLevel - 1) * 200;
         this.addStamina(6);
 
-        this.spawnActionFeedback('PLASTER', 'PFLASTER GEKLEBT!', '#a3d977', ['#ffffff', '#a3d977', '#e65c4f']);
+        this.spawnActionFeedback('PLASTER', tr('PFLASTER GEKLEBT!', 'PLASTER APPLIED!'), '#a3d977', ['#ffffff', '#a3d977', '#e65c4f']);
         return true;
     }
 
@@ -568,7 +588,7 @@ export class Player {
         if ((!wasChilled && this.isChilled) || (!wasOverheated && this.isOverheated)) {
             this.spawnActionFeedback(
                 'CRISIS',
-                this.isChilled ? '❄️ UNTERKÜHLT! [3] JACKE AN!' : '🔥 HITZESTAU! [3] JACKE AUS!',
+                this.isChilled ? tr('❄️ UNTERKÜHLT! [3] JACKE AN!', '❄️ CHILLED! [3] JACKET ON!') : tr('🔥 HITZESTAU! [3] JACKE AUS!', '🔥 OVERHEATED! [3] JACKET OFF!'),
                 '#ff6b5b',
                 ['#ff6b5b', '#ffd166']
             );
@@ -675,7 +695,7 @@ export class Player {
                     this.hasBlister = true;
                     this.spawnActionFeedback(
                         'CRISIS',
-                        '💥 BLASE! DRÜCKE [4] FÜR PFLASTER!',
+                        tr('💥 BLASE! DRÜCKE [4] FÜR PFLASTER!', '💥 BLISTER! PRESS [4] FOR PLASTER!'),
                         '#ff6b5b',
                         ['#ff6b5b', '#e65c4f', '#ffffff']
                     );
@@ -692,7 +712,7 @@ export class Player {
                         this.stamina = Math.max(5, this.stamina - 5);
                         this.spawnActionFeedback(
                             'CRISIS',
-                            '🌧️ MENTALES TIEF! [2] RIEGEL ESSEN!',
+                            tr('🌧️ MENTALES TIEF! [2] RIEGEL ESSEN!', '🌧️ MENTAL SLUMP! [2] EAT SNACK!'),
                             '#cbd9de',
                             ['#525e6b', '#9cb0c2']
                         );

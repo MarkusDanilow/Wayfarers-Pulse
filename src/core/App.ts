@@ -2,12 +2,15 @@ import { Game, type GameOverStats } from './Game';
 import { PIXEL_UI_FONT } from '../config';
 import { EventGenerator, type HikingEventConfig } from './EventGenerator';
 import { SoundManager } from './SoundManager';
+import { getLanguage, setLanguage, tr } from '../i18n/i18n';
 import {
     Player,
     type PlayerAppearance,
     type PlayerUpgrades,
     MAX_UPGRADE_LEVEL,
     APPEARANCE_PRESETS,
+    getBodyTypeLabel,
+    getHairStyleLabel,
     loadSavedAppearance,
     savePlayerAppearance,
     loadPlayerUpgrades,
@@ -279,6 +282,7 @@ export class App {
      * mit animierter Pixel-Art-Szene und direkter Überleitung in den Charakter-Editor!
      */
     private renderWelcomeScreen() {
+        const lang = getLanguage();
         this.uiLayer.innerHTML = `
             <div class="menu-backdrop" style="background: rgba(5, 9, 7, 0.72); z-index: 45;">
                 <div class="pixel-panel" style="
@@ -286,18 +290,35 @@ export class App {
                     border: 4px solid #ffd166;
                     max-width: 680px;
                     width: 94%;
-                    padding: 32px 36px;
+                    padding: 28px 36px;
                     font-family: ${PIXEL_UI_FONT};
                     text-align: center;
                 ">
+                    <!-- Sprachauswahl vor dem Charakter-Editor -->
+                    <div style="display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 14px;">
+                        <span style="font-size: 13px; font-weight: 700; color: #cbd9de; letter-spacing: 1px;">SPRACHE / LANGUAGE:</span>
+                        <button id="btn-welcome-lang-de" class="pixel-btn" style="
+                            padding: 6px 14px; font-size: 15px; font-weight: 700; cursor: pointer;
+                            border: 2px solid ${lang === 'de' ? '#ffd166' : '#3d4a41'};
+                            background: ${lang === 'de' ? '#f4b942' : '#141c18'};
+                            color: ${lang === 'de' ? '#090d0b' : '#cbd9de'};
+                        ">🇩🇪 DEUTSCH</button>
+                        <button id="btn-welcome-lang-en" class="pixel-btn" style="
+                            padding: 6px 14px; font-size: 15px; font-weight: 700; cursor: pointer;
+                            border: 2px solid ${lang === 'en' ? '#ffd166' : '#3d4a41'};
+                            background: ${lang === 'en' ? '#f4b942' : '#141c18'};
+                            color: ${lang === 'en' ? '#090d0b' : '#cbd9de'};
+                        ">🇬🇧 ENGLISH</button>
+                    </div>
+
                     <div style="font-size: 16px; font-weight: 700; color: #a3d977; letter-spacing: 2px; margin-bottom: 6px;">
-                        WILLKOMMEN BEI
+                        ${tr('WILLKOMMEN BEI', 'WELCOME TO')}
                     </div>
-                    <div style="font-size: 44px; font-weight: 700; color: #ffd166; letter-spacing: 3px; margin-bottom: 6px;">
-                        🥾 TRAILPULS
+                    <div style="font-size: 40px; font-weight: 700; color: #ffd166; letter-spacing: 2.5px; margin-bottom: 6px;">
+                        🥾 WAYFARER’S PULSE
                     </div>
-                    <div style="font-size: 19px; font-weight: 600; color: #ffffff; margin-bottom: 22px;">
-                        Pixel, Puls & Blasenpflaster – Das Weitwander-Abenteuer
+                    <div style="font-size: 18px; font-weight: 600; color: #ffffff; margin-bottom: 18px;">
+                        ${tr('Pixel, Puls & Blasenpflaster – Das Weitwander-Abenteuer', 'Pixels, Pulse & Blister Plasters – The Thru-Hiking Adventure')}
                     </div>
 
                     <!-- Animiertes Pixel-Art-Diorama im Welcome-Screen -->
@@ -305,7 +326,7 @@ export class App {
                         background: #121a16;
                         border: 3px solid #6b4c30;
                         padding: 10px;
-                        margin-bottom: 20px;
+                        margin-bottom: 18px;
                         display: flex;
                         justify-content: center;
                     ">
@@ -316,16 +337,16 @@ export class App {
                         background: #121a16;
                         border: 2px solid rgba(255,255,255,0.16);
                         padding: 16px 20px;
-                        margin-bottom: 24px;
+                        margin-bottom: 22px;
                         text-align: left;
                         font-size: 18px;
                         font-weight: 600;
                         color: #e2e8f0;
                         line-height: 1.55;
                     ">
-                        <div>⛰️ Meistere <strong>100 Etappen</strong> durch Wälder, Wiesen, Dörfer, Städte & Alpen.</div>
-                        <div>💓 Steuere <strong>Puls & Kraft</strong> per Mausrad (↑/↓) – [N] Handy-Navi & [F] Foto.</div>
-                        <div>🎨 Erstelle jetzt zuerst <strong>deine eigene Wander-Figur</strong>!</div>
+                        <div>⛰️ ${tr('Meistere <strong>100 Etappen</strong> durch Wälder, Wiesen, Dörfer, Städte & Alpen.', 'Conquer <strong>100 stages</strong> across forests, meadows, villages, cities & Alps.')}</div>
+                        <div>💓 ${tr('Steuere <strong>Puls & Kraft</strong> per Mausrad (↑/↓) – [N] Handy-Navi & [F] Foto.', 'Control <strong>Pulse & Effort</strong> via wheel (↑/↓) – [N] Phone Navi & [F] Photo.')}</div>
+                        <div>🎨 ${tr('Erstelle jetzt zuerst <strong>deine eigene Wander-Figur</strong>!', 'Start by customizing <strong>your own thru-hiker character</strong>!')}</div>
                     </div>
 
                     <button id="btn-welcome-create" class="pixel-btn" style="
@@ -334,15 +355,24 @@ export class App {
                         border: 3px solid #fff3b0;
                         background: linear-gradient(180deg, #f4b942 0%, #c47335 100%);
                         color: #090d0b;
-                        font-size: 23px;
+                        font-size: 22px;
                         font-weight: 700;
                         cursor: pointer;
                     ">
-                        🎨 CHARAKTER ERSTELLEN & STARTEN ➔
+                        🎨 ${tr('CHARAKTER ERSTELLEN & STARTEN ➔', 'CREATE CHARACTER & START ➔')}
                     </button>
                 </div>
             </div>
         `;
+
+        document.getElementById('btn-welcome-lang-de')?.addEventListener('click', () => {
+            setLanguage('de');
+            this.renderWelcomeScreen();
+        });
+        document.getElementById('btn-welcome-lang-en')?.addEventListener('click', () => {
+            setLanguage('en');
+            this.renderWelcomeScreen();
+        });
 
         // Kleine Lagerfeuer- & Wander-Animation im Welcome-Screen-Canvas
         const wCanvas = document.getElementById('welcomeDioramaCanvas') as HTMLCanvasElement | null;
@@ -855,9 +885,10 @@ export class App {
             ? '★'.repeat(earnedStars) + '☆'.repeat(3 - earnedStars)
             : '☆☆☆';
 
-        const bodyLabel = APPEARANCE_PRESETS.bodyTypes.find(b => b.id === this.appearance.bodyType)?.label || 'Divers';
-        const hairLabel = APPEARANCE_PRESETS.hairStyles.find(h => h.style === this.appearance.hairStyle)?.label || 'Zöpfe';
+        const bodyLabel = getBodyTypeLabel(this.appearance.bodyType);
+        const hairLabel = getHairStyleLabel(this.appearance.hairStyle);
         const musicMuted = this.menuSound.getIsMusicMuted();
+        const lang = getLanguage();
 
         const nodesHtml = this.mapNodes.map((node) => {
             const lvl = node.level;
@@ -870,7 +901,7 @@ export class App {
             const badgeAbove = isCompleted
                 ? `<div style="color: #ffd166; font-size: 20px; letter-spacing: 2px; text-shadow: 0 3px 6px #000; margin-bottom: 3px;">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>`
                 : (isCurrent
-                    ? `<div style="background: #ffd166; color: #090d0b; font-size: 13px; font-weight: 900; padding: 3px 10px; border-radius: 6px; margin-bottom: 4px; box-shadow: 0 3px 0 #000;">▼ AKTUELL</div>`
+                    ? `<div style="background: #ffd166; color: #090d0b; font-size: 13px; font-weight: 900; padding: 3px 10px; border-radius: 6px; margin-bottom: 4px; box-shadow: 0 3px 0 #000;">▼ ${tr('AKTUELL', 'CURRENT')}</div>`
                     : `<div style="font-size: 18px; margin-bottom: 3px;">🔒</div>`);
 
             const bgCol = isSelected
@@ -933,46 +964,46 @@ export class App {
             {
                 key: 'shoeLevel' as keyof PlayerUpgrades,
                 icon: '🥾',
-                name: 'Trail-Schuhe',
+                name: tr('Trail-Schuhe', 'Trail Shoes'),
                 lvl: this.upgrades.shoeLevel,
                 desc: this.upgrades.shoeLevel >= MAX_UPGRADE_LEVEL
-                    ? `MAX: -${shoeCur}% Blasen & +Tempo`
+                    ? tr(`MAX: -${shoeCur}% Blasen & +Tempo`, `MAX: -${shoeCur}% Blisters & +Pace`)
                     : (this.upgrades.shoeLevel === 1
-                        ? `+1 bringt: -${shoeNext}% Blasen & +Tempo`
-                        : `Aktiv: -${shoeCur}% ➔ +1: -${shoeNext}% Blasen`)
+                        ? tr(`+1 bringt: -${shoeNext}% Blasen & +Tempo`, `+1 gives: -${shoeNext}% Blisters & +Pace`)
+                        : tr(`Aktiv: -${shoeCur}% ➔ +1: -${shoeNext}% Blasen`, `Active: -${shoeCur}% ➔ +1: -${shoeNext}% Blisters`))
             },
             {
                 key: 'cardioLevel' as keyof PlayerUpgrades,
                 icon: '❤️',
-                name: 'VO2max / Puls',
+                name: tr('VO2max / Puls', 'VO2max / Pulse'),
                 lvl: this.upgrades.cardioLevel,
                 desc: this.upgrades.cardioLevel >= MAX_UPGRADE_LEVEL
-                    ? `MAX: -${cardioCurBpm} BPM & +${cardioCurKm} KM`
+                    ? tr(`MAX: -${cardioCurBpm} BPM & +${cardioCurKm} KM`, `MAX: -${cardioCurBpm} BPM & +${cardioCurKm} KM`)
                     : (this.upgrades.cardioLevel === 1
-                        ? `+1 bringt: -${cardioNextBpm} BPM & +1,8 KM Ausdauer`
-                        : `Aktiv: -${cardioCurBpm} BPM (+${cardioCurKm} KM) ➔ +1,8 KM`)
+                        ? tr(`+1 bringt: -${cardioNextBpm} BPM & +1,8 KM Ausdauer`, `+1 gives: -${cardioNextBpm} BPM & +1.8 KM Endurance`)
+                        : tr(`Aktiv: -${cardioCurBpm} BPM (+${cardioCurKm} KM) ➔ +1,8 KM`, `Active: -${cardioCurBpm} BPM (+${cardioCurKm} KM) ➔ +1.8 KM`))
             },
             {
                 key: 'packLevel' as keyof PlayerUpgrades,
                 icon: '🎒',
-                name: 'Rucksack',
+                name: tr('Rucksack', 'Backpack'),
                 lvl: this.upgrades.packLevel,
                 desc: this.upgrades.packLevel >= MAX_UPGRADE_LEVEL
-                    ? `MAX: -${packCur}% Kraftverbrauch`
+                    ? tr(`MAX: -${packCur}% Kraftverbrauch`, `MAX: -${packCur}% Drain`)
                     : (this.upgrades.packLevel === 1
-                        ? `+1 bringt: -${packNext}% Kraftverbrauch`
-                        : `Aktiv: -${packCur}% ➔ +1: -${packNext}% Kraft`)
+                        ? tr(`+1 bringt: -${packNext}% Kraftverbrauch`, `+1 gives: -${packNext}% Stamina Drain`)
+                        : tr(`Aktiv: -${packCur}% ➔ +1: -${packNext}% Kraft`, `Active: -${packCur}% ➔ +1: -${packNext}% Drain`))
             },
             {
                 key: 'weatherLevel' as keyof PlayerUpgrades,
                 icon: '🧥',
-                name: 'Wetterschutz',
+                name: tr('Wetterschutz', 'Weather Gear'),
                 lvl: this.upgrades.weatherLevel,
                 desc: this.upgrades.weatherLevel >= MAX_UPGRADE_LEVEL
-                    ? `MAX: +${weatherCur}% Schutz & Bergab`
+                    ? tr(`MAX: +${weatherCur}% Schutz & Bergab`, `MAX: +${weatherCur}% Guard & Downhill`)
                     : (this.upgrades.weatherLevel === 1
-                        ? `+1 bringt: +${weatherNext}% Schutz & +1,5% Bergab`
-                        : `Aktiv: +${weatherCur}% ➔ +1: +${weatherNext}% Schutz`)
+                        ? tr(`+1 bringt: +${weatherNext}% Schutz & +1,5% Bergab`, `+1 gives: +${weatherNext}% Guard & +1.5% Downhill`)
+                        : tr(`Aktiv: +${weatherCur}% ➔ +1: +${weatherNext}% Schutz`, `Active: +${weatherCur}% ➔ +1: +${weatherNext}% Guard`))
             }
         ].map(u => {
             const isMax = u.lvl >= MAX_UPGRADE_LEVEL;
@@ -990,7 +1021,7 @@ export class App {
                 ">
                     <div style="text-align: left;">
                         <div style="font-size: 18px; font-weight: 700; color: #ffffff; margin-bottom: 2px;">
-                            ${u.icon} ${u.name} <span style="color: #ffd166;">St.${u.lvl}</span>
+                            ${u.icon} ${u.name} <span style="color: #ffd166;">${tr('St.', 'Lv.')}${u.lvl}</span>
                         </div>
                         <div style="font-size: 14px; font-weight: 600; color: #a3d977;">${u.desc}</div>
                     </div>
@@ -1019,7 +1050,7 @@ export class App {
                 font-family: ${PIXEL_UI_FONT};
                 pointer-events: auto;
             ">
-                <!-- OBEN: KOPFLEISTE MIT MUSIK-TOGGLE & CHARAKTER-EDITOR -->
+                <!-- OBEN: KOPFLEISTE MIT MUSIK-TOGGLE, SPRACHE & CHARAKTER-EDITOR -->
                 <div style="
                     position: absolute;
                     top: 18px;
@@ -1033,40 +1064,52 @@ export class App {
                     <div class="pixel-panel" style="
                         background: #090d0b;
                         border: 3px solid #6b4c30;
-                        padding: 12px 22px;
+                        padding: 12px 20px;
                         display: flex;
                         align-items: center;
-                        gap: 20px;
+                        gap: 16px;
                     ">
                         <div>
-                            <div style="font-size: 28px; font-weight: 700; color: #ffd166; letter-spacing: 1.5px;">
-                                🥾 TRAILPULS
+                            <div style="font-size: 26px; font-weight: 700; color: #ffd166; letter-spacing: 1.5px;">
+                                🥾 WAYFARER’S PULSE
                             </div>
-                            <div style="font-size: 16px; font-weight: 600; color: ${biomeInfo.color};">
-                                ${biomeInfo.icon} ${biomeInfo.name} • Etappe ${this.playerLevel}/100
+                            <div style="font-size: 15px; font-weight: 600; color: ${biomeInfo.color};">
+                                ${biomeInfo.icon} ${biomeInfo.name} • ${tr('Etappe', 'Stage')} ${this.playerLevel}/100
                             </div>
                         </div>
 
                         <div class="pixel-panel" style="
                             background: #18221c;
                             border: 2px solid #ffd166;
-                            padding: 6px 16px;
+                            padding: 6px 14px;
                             text-align: center;
                         ">
-                            <div style="font-size: 12px; color: #ffffff; font-weight: 700;">TRAIL-PUNKTE</div>
-                            <div style="font-size: 24px; font-weight: 700; color: #ffd166;">🏅 ${this.trailPoints} TP</div>
+                            <div style="font-size: 12px; color: #ffffff; font-weight: 700;">${tr('TRAIL-PUNKTE', 'TRAIL POINTS')}</div>
+                            <div style="font-size: 22px; font-weight: 700; color: #ffd166;">🏅 ${this.trailPoints} TP</div>
                         </div>
 
                         <button id="btn-toggle-music" class="pixel-btn" style="
                             background: #141c18;
                             border: 2px solid ${musicMuted ? '#4a5661' : '#8cb369'};
-                            padding: 10px 14px;
+                            padding: 10px 12px;
                             color: ${musicMuted ? '#7a8b99' : '#a3d977'};
-                            font-size: 16px;
+                            font-size: 15px;
                             font-weight: 700;
                             cursor: pointer;
                         ">
-                            ${musicMuted ? '🔇 MUSIK: AUS' : '🎵 MUSIK: AN'}
+                            ${musicMuted ? tr('🔇 MUSIK: AUS', '🔇 MUSIC: OFF') : tr('🎵 MUSIK: AN', '🎵 MUSIC: ON')}
+                        </button>
+
+                        <button id="btn-toggle-lang" class="pixel-btn" style="
+                            background: #141c18;
+                            border: 2px solid #ffd166;
+                            padding: 10px 12px;
+                            color: #ffd166;
+                            font-size: 15px;
+                            font-weight: 700;
+                            cursor: pointer;
+                        ">
+                            🌐 ${lang.toUpperCase()}
                         </button>
                     </div>
 
@@ -1091,7 +1134,7 @@ export class App {
                         "></span>
                         <div style="text-align: left;">
                             <div style="font-size: 15px; font-weight: 700; color: #ffd166; letter-spacing: 1px;">
-                                👕 CHARAKTER ANPASSEN
+                                👕 ${tr('CHARAKTER ANPASSEN', 'CUSTOMIZE HIKER')}
                             </div>
                             <div style="font-size: 19px; font-weight: 700; color: #ffffff; margin-top: 2px;">
                                 ${bodyLabel} • ${hairLabel}
@@ -1127,10 +1170,10 @@ export class App {
                         <div>
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                                 <span style="font-size: 20px; font-weight: 700; color: #a3d977;">
-                                    🏕️ BASISLAGER & AUSRÜSTUNG
+                                    🏕️ ${tr('BASISLAGER & AUSRÜSTUNG', 'BASECAMP & GEAR')}
                                 </span>
                                 <span style="font-size: 16px; color: #a3d977; font-weight: 700;">
-                                    Training: +5 TP je KM
+                                    ${tr('Training: +5 TP je KM', 'Training: +5 TP per KM')}
                                 </span>
                             </div>
 
@@ -1150,7 +1193,7 @@ export class App {
                             font-weight: 700;
                             cursor: pointer;
                         ">
-                            🌲 FREIES TRAINING STARTEN (OHNE ZEITLIMIT)
+                            🌲 ${tr('FREIES TRAINING STARTEN (OHNE ZEITLIMIT)', 'START FREE TRAINING (NO CUTOFF)')}
                         </button>
                     </div>
 
@@ -1167,7 +1210,7 @@ export class App {
                         <div>
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                                 <span style="font-size: 18px; font-weight: 700; color: #ffd166;">
-                                    🏆 ETAPPE #${this.selectedMapLevel}
+                                    🏆 ${tr('ETAPPE', 'STAGE')} #${this.selectedMapLevel}
                                 </span>
                                 <span style="font-size: 20px; font-weight: 700; color: #ffd166;">
                                     ${starDisplay}
@@ -1183,13 +1226,13 @@ export class App {
                                     📏 ${activeEvent.distanceKm} KM
                                 </div>
                                 <div class="pixel-panel" style="background: #141c18; border: 2px solid rgba(255,255,255,0.22); padding: 9px 16px; font-size: 20px; font-weight: 700; color: #a3d977;">
-                                    ⛰️ +${activeEvent.elevationHm} HM
+                                    ⛰️ +${activeEvent.elevationHm} ${tr('HM', 'M')}
                                 </div>
                                 <div class="pixel-panel" style="background: rgba(255, 209, 102, 0.16); border: 2px solid #ffd166; padding: 9px 16px; font-size: 20px; font-weight: 700; color: #ffd166;">
                                     ⏱️ LIMIT: ${cutoffStr}
                                 </div>
                                 <div class="pixel-panel" style="background: #142219; border: 2px solid #8cb369; padding: 9px 14px; font-size: 18px; font-weight: 700; color: #a3d977;">
-                                    🏅 +${activeEvent.baseRewardTp} TP Ziel-Bonus (+5 TP/KM)
+                                    🏅 +${activeEvent.baseRewardTp} TP ${tr('Ziel-Bonus (+5 TP/KM)', 'Finish Bonus (+5 TP/KM)')}
                                 </div>
                             </div>
                         </div>
@@ -1205,7 +1248,7 @@ export class App {
                             font-weight: 700;
                             cursor: pointer;
                         ">
-                            🥾 ETAPPE #${this.selectedMapLevel} STARTEN (${activeEvent.distanceKm} KM)
+                            🥾 ${tr(`ETAPPE #${this.selectedMapLevel} STARTEN`, `START STAGE #${this.selectedMapLevel}`)} (${activeEvent.distanceKm} KM)
                         </button>
                     </div>
                 </div>
@@ -1245,6 +1288,11 @@ export class App {
             this.renderFullScreenMapUI();
         });
 
+        document.getElementById('btn-toggle-lang')?.addEventListener('click', () => {
+            setLanguage(getLanguage() === 'de' ? 'en' : 'de');
+            this.renderFullScreenMapUI();
+        });
+
         document.getElementById('btn-open-creator')?.addEventListener('click', () => {
             this.openCharacterCreatorModal(false);
         });
@@ -1281,7 +1329,7 @@ export class App {
                 border: 3px solid ${active ? '#ffd166' : 'rgba(255,255,255,0.22)'};
                 background: ${active ? '#f4b942' : '#141c18'};
                 color: ${active ? '#090d0b' : '#ffffff'};
-            ">${b.label}</button>`;
+            ">${getBodyTypeLabel(b.id)}</button>`;
         }).join('');
 
         const currentHairIdx = Math.max(0, APPEARANCE_PRESETS.hairStyles.findIndex(h => h.style === this.appearance.hairStyle));
@@ -1293,12 +1341,12 @@ export class App {
             title: string;
             presets: { color: string; label: string }[];
         }[] = [
-                { prop: 'skinTone', title: '1. HAUTFARBE', presets: APPEARANCE_PRESETS.skinTones },
-                { prop: 'hairColor', title: '2. HAARE / KOPF', presets: APPEARANCE_PRESETS.hairColors },
-                { prop: 'jacketColor', title: '3. JACKENFARBE', presets: APPEARANCE_PRESETS.jacketColors },
-                { prop: 'pantsColor', title: '4. HOSENFARBE', presets: APPEARANCE_PRESETS.pantsColors },
-                { prop: 'packColor', title: '5. RUCKSACKFARBE', presets: APPEARANCE_PRESETS.packColors },
-                { prop: 'shoeColor', title: '6. SCHUHFARBE', presets: APPEARANCE_PRESETS.shoeColors }
+                { prop: 'skinTone', title: tr('1. HAUTFARBE', '1. SKIN TONE'), presets: APPEARANCE_PRESETS.skinTones },
+                { prop: 'hairColor', title: tr('2. HAARE / KOPF', '2. HAIR / HEAD'), presets: APPEARANCE_PRESETS.hairColors },
+                { prop: 'jacketColor', title: tr('3. JACKENFARBE', '3. JACKET'), presets: APPEARANCE_PRESETS.jacketColors },
+                { prop: 'pantsColor', title: tr('4. HOSENFARBE', '4. PANTS'), presets: APPEARANCE_PRESETS.pantsColors },
+                { prop: 'packColor', title: tr('5. RUCKSACKFARBE', '5. BACKPACK'), presets: APPEARANCE_PRESETS.packColors },
+                { prop: 'shoeColor', title: tr('6. SCHUHFARBE', '6. SHOES'), presets: APPEARANCE_PRESETS.shoeColors }
             ];
 
         const colorPickerBlocksHtml = colorCategories.map(cat => {
@@ -1338,7 +1386,7 @@ export class App {
                     <!-- 3 Stardew-Valley-Style HSL-Schieberegler (Farbton, Sättigung, Helligkeit) -->
                     <div style="display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 800; color: #cbd9de;">
                         <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
-                            <span style="width: 20px; flex-shrink: 0; color: #ffffff;">F:</span>
+                            <span style="width: 20px; flex-shrink: 0; color: #ffffff;">${tr('F:', 'H:')}</span>
                             <input type="range" class="hsl-slider" data-prop="${cat.prop}" data-chan="h" min="0" max="360" value="${hsl.h}" style="
                                 flex: 1; min-width: 0; height: 10px; border-radius: 5px; appearance: none; cursor: pointer;
                                 background: linear-gradient(90deg, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);
@@ -1356,7 +1404,7 @@ export class App {
                         </div>
 
                         <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
-                            <span style="width: 20px; flex-shrink: 0; color: #ffffff;">H:</span>
+                            <span style="width: 20px; flex-shrink: 0; color: #ffffff;">${tr('H:', 'L:')}</span>
                             <input type="range" class="hsl-slider" data-prop="${cat.prop}" data-chan="l" min="12" max="90" value="${hsl.l}" style="
                                 flex: 1; min-width: 0; height: 10px; border-radius: 5px; appearance: none; cursor: pointer;
                                 background: ${lightBg};
@@ -1385,17 +1433,17 @@ export class App {
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px;">
                         <div>
                             <div style="font-size: 28px; font-weight: 900; color: #ffd166;">
-                                ${isFirstTimeOnboarding ? '🥾 ERSTELLE DEINE WANDER-FIGUR' : '👕 CHARAKTER ANPASSEN'}
+                                ${isFirstTimeOnboarding ? tr('🥾 ERSTELLE DEINE WANDER-FIGUR', '🥾 CREATE YOUR HIKER') : tr('👕 CHARAKTER ANPASSEN', '👕 CUSTOMIZE HIKER')}
                             </div>
                             <div style="font-size: 15px; font-weight: 800; color: #a3d977;">
-                                Wähle Körperform, Frisur und mische jede Farbe stufenlos per Regler!
+                                ${tr('Wähle Körperform, Frisur und mische jede Farbe stufenlos per Regler!', 'Choose body shape, hairstyle & blend every color smoothly via sliders!')}
                             </div>
                         </div>
                         <button id="btn-random-char" style="
                             padding: 12px 18px; border-radius: 10px; border: 3px solid #8cb369;
                             background: #142219; color: #a3d977;
                             font-family: inherit; font-size: 17px; font-weight: 900; cursor: pointer;
-                        ">🎲 ZUFALLS-LOOK</button>
+                        ">🎲 ${tr('ZUFALLS-LOOK', 'RANDOM LOOK')}</button>
                     </div>
 
                     <div style="display: flex; gap: 20px; align-items: stretch; flex-wrap: wrap;">
@@ -1427,7 +1475,7 @@ export class App {
                             <!-- Körperform: Weiblich | Männlich | Divers -->
                             <div style="margin-top: 12px;">
                                 <div style="font-size: 14px; color: #ffd166; font-weight: 900; margin-bottom: 6px; text-align: center;">
-                                    KÖRPERFORM
+                                    ${tr('KÖRPERFORM', 'BODY TYPE')}
                                 </div>
                                 <div style="display: flex; gap: 6px;">${bodyBtns}</div>
                             </div>
@@ -1435,7 +1483,7 @@ export class App {
                             <!-- Frisur / Kopfbedeckung mit Stardew-Pfeilen ◀ / ▶ -->
                             <div style="margin-top: 12px;">
                                 <div style="font-size: 14px; color: #ffd166; font-weight: 900; margin-bottom: 6px; text-align: center;">
-                                    FRISUR / KOPF (${currentHairIdx + 1}/${APPEARANCE_PRESETS.hairStyles.length})
+                                    ${tr('FRISUR / KOPF', 'HAIR / HEADGEAR')} (${currentHairIdx + 1}/${APPEARANCE_PRESETS.hairStyles.length})
                                 </div>
                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                                     <button id="btn-hair-prev" style="
@@ -1443,7 +1491,7 @@ export class App {
                                         background: #18221c; color: #ffd166; font-size: 20px; font-weight: 900; cursor: pointer;
                                     ">◀</button>
                                     <div style="flex: 1; text-align: center; font-size: 18px; font-weight: 900; color: #ffffff;">
-                                        ${currentHairObj.label}
+                                        ${getHairStyleLabel(currentHairObj.style)}
                                     </div>
                                     <button id="btn-hair-next" style="
                                         width: 44px; height: 42px; border-radius: 8px; border: 2px solid #ffd166;
@@ -1471,7 +1519,7 @@ export class App {
                         color: #090d0b; font-family: inherit; font-size: 21px; font-weight: 900; cursor: pointer;
                         box-shadow: 0 5px 0 #5c3412;
                     ">
-                        ${isFirstTimeOnboarding ? '✓ CHARAKTER SPEICHERN & ABENTEUER BEGINNEN!' : '✓ SPEICHERN & ZURÜCK ZUR KARTE'}
+                        ${isFirstTimeOnboarding ? tr('✓ CHARAKTER SPEICHERN & ABENTEUER BEGINNEN!', '✓ SAVE CHARACTER & START ADVENTURE!') : tr('✓ SPEICHERN & ZURÜCK ZUR KARTE', '✓ SAVE & BACK TO MAP')}
                     </button>
                 </div>
             </div>
@@ -1701,12 +1749,12 @@ export class App {
         this.trailPoints += totalEarnedTp;
         this.saveProgress();
 
-        const eventName = eventConfig ? eventConfig.title.toUpperCase() : 'FREIES TRAINING';
+        const eventName = eventConfig ? eventConfig.title.toUpperCase() : tr('FREIES TRAINING', 'FREE TRAINING');
         const starsStr = earnedStars > 0 ? `${'★'.repeat(earnedStars)}${'☆'.repeat(3 - earnedStars)}` : '';
 
         const titleText = isSuccess
-            ? `${starsStr} ZIEL ERREICHT!`
-            : (stats.reason === 'TIMEOUT' ? '⏱️ ZEITLIMIT ABGELAUFEN' : '🛑 MARSCH BEENDET');
+            ? `${starsStr} ${tr('ZIEL ERREICHT!', 'FINISH REACHED!')}`
+            : (stats.reason === 'TIMEOUT' ? tr('⏱️ ZEITLIMIT ABGELAUFEN', '⏱️ CUTOFF EXCEEDED') : tr('🛑 MARSCH BEENDET', '🛑 HIKE ENDED'));
 
         const borderColor = isSuccess ? '#ffd166' : '#8cb369';
         const avgPace = stats.elapsedSeconds > 0
@@ -1725,7 +1773,7 @@ export class App {
                 margin-bottom: 14px;
             ">
                 <div style="font-size: 13px; font-weight: 700; color: #7cd1ff; margin-bottom: 8px; letter-spacing: 1px;">
-                    📸 DEIN ETAPPEN-ALBUM (${stats.photoCount} SCHNAPPSCHÜSSE):
+                    📸 ${tr(`DEIN ETAPPEN-ALBUM (${stats.photoCount} SCHNAPPSCHÜSSE):`, `YOUR STAGE ALBUM (${stats.photoCount} SNAPSHOTS):`)}
                 </div>
                 <div style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px;">
                     ${stats.capturedPhotos.map(ph => `
@@ -1773,10 +1821,10 @@ export class App {
                         color: #cbd9de;
                     ">
                         <span>⏱️ ${this.formatDuration(stats.elapsedSeconds)} (~${avgPace} km/h)</span>
-                        <span>⛰️ +${stats.elevationHm} HM</span>
+                        <span>⛰️ +${stats.elevationHm} ${tr('HM', 'M')}</span>
                         <span>💓 Max ${stats.maxHeartRate} BPM</span>
-                        <span>🦌 ${stats.wildlifeCount} Tiere</span>
-                        <span>📱 ${stats.navSuccessCount} Navi${stats.offTrackCount > 0 ? ` (${stats.offTrackCount}× verlaufen)` : ''}</span>
+                        <span>🦌 ${stats.wildlifeCount} ${tr('Tiere', 'Wildlife')}</span>
+                        <span>📱 ${stats.navSuccessCount} ${tr('Navi', 'Navi')}${stats.offTrackCount > 0 ? tr(` (${stats.offTrackCount}× verlaufen)`, ` (${stats.offTrackCount}× lost)`) : ''}</span>
                     </div>
 
                     <!-- TRANSPARENTE TRAIL-PUNKTE (TP) AUFSCHLÜSSELUNG -->
@@ -1791,45 +1839,45 @@ export class App {
                         line-height: 1.65;
                     ">
                         <div style="font-size: 13px; font-weight: 700; color: #ffd166; margin-bottom: 6px; letter-spacing: 1px;">
-                            TRAIL-PUNKTE (WÄHRUNG FÜR BASISLAGER-UPGRADES):
+                            ${tr('TRAIL-PUNKTE (WÄHRUNG FÜR BASISLAGER-UPGRADES):', 'TRAIL POINTS (CURRENCY FOR BASECAMP UPGRADES):')}
                         </div>
                         <div style="display: flex; justify-content: space-between;">
-                            <span>📏 Strecke (${stats.distanceKm.toFixed(2)} KM × 5 TP):</span>
+                            <span>📏 ${tr(`Strecke (${stats.distanceKm.toFixed(2)} KM × 5 TP):`, `Distance (${stats.distanceKm.toFixed(2)} KM × 5 TP):`)}</span>
                             <span style="color: #a3d977;">+${distanceTp} TP</span>
                         </div>
                         ${isSuccess ? `
                         <div style="display: flex; justify-content: space-between;">
-                            <span>🏆 Ziel-Prämie ${finishNote}:</span>
+                            <span>🏆 ${tr('Ziel-Prämie', 'Finish Bonus')} ${finishNote === '(Wiederholung 35%)' ? tr('(Wiederholung 35%)', '(Replay 35%)') : finishNote}:</span>
                             <span style="color: #ffd166;">+${finishBonusTp} TP</span>
                         </div>` : ''}
                         ${speedBonusTp > 0 ? `
                         <div style="display: flex; justify-content: space-between;">
-                            <span>⚡ Tempo-Prämie (${savedMinutes} Min. vor Limit):</span>
+                            <span>⚡ ${tr(`Tempo-Prämie (${savedMinutes} Min. vor Limit):`, `Speed Bonus (${savedMinutes}m under cutoff):`)}</span>
                             <span style="color: #ffd166;">+${speedBonusTp} TP</span>
                         </div>` : ''}
                         ${pbBonusTp > 0 ? `
                         <div style="display: flex; justify-content: space-between;">
-                            <span>🥇 Neue Bestzeit-Prämie:</span>
+                            <span>🥇 ${tr('Neue Bestzeit-Prämie:', 'New Personal Best:')}</span>
                             <span style="color: #ffd166;">+${pbBonusTp} TP</span>
                         </div>` : ''}
                         ${karmaTp > 0 ? `
                         <div style="display: flex; justify-content: space-between;">
-                            <span>🤝 Trail-Karma (${stats.karmaCount}× geholfen):</span>
+                            <span>🤝 ${tr(`Trail-Karma (${stats.karmaCount}× geholfen):`, `Trail Karma (helped ${stats.karmaCount}×):`)}</span>
                             <span style="color: #7cd1ff;">+${karmaTp} TP</span>
                         </div>` : ''}
                         ${discoveryTp > 0 ? `
                         <div style="display: flex; justify-content: space-between;">
-                            <span>🏔️ Entdeckungen (${stats.discoveryCount}× Gipfel/Quelle/Navi):</span>
+                            <span>🏔️ ${tr(`Entdeckungen (${stats.discoveryCount}× Gipfel/Quelle/Navi):`, `Discoveries (${stats.discoveryCount}× Spots/Navi):`)}</span>
                             <span style="color: #a3d977;">+${discoveryTp} TP</span>
                         </div>` : ''}
                         ${photoTp > 0 ? `
                         <div style="display: flex; justify-content: space-between;">
-                            <span>📸 Foto-Ausbeute (${stats.photoCount} Fotos):</span>
+                            <span>📸 ${tr(`Foto-Ausbeute (${stats.photoCount} Fotos):`, `Photo Album (${stats.photoCount} shots):`)}</span>
                             <span style="color: #7cd1ff;">+${photoTp} TP</span>
                         </div>` : ''}
                         <div style="border-top: 2px solid rgba(255,255,255,0.18); margin-top: 8px; padding-top: 8px; display: flex; justify-content: space-between; font-size: 21px; font-weight: 700; color: #ffd166;">
-                            <span>🏅 Gesamt erhalten:</span>
-                            <span>+${totalEarnedTp} TP (Konto: ${this.trailPoints} TP)</span>
+                            <span>🏅 ${tr('Gesamt erhalten:', 'Total Earned:')}</span>
+                            <span>+${totalEarnedTp} TP (${tr('Konto', 'Total')}: ${this.trailPoints} TP)</span>
                         </div>
                     </div>
 
@@ -1842,7 +1890,7 @@ export class App {
                             border: 3px solid #fff3b0; background: linear-gradient(180deg, #f4b942 0%, #c47335 100%);
                             color: #090d0b; font-size: 21px; font-weight: 700; cursor: pointer;
                         ">
-                            🥾 DIREKT ZUR ETAPPE #${nextEvent.level}: ${nextEvent.title.toUpperCase()} (${nextEvent.distanceKm} KM)
+                            🥾 ${tr(`DIREKT ZUR ETAPPE #${nextEvent.level}:`, `NEXT STAGE #${nextEvent.level}:`)} ${nextEvent.title.toUpperCase()} (${nextEvent.distanceKm} KM)
                         </button>` : ''}
 
                         <button id="btn-back-menu" class="pixel-btn" style="
@@ -1851,7 +1899,7 @@ export class App {
                             background: ${nextEvent ? '#142219' : 'linear-gradient(180deg, #f4b942 0%, #c47335 100%)'};
                             color: ${nextEvent ? '#a3d977' : '#090d0b'}; font-size: 21px; font-weight: 700; cursor: pointer;
                         ">
-                            🗺️ ZUR WANDERKARTE & AUSRÜSTUNG
+                            🗺️ ${tr('ZUR WANDERKARTE & AUSRÜSTUNG', 'TO TRAIL MAP & GEAR')}
                         </button>
                     </div>
                 </div>
@@ -1896,14 +1944,14 @@ export class App {
                                 width: 100%; padding: 16px; margin-bottom: 14px;
                                 border: 3px solid #fff3b0; background: linear-gradient(180deg, #f4b942 0%, #c47335 100%);
                                 color: #090d0b; font-size: 21px; font-weight: 700; cursor: pointer;
-                            ">▶️ WEITERWANDERN</button>
+                            ">▶️ ${tr('WEITERWANDERN', 'RESUME HIKE')}</button>
 
                             <button id="btn-abort" class="pixel-btn" style="
                                 width: 100%; padding: 15px;
                                 border: 3px solid #8cb369; background: #142219;
                                 color: #a3d977; font-size: 18px; font-weight: 700; cursor: pointer;
                             ">
-                                🏕️ ZUR KARTE (+${earnedNow} TP MITNEHMEN)
+                                🏕️ ${tr(`ZUR KARTE (+${earnedNow} TP MITNEHMEN)`, `TO MAP (KEEP +${earnedNow} TP)`)}
                             </button>
                         </div>
                     </div>

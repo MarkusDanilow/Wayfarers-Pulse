@@ -2,6 +2,7 @@ import { GAME_CONFIG, getLandscapeThemeForLevel, type LandscapeTheme } from '../
 import { SoundManager } from '../core/SoundManager';
 import { Player } from './Player';
 import { PixelFont } from '../ui/PixelFont';
+import { tr } from '../i18n/i18n';
 
 export interface BiomeConfig {
     name: string;
@@ -205,13 +206,13 @@ export class Terrain {
         const nextVp = this.activeVpList.find(vp => vp > currentKm);
         if (nextVp !== undefined) {
             const distToVp = Math.max(0.5, nextVp - currentKm).toFixed(1);
-            return `${distToVp} KM BIS VP ${this.getVpNumber(nextVp)}`;
+            return tr(`${distToVp} KM BIS VP ${this.getVpNumber(nextVp)}`, `${distToVp} KM TO AID ${this.getVpNumber(nextVp)}`);
         }
         if (this.targetDistanceKm !== undefined) {
             const distToFinish = Math.max(0.5, this.targetDistanceKm - currentKm).toFixed(1);
-            return `${distToFinish} KM BIS ZIEL`;
+            return tr(`${distToFinish} KM BIS ZIEL`, `${distToFinish} KM TO FINISH`);
         }
-        return 'FREIES TRAINING';
+        return tr('FREIES TRAINING', 'FREE TRAINING');
     }
 
     public setRouteOverride(type: RouteOverrideType, meters: number) {
@@ -365,7 +366,12 @@ export class Terrain {
         const jackets = ['#c85a32', '#3b7a57', '#3d6b8c', '#b8862d', '#7a4b6e', '#4f7cac', '#8cb369'];
         const packs = ['#2b343b', '#5c4028', '#8c4227', '#384740', '#4a3525'];
         const hats = ['#1a1412', '#2b1b12', '#e09f3e', '#d94136', '#7a4b6e', '#3d5943'];
-        const mutters = ['Servus!', 'Moin!', 'Starke Pace!', 'Zieh durch!'];
+        const mutters = [
+            tr('Servus!', 'Howdy!'),
+            tr('Moin!', 'Morning!'),
+            tr('Starke Pace!', 'Strong pace!'),
+            tr('Zieh durch!', 'Keep going!')
+        ];
 
         let needType: HikerNeedType = 'NONE';
         let isResting = false;
@@ -377,7 +383,7 @@ export class Terrain {
         if (forceFastOvertaker) {
             baseSpeed = 1.24 + (seed % 3) * 0.08;
             isResting = false;
-            shortMutter = 'Links vorbei!';
+            shortMutter = tr('Links vorbei!', 'On your left!');
         } else {
             const eventRoll = this.hash(seed * 17.3);
 
@@ -385,26 +391,26 @@ export class Terrain {
                 needType = 'NEED_PLASTER';
                 isResting = true;
                 baseSpeed = 0.48;
-                shortCallout = 'BLASE! PFLASTER?';
-                thankYouText = '+4% MAX-CAP, FLOW & +15 TP!';
+                shortCallout = tr('BLASE! PFLASTER?', 'BLISTER! PLASTER?');
+                thankYouText = tr('+4% MAX-CAP, FLOW & +15 TP!', '+4% MAX CAP, FLOW & +15 TP!');
             } else if (eventRoll < 0.13) {
                 needType = 'NEED_SNACK';
                 isResting = true;
                 baseSpeed = 0.50;
-                shortCallout = 'HUNGERAST! RIEGEL?';
-                thankYouText = '+4% MAX-CAP, FLOW & +15 TP!';
+                shortCallout = tr('HUNGERAST! RIEGEL?', 'BONKED! SNACK?');
+                thankYouText = tr('+4% MAX-CAP, FLOW & +15 TP!', '+4% MAX CAP, FLOW & +15 TP!');
             } else if (eventRoll < 0.19) {
                 needType = 'NEED_WATER';
                 isResting = true;
                 baseSpeed = 0.52;
-                shortCallout = 'DURST! WASSER?';
-                thankYouText = '+3% MAX-CAP, FLOW & +15 TP!';
+                shortCallout = tr('DURST! WASSER?', 'THIRSTY! WATER?');
+                thankYouText = tr('+3% MAX-CAP, FLOW & +15 TP!', '+3% MAX CAP, FLOW & +15 TP!');
             } else if (eventRoll < 0.25) {
                 needType = 'NEED_DIRECTIONS';
                 isResting = true;
                 baseSpeed = 0.62;
-                shortCallout = 'VERLAUFEN! WEG?';
-                thankYouText = '0.7 KM FLOW & +15 TP KARMA!';
+                shortCallout = tr('VERLAUFEN! WEG?', 'LOST! WAY?');
+                thankYouText = tr('0.7 KM FLOW & +15 TP KARMA!', '0.7 KM FLOW & +15 TP KARMA!');
             } else {
                 needType = 'NONE';
                 isResting = eventRoll > 0.86;
@@ -682,7 +688,7 @@ export class Terrain {
                         npc.baseSpeed = 0.88;
                         player.restoreFatigueCap(4);
                         player.recordKarmaHelp(15);
-                        player.triggerFlowBoost(900, 10, '★ PFLASTER GEGEBEN: +4% MAX & +15 TP!');
+                        player.triggerFlowBoost(900, 10, tr('★ PFLASTER GEGEBEN: +4% MAX & +15 TP!', '★ PLASTER SHARED: +4% MAX & +15 TP!'));
                         return 'NPC_HELPED';
                     } else if (npc.needType === 'NEED_SNACK') {
                         if (player.snackCharges <= 0) return 'NPC_NO_ITEM';
@@ -692,7 +698,7 @@ export class Terrain {
                         npc.baseSpeed = 0.88;
                         player.restoreFatigueCap(4);
                         player.recordKarmaHelp(15);
-                        player.triggerFlowBoost(900, 12, '★ RIEGEL GETEILT: +4% MAX & +15 TP!');
+                        player.triggerFlowBoost(900, 12, tr('★ RIEGEL GETEILT: +4% MAX & +15 TP!', '★ SNACK SHARED: +4% MAX & +15 TP!'));
                         return 'NPC_HELPED';
                     } else if (npc.needType === 'NEED_WATER') {
                         if (player.waterCharges <= 0) return 'NPC_NO_ITEM';
@@ -702,14 +708,14 @@ export class Terrain {
                         npc.baseSpeed = 0.88;
                         player.restoreFatigueCap(3);
                         player.recordKarmaHelp(15);
-                        player.triggerFlowBoost(800, 10, '★ WASSER GETEILT: +3% MAX & +15 TP!');
+                        player.triggerFlowBoost(800, 10, tr('★ WASSER GETEILT: +3% MAX & +15 TP!', '★ WATER SHARED: +3% MAX & +15 TP!'));
                         return 'NPC_HELPED';
                     } else if (npc.needType === 'NEED_DIRECTIONS') {
                         npc.interacted = true;
                         npc.isResting = false;
                         npc.baseSpeed = 0.92;
                         player.recordKarmaHelp(15);
-                        player.triggerFlowBoost(700, 5, '🗺️ WEG GEWIESEN: FLOW & +15 TP!');
+                        player.triggerFlowBoost(700, 5, tr('🗺️ WEG GEWIESEN: FLOW & +15 TP!', '🗺️ DIRECTIONS GIVEN: FLOW & +15 TP!'));
                         return 'NPC_HELPED';
                     }
                 }
@@ -752,7 +758,7 @@ export class Terrain {
             const finishWx = GAME_CONFIG.player.startX + this.targetDistanceKm * 1000;
             if (Math.abs(finishWx - playerWorldX) < 320 && !this.photoCapturedSectors.has(-999)) {
                 this.photoCapturedSectors.add(-999);
-                return { label: 'ZIEL-PANORAMA', bonusTp: 18 };
+                return { label: tr('ZIEL-PANORAMA', 'FINISH PANORAMA'), bonusTp: 18 };
             }
         }
 
@@ -763,18 +769,18 @@ export class Terrain {
             if (Math.abs(hl.worldX - playerWorldX) < 340 && !this.photoCapturedSectors.has(s)) {
                 this.photoCapturedSectors.add(s);
                 switch (hl.type) {
-                    case 'OWL_TREE': return { label: 'WALDKAUZ-PORTRÄT', bonusTp: 20 };
-                    case 'WOODPECKER_TREE': return { label: 'SPECHT AM STAMM', bonusTp: 20 };
-                    case 'SQUIRREL_TREE': return { label: 'EICHHÖRNCHEN-KLICK', bonusTp: 18 };
-                    case 'WILDLIFE': return { label: 'WILDTIER-SCHNAPPSCHUSS', bonusTp: 20 };
-                    case 'WATERFALL_CLIFF': return { label: 'WASSERFALL-MOTIV', bonusTp: 15 };
-                    case 'MOUNTAIN_LAKE': return { label: 'BERGSEE-SPIEGELUNG', bonusTp: 15 };
-                    case 'SUMMIT_VISTA': return { label: 'GIPFEL-PANORAMA', bonusTp: 15 };
-                    case 'SPRING_FOUNTAIN': return { label: 'ALPEN-BRUNNEN', bonusTp: 12 };
-                    case 'TRAIL_SHRINE': return { label: 'STEMPEL-IDYLLE', bonusTp: 12 };
-                    case 'BERRY_PATCH': return { label: 'WALDBEEREN-MAKRO', bonusTp: 10 };
+                    case 'OWL_TREE': return { label: tr('WALDKAUZ-PORTRÄT', 'OWL PORTRAIT'), bonusTp: 20 };
+                    case 'WOODPECKER_TREE': return { label: tr('SPECHT AM STAMM', 'WOODPECKER SHOT'), bonusTp: 20 };
+                    case 'SQUIRREL_TREE': return { label: tr('EICHHÖRNCHEN-KLICK', 'SQUIRREL SNAP'), bonusTp: 18 };
+                    case 'WILDLIFE': return { label: tr('WILDTIER-SCHNAPPSCHUSS', 'WILDLIFE SNAPSHOT'), bonusTp: 20 };
+                    case 'WATERFALL_CLIFF': return { label: tr('WASSERFALL-MOTIV', 'WATERFALL SHOT'), bonusTp: 15 };
+                    case 'MOUNTAIN_LAKE': return { label: tr('BERGSEE-SPIEGELUNG', 'ALPINE LAKE VIEW'), bonusTp: 15 };
+                    case 'SUMMIT_VISTA': return { label: tr('GIPFEL-PANORAMA', 'SUMMIT PANORAMA'), bonusTp: 15 };
+                    case 'SPRING_FOUNTAIN': return { label: tr('ALPEN-BRUNNEN', 'ALPINE SPRING'), bonusTp: 12 };
+                    case 'TRAIL_SHRINE': return { label: tr('STEMPEL-IDYLLE', 'STAMP SHRINE'), bonusTp: 12 };
+                    case 'BERRY_PATCH': return { label: tr('WALDBEEREN-MAKRO', 'WILD BERRIES'), bonusTp: 10 };
                     case 'WIDE_RIVER':
-                    case 'STREAM_BRIDGE': return { label: 'FLUSSBRÜCKEN-BLICK', bonusTp: 12 };
+                    case 'STREAM_BRIDGE': return { label: tr('FLUSSBRÜCKEN-BLICK', 'RIVER BRIDGE VIEW'), bonusTp: 12 };
                     default: break;
                 }
             }
@@ -782,27 +788,27 @@ export class Terrain {
 
         if (hasRainbow && !this.photoCapturedSectors.has(-777)) {
             this.photoCapturedSectors.add(-777);
-            return { label: 'REGENBOGEN-WUNDER', bonusTp: 20 };
+            return { label: tr('REGENBOGEN-WUNDER', 'RAINBOW WONDER'), bonusTp: 20 };
         }
         if (isNight && !this.photoCapturedSectors.has(-555)) {
             this.photoCapturedSectors.add(-555);
-            return { label: 'STERNENHIMMEL-TOUR', bonusTp: 12 };
+            return { label: tr('STERNENHIMMEL-TOUR', 'STARRY NIGHT HIKE'), bonusTp: 12 };
         }
         if (weather === 'MIST' && !this.photoCapturedSectors.has(-444)) {
             this.photoCapturedSectors.add(-444);
-            return { label: 'MYSTISCHER NEBEL', bonusTp: 10 };
+            return { label: tr('MYSTISCHER NEBEL', 'MYSTICAL MIST'), bonusTp: 10 };
         }
 
         const urbanKey = -1000 - Math.floor(playerWorldX / 1500);
         if ((this.biome.theme === 'CITY' || this.biome.theme === 'VILLAGE') && !this.photoCapturedSectors.has(urbanKey)) {
             this.photoCapturedSectors.add(urbanKey);
             return {
-                label: this.biome.theme === 'CITY' ? 'ALTSTADT-KULISSE' : 'FACHWERK-IDYLLE',
+                label: this.biome.theme === 'CITY' ? tr('ALTSTADT-KULISSE', 'OLD TOWN VIEW') : tr('FACHWERK-IDYLLE', 'VILLAGE CHARM'),
                 bonusTp: 10
             };
         }
 
-        return { label: 'TRAIL-ERINNERUNG', bonusTp: 3 };
+        return { label: tr('TRAIL-ERINNERUNG', 'TRAIL MEMORY'), bonusTp: 3 };
     }
 
     public draw(
@@ -1424,7 +1430,7 @@ export class Terrain {
         ctx.fillRect(sx + P * 8, y - P * 20, P * 2, P * 20);
 
         // Start-Banner oben (dynamisch an Pixel-Textbreite angepasst!)
-        const startLabel = '★ START • VIEL ERFOLG! ★';
+        const startLabel = tr('★ START • VIEL ERFOLG! ★', '★ START • GOOD LUCK! ★');
         const startTextW = PixelFont.measureText(startLabel, { pixelSize: 2, bold: true }).width;
         const bw = Math.max(P * 23, Math.ceil(startTextW) + 40);
         const bx = sx - Math.floor(bw / 2);
@@ -1522,7 +1528,7 @@ export class Terrain {
         }
 
         // 4. Großes Finisher-Hauptbanner oben + wehende Fahnen (Breite dynamisch am Pixel-Text gemessen!)
-        const finishLabel = '★ ZIEL • FINISHER ★';
+        const finishLabel = tr('★ ZIEL • FINISHER ★', '★ FINISH • FINISHER! ★');
         const finishTextW = PixelFont.measureText(finishLabel, { pixelSize: 3, bold: true }).width;
         const bw = Math.max(P * 27, Math.ceil(finishTextW) + 52);
         const bx = sx - Math.floor(bw / 2);
@@ -1555,7 +1561,7 @@ export class Terrain {
         this.pendingFloatingTexts.push({
             x: sx,
             y: y - P * 11,
-            text: '🎉 JAWOLL! ZIEH DURCH INS ZIEL!',
+            text: tr('🎉 JAWOLL! ZIEH DURCH INS ZIEL!', '🎉 PUSH THROUGH TO THE FINISH!'),
             color: '#ffd166'
         });
     }
@@ -1670,7 +1676,7 @@ export class Terrain {
                     this.pendingFloatingTexts.push({
                         x: px,
                         y: groundY - HP * 14,
-                        text: '🎉 Im Ziel!',
+                        text: tr('🎉 Im Ziel!', '🎉 Finished!'),
                         color: '#ffd166'
                     });
                 } else if (npc.shortMutter && absDist < 90) {
@@ -1711,7 +1717,7 @@ export class Terrain {
                 distToPlayer: absDist,
                 iconType,
                 borderCol: '#8cb369',
-                line1Text: '✓ DANKE FÜR DEINE HILFE!',
+                line1Text: tr('✓ DANKE FÜR DEINE HILFE!', '✓ THANKS FOR YOUR HELP!'),
                 line1Col: '#a3d977',
                 line2Text: npc.thankYouText,
                 line2Col: '#ffffff'
@@ -1729,42 +1735,42 @@ export class Terrain {
         if (player) {
             if (npc.needType === 'NEED_PLASTER') {
                 const c = player.plasterCharges;
-                line1Text = c > 0 ? '[LEERTASTE] 1X PFLASTER GEBEN' : 'KEIN PFLASTER ÜBRIG (0/2)';
+                line1Text = c > 0 ? tr('[LEERTASTE] 1X PFLASTER GEBEN', '[SPACE] GIVE 1X PLASTER') : tr('KEIN PFLASTER ÜBRIG (0/2)', 'NO PLASTER LEFT (0/2)');
                 line1Col = c > 0 ? '#ffffff' : '#ff6b5b';
                 borderCol = c === 1 ? '#ff6b5b' : (c > 1 ? '#ffd166' : '#6b4c30');
                 line2Text = c <= 0
-                    ? `Vorrat leer (${wpShort})`
+                    ? tr(`Vorrat leer (${wpShort})`, `Out of stock (${wpShort})`)
                     : (c === 1
-                        ? `⚠️ DEIN LETZTES! (${wpShort}) ➔ +4% MAX & FLOW`
-                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`);
+                        ? tr(`⚠️ DEIN LETZTES! (${wpShort}) ➔ +4% MAX & FLOW`, `⚠️ YOUR LAST ONE! (${wpShort}) ➔ +4% MAX & FLOW`)
+                        : tr(`Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`, `Stock: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`));
                 line2Col = c <= 1 ? '#ff6b5b' : '#a3d977';
             } else if (npc.needType === 'NEED_SNACK') {
                 const c = player.snackCharges;
-                line1Text = c > 0 ? '[LEERTASTE] 1X RIEGEL TEILEN' : 'KEIN RIEGEL ÜBRIG (0/3)';
+                line1Text = c > 0 ? tr('[LEERTASTE] 1X RIEGEL TEILEN', '[SPACE] SHARE 1X SNACK') : tr('KEIN RIEGEL ÜBRIG (0/3)', 'NO SNACK LEFT (0/3)');
                 line1Col = c > 0 ? '#ffffff' : '#ff6b5b';
                 borderCol = c === 1 ? '#ff6b5b' : (c > 1 ? '#ffd166' : '#6b4c30');
                 line2Text = c <= 0
-                    ? `Vorrat leer (${wpShort})`
+                    ? tr(`Vorrat leer (${wpShort})`, `Out of stock (${wpShort})`)
                     : (c === 1
-                        ? `⚠️ DEIN LETZTER! (${wpShort}) ➔ +4% MAX & FLOW`
-                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`);
+                        ? tr(`⚠️ DEIN LETZTER! (${wpShort}) ➔ +4% MAX & FLOW`, `⚠️ YOUR LAST ONE! (${wpShort}) ➔ +4% MAX & FLOW`)
+                        : tr(`Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`, `Stock: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`));
                 line2Col = c <= 1 ? '#ff6b5b' : '#a3d977';
             } else if (npc.needType === 'NEED_WATER') {
                 const c = player.waterCharges;
-                line1Text = c > 0 ? '[LEERTASTE] 1X WASSER TEILEN' : 'FLASCHE SELBST LEER (0/3)';
+                line1Text = c > 0 ? tr('[LEERTASTE] 1X WASSER TEILEN', '[SPACE] SHARE 1X WATER') : tr('FLASCHE SELBST LEER (0/3)', 'BOTTLE EMPTY (0/3)');
                 line1Col = c > 0 ? '#ffffff' : '#ff6b5b';
                 borderCol = c === 1 ? '#ff6b5b' : (c > 1 ? '#7cd1ff' : '#6b4c30');
                 line2Text = c <= 0
-                    ? `Vorrat leer (${wpShort})`
+                    ? tr(`Vorrat leer (${wpShort})`, `Out of stock (${wpShort})`)
                     : (c === 1
-                        ? `⚠️ LETZTER SCHLUCK! (${wpShort}) ➔ +3% MAX & +15 TP`
-                        : `Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +3% MAX & +15 TP`);
+                        ? tr(`⚠️ LETZTER SCHLUCK! (${wpShort}) ➔ +3% MAX & +15 TP`, `⚠️ LAST SIP! (${wpShort}) ➔ +3% MAX & +15 TP`)
+                        : tr(`Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +3% MAX & +15 TP`, `Stock: ${c}➔${c - 1} (${wpShort}) ➔ +3% MAX & +15 TP`));
                 line2Col = c <= 1 ? '#ff6b5b' : '#7cd1ff';
             } else if (npc.needType === 'NEED_DIRECTIONS') {
-                line1Text = '[LEERTASTE] WEG WEISEN (GRATIS)';
+                line1Text = tr('[LEERTASTE] WEG WEISEN (GRATIS)', '[SPACE] GIVE DIRECTIONS (FREE)');
                 line1Col = '#ffffff';
                 borderCol = '#a3d977';
-                line2Text = 'Kurzer Tipp auf der Karte ➔ FLOW & +15 TP KARMA';
+                line2Text = tr('Kurzer Tipp auf der Karte ➔ FLOW & +15 TP KARMA', 'Quick map pointer ➔ FLOW & +15 TP KARMA');
                 line2Col = '#a3d977';
             }
         }
@@ -1921,10 +1927,10 @@ export class Terrain {
         ctx.fillRect(w2X, w2Y - P * 2, P * 2, P * 2);
 
         const vpChatter = [
-            '🍲 HEISSE BRÜHE!',
-            '🩹 FÜSSE TAPEN!',
-            '💧 FLASCHEN FÜLLEN!',
-            '🔥 STARKE STIMMUNG!'
+            tr('🍲 HEISSE BRÜHE!', '🍲 HOT BROTH!'),
+            tr('🩹 FÜSSE TAPEN!', '🩹 TAPE FEET!'),
+            tr('💧 FLASCHEN FÜLLEN!', '💧 FILL BOTTLES!'),
+            tr('🔥 STARKE STIMMUNG!', '🔥 GREAT VIBES!')
         ];
         const chatIdx = Math.floor(now / 2400) % vpChatter.length;
         this.pendingFloatingTexts.push({
@@ -1948,7 +1954,7 @@ export class Terrain {
         ctx.fillRect(dogX - P, dogY - P * 2 + tailWag, P, P);
         ctx.fillRect(dogX + P * 2, dogY - P * 3, P, P);
 
-        const label = `VP ${vpNum} (${km} KM)`;
+        const label = tr(`VP ${vpNum} (${km} KM)`, `AID ${vpNum} (${km} KM)`);
         const labelW = Math.max(P * 20, Math.ceil(PixelFont.measureText(label, { pixelSize: 2, bold: true }).width) + 32);
         const labelX = sx - Math.floor(labelW / 2);
         ctx.fillStyle = '#090d0b';
@@ -2102,9 +2108,9 @@ export class Terrain {
                 distToPlayer: absDist,
                 iconType: 'SPRING',
                 borderCol: collected ? '#8cb369' : '#7cd1ff',
-                line1Text: collected ? '✓ BERGQUELLE GENUTZT!' : '[LEERTASTE] BERGQUELLE',
+                line1Text: collected ? tr('✓ BERGQUELLE GENUTZT!', '✓ SPRING REFRESHED!') : tr('[LEERTASTE] BERGQUELLE', '[SPACE] MOUNTAIN SPRING'),
                 line1Col: '#ffffff',
-                line2Text: '+5% KRAFT • +1 WASSER • +10 TP',
+                line2Text: tr('+5% KRAFT • +1 WASSER • +10 TP', '+5% STAMINA • +1 WATER • +10 TP'),
                 line2Col: collected ? '#a3d977' : '#7cd1ff'
             });
         }
@@ -2134,9 +2140,9 @@ export class Terrain {
                 distToPlayer: absDist,
                 iconType: 'SUMMIT',
                 borderCol: '#ffd166',
-                line1Text: collected ? '★ GIPFEL-FLOW AKTIV!' : '[LEERTASTE] GIPFELKREUZ',
+                line1Text: collected ? tr('★ GIPFEL-FLOW AKTIV!', '★ SUMMIT FLOW ACTIVE!') : tr('[LEERTASTE] GIPFELKREUZ', '[SPACE] SUMMIT CROSS'),
                 line1Col: '#ffd166',
-                line2Text: '+4% KRAFT • 600M FLOW • +10 TP',
+                line2Text: tr('+4% KRAFT • 600M FLOW • +10 TP', '+4% STAMINA • 600M FLOW • +10 TP'),
                 line2Col: '#a3d977'
             });
         }
@@ -2178,9 +2184,9 @@ export class Terrain {
                 distToPlayer: absDist,
                 iconType: 'LAKE',
                 borderCol: collected ? '#8cb369' : '#7cd1ff',
-                line1Text: collected ? '★ SEE-FRISCHE AKTIV!' : '[LEERTASTE] BERGSEE-RAST',
+                line1Text: collected ? tr('★ SEE-FRISCHE AKTIV!', '★ LAKE BREEZE ACTIVE!') : tr('[LEERTASTE] BERGSEE-RAST', '[SPACE] ALPINE LAKE'),
                 line1Col: '#ffffff',
-                line2Text: '+4% KRAFT • 500M FLOW • +10 TP',
+                line2Text: tr('+4% KRAFT • 500M FLOW • +10 TP', '+4% STAMINA • 500M FLOW • +10 TP'),
                 line2Col: collected ? '#a3d977' : '#7cd1ff'
             });
         }
@@ -2212,9 +2218,9 @@ export class Terrain {
                 distToPlayer: absDist,
                 iconType: 'BERRY',
                 borderCol: collected ? '#8cb369' : '#ff6b7a',
-                line1Text: collected ? '✓ WALDBEEREN GENASCHT!' : '[LEERTASTE] WALDBEEREN NASCHEN',
+                line1Text: collected ? tr('✓ WALDBEEREN GENASCHT!', '✓ BERRIES PICKED!') : tr('[LEERTASTE] WALDBEEREN NASCHEN', '[SPACE] PICK WILD BERRIES'),
                 line1Col: '#ffffff',
-                line2Text: '+4% KRAFT • +5 TP ENTDECKER-BONUS',
+                line2Text: tr('+4% KRAFT • +5 TP ENTDECKER-BONUS', '+4% STAMINA • +5 TP DISCOVERY'),
                 line2Col: collected ? '#a3d977' : '#ffd166'
             });
         }
@@ -2241,9 +2247,9 @@ export class Terrain {
                 distToPlayer: absDist,
                 iconType: 'SHRINE',
                 borderCol: collected ? '#8cb369' : '#ffd166',
-                line1Text: collected ? '✓ WANDERSTEMPEL IM PASS!' : '[LEERTASTE] WANDER-STEMPEL',
+                line1Text: collected ? tr('✓ WANDERSTEMPEL IM PASS!', '✓ TRAIL STAMP LOGGED!') : tr('[LEERTASTE] WANDER-STEMPEL', '[SPACE] TRAIL STAMP'),
                 line1Col: '#ffd166',
-                line2Text: '+5% KRAFT • 400M FLOW • +10 TP',
+                line2Text: tr('+5% KRAFT • 400M FLOW • +10 TP', '+5% STAMINA • 400M FLOW • +10 TP'),
                 line2Col: '#a3d977'
             });
         }
@@ -2293,7 +2299,7 @@ export class Terrain {
             this.pendingFloatingTexts.push({
                 x: owlX + P,
                 y: owlY - P * 4,
-                text: '🦉 Huhu!',
+                text: tr('🦉 Huhu!', '🦉 Hoot!'),
                 color: '#ffd166'
             });
         }
@@ -2340,7 +2346,7 @@ export class Terrain {
             this.pendingFloatingTexts.push({
                 x: sx + P,
                 y: sqY - P * 3,
-                text: '🐿️ Husch!',
+                text: tr('🐿️ Husch!', '🐿️ Zip!'),
                 color: '#f4a261'
             });
         }
@@ -2395,7 +2401,7 @@ export class Terrain {
             this.pendingFloatingTexts.push({
                 x: sx,
                 y: birdY - P * 4,
-                text: '🐦 Tock-tock!',
+                text: tr('🐦 Tock-tock!', '🐦 Tap-tap!'),
                 color: '#f4a261'
             });
         }

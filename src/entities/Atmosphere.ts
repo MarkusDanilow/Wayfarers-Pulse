@@ -2,6 +2,7 @@ import { GAME_CONFIG } from '../config';
 import { Player } from './Player';
 import { Game } from '../core/Game';
 import { type WeatherType } from '../core/SoundManager';
+import { tr } from '../i18n/i18n';
 
 interface LeafParticle {
     x: number;
@@ -254,11 +255,11 @@ export class Atmosphere {
     }
 
     public getWeatherLabel(): string {
-        if (this.currentWeather === 'STORM') return 'GEWITTER';
-        if (this.currentWeather === 'RAIN') return 'REGEN';
-        if (this.currentWeather === 'MIST') return 'BERGNEBEL';
-        if (this.windStrength > 0.25) return 'WINDBOEEN';
-        return 'KLAR';
+        if (this.currentWeather === 'STORM') return tr('GEWITTER', 'STORM');
+        if (this.currentWeather === 'RAIN') return tr('REGEN', 'RAIN');
+        if (this.currentWeather === 'MIST') return tr('BERGNEBEL', 'ALPINE MIST');
+        if (this.windStrength > 0.25) return tr('WINDBOEEN', 'GUSTS');
+        return tr('KLAR', 'CLEAR');
     }
 
     public getTimeOfDay(): number {
@@ -271,11 +272,11 @@ export class Atmosphere {
         const mins = totalMinutes % 60;
         const pad = (n: number) => n.toString().padStart(2, '0');
 
-        let phase = 'SONNIG';
-        if (hours >= 5 && hours < 8) phase = 'MORGENROT';
-        else if (hours >= 8 && hours < 18) phase = 'SONNIG';
-        else if (hours >= 18 && hours < 21) phase = 'ABENDROT';
-        else phase = 'NACHT';
+        let phase = tr('SONNIG', 'DAYLIGHT');
+        if (hours >= 5 && hours < 8) phase = tr('MORGENROT', 'DAWN');
+        else if (hours >= 8 && hours < 18) phase = tr('SONNIG', 'DAYLIGHT');
+        else if (hours >= 18 && hours < 21) phase = tr('ABENDROT', 'DUSK');
+        else phase = tr('NACHT', 'NIGHT');
 
         return {
             clock: `${pad(hours)}:${pad(mins)}`,
