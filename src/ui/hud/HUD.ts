@@ -95,16 +95,16 @@ export class HUD {
         let alert: ActionAlert | null = null;
         if (nav.offTrackMeters > 0) {
             alert = {
-                keyLabel: 'N',
-                message: tr(`VERLAUFEN (${nav.offTrackMeters}M) - NAVI NUTZEN`, `OFF TRACK (${nav.offTrackMeters}M) - CHECK GPS`),
+                keyLabel: 'H',
+                message: tr(`VERLAUFEN (${nav.offTrackMeters}M) - HANDY NUTZEN`, `OFF TRACK (${nav.offTrackMeters}M) - OPEN PHONE`),
                 borderCol: '#ff6b5b',
                 textCol: '#ffd166',
                 urgent: true
             };
         } else if (nav.activeJunction) {
             alert = {
-                keyLabel: 'N',
-                message: tr(`ABZWEIGUNG (${nav.junctionMeters}M) - ROUTE PRÜFEN`, `JUNCTION (${nav.junctionMeters}M) - CHECK ROUTE`),
+                keyLabel: 'H',
+                message: tr(`ABZWEIGUNG (${nav.junctionMeters}M) - HANDY PRÜFEN`, `JUNCTION (${nav.junctionMeters}M) - CHECK PHONE`),
                 borderCol: '#ffd166',
                 textCol: '#ffffff',
                 urgent: true
@@ -270,29 +270,41 @@ export class HUD {
 
         const effortColor = effortPercent > 105 ? '#ff6b5b' : (effortPercent <= 65 ? '#8cb369' : '#ffffff');
         const bpmColor = isRedline ? '#ff4d4d' : (isElevated ? '#ffd166' : '#a3d977');
+        const pulseTitle = isRedline
+            ? tr('PULS: LAKTAT!', 'PULSE: LACTATE!')
+            : (isElevated ? tr('PULS: HOCH', 'PULSE: HIGH') : tr('PULS: LOCKER', 'PULSE: STEADY'));
 
         this.ui.drawPixelText(ctx, tr('KRAFT (↑/↓)', 'EFFORT (↑/↓)'), x, effortY, 2, '#fff8e7', 'left');
         this.ui.drawPixelText(
             ctx,
-            isRedline ? tr('PULS (LAKTAT!)', 'PULSE (LACTATE!)') : tr('HERZFREQUENZ', 'HEART RATE'),
+            pulseTitle,
             x + 148,
             effortY,
             2,
-            isRedline ? '#ff6b5b' : '#fff8e7',
+            isRedline ? '#ff6b5b' : (isElevated ? '#ffd166' : '#a3d977'),
             'left'
         );
 
-        this.ui.drawNatureBox(ctx, x, effortY + 22, 136, 46, 202, '#6b4c30');
-        this.ui.drawPixelText(ctx, `${effortPercent}%`, x + 68, effortY + 34, 3, effortColor, 'center');
+        this.ui.drawNatureBox(ctx, x, effortY + 22, 136, 48, 202, effortPercent > 105 ? '#e65c4f' : '#6b4c30');
+        this.ui.drawPixelText(ctx, `${effortPercent}%`, x + 68, effortY + 29, 3, effortColor, 'center');
+        // Intuitive mini horizontal effort gauge (30%..200%) inside Effort box!
+        const gaugeX = x + 14;
+        const gaugeY = effortY + 57;
+        const gaugeW = 108;
+        const effortNorm = Math.max(0, Math.min(1, (player.targetEffort - 0.3) / 1.7));
+        ctx.fillStyle = '#181411';
+        ctx.fillRect(gaugeX, gaugeY, gaugeW, 5);
+        ctx.fillStyle = effortColor;
+        ctx.fillRect(gaugeX, gaugeY, Math.max(4, Math.round(gaugeW * effortNorm)), 5);
 
         const pulseBoxBorder = isRedline ? '#ff4d4d' : (isElevated ? '#e09f3e' : '#4a6b53');
-        this.ui.drawNatureBox(ctx, x + 148, effortY + 22, 172, 46, 255, pulseBoxBorder);
+        this.ui.drawNatureBox(ctx, x + 148, effortY + 22, 172, 48, 255, pulseBoxBorder);
 
         const isBeatPeak = Math.sin(player.heartPhase) > 0.65;
-        this.ui.drawBeatingHeart(ctx, x + 164, effortY + 38, isBeatPeak, isRedline ? '#ff4d4d' : '#e65c4f');
+        this.ui.drawBeatingHeart(ctx, x + 164, effortY + 39, isBeatPeak, isRedline ? '#ff4d4d' : '#e65c4f');
         this.ui.drawPixelText(ctx, `${bpm} BPM`, x + 306, effortY + 35, 3, bpmColor, 'right');
 
-        const clockY = effortY + 80;
+        const clockY = effortY + 82;
         const atm = snapshot.atmosphere;
         const timeInfo = atm.getFormattedClock();
         const weather = atm.getWeather();
@@ -319,12 +331,21 @@ export class HUD {
             'right'
         );
 
-        // Compact Phone Tools Row ([N] Navi & [F] Photo)
+        // Compact Phone Tools Row ([H] Handy-Navi & [F] Photo)
         let statusY = clockY + 56;
         const nav = snapshot.navStatus;
+        const phoneUrgent = nav.offTrackMeters > 0 || nav.activeJunction;
         const phoneCol = nav.offTrackMeters > 0 ? '#ff6b5b' : (nav.activeJunction ? '#ffd166' : '#4a6b53');
         this.ui.drawNatureBox(ctx, x, statusY, 356, 36, 306, phoneCol);
-        this.ui.drawPixelText(ctx, `[N] NAVI ${nav.battery}%`, x + 16, statusY + 11, 2, nav.battery <= 15 ? '#ff6b5b' : '#7cd1ff', 'left');
+        this.ui.drawPixelText(
+            ctx,
+            tr(`[H] HANDY ${nav.battery}%`, `[H] PHONE ${nav.battery}%`),
+            x + 16,
+            statusY + 11,
+            2,
+            nav.battery <= 15 ? '#ff6b5b' : (phoneUrgent ? '#ffd166' : '#7cd1ff'),
+            'left'
+        );
         this.ui.drawPixelText(ctx, `[F] ${tr('FOTO', 'PHOTO')} ${player.capturedPhotos.length}/${player.maxPhotosPerStage}`, x + 340, statusY + 11, 2, '#ffd166', 'right');
         statusY += 44;
 
@@ -743,7 +764,7 @@ export class HUD {
 
         this.ui.drawNatureBox(ctx, offsetX + margin, pauseY, pauseW, pauseH, 707, '#4a6b53');
         this.ui.drawPixelText(ctx, '[ESC] PAUSE', offsetX + margin + pauseW / 2, pauseY + 13, 2, '#ffffff', 'center');
-        this.ui.drawPixelText(ctx, tr('[H] HILFE', '[H] HELP'), offsetX + margin + pauseW / 2, pauseY + 33, 2, '#a3d977', 'center');
+        this.ui.drawPixelText(ctx, tr('[I] HILFE', '[I] GUIDE'), offsetX + margin + pauseW / 2, pauseY + 33, 2, '#a3d977', 'center');
 
         const fps = snapshot.fps;
         const fpsColor = fps >= 45 ? '#a3d977' : (fps >= 30 ? '#ffd166' : '#ff6b5b');
@@ -770,6 +791,18 @@ export class HUD {
         const div2X = barX + 360;
         const div3X = barX + 545;
         const div4X = barX + 735;
+
+        // Subtle visual slot spotlight when a specific gear slot needs attention right now!
+        const pulseGlow = Math.floor(Date.now() / 320) % 2 === 0;
+        const highlightSlot = (sx: number, sw: number, rgb: string) => {
+            ctx.fillStyle = `rgba(${rgb}, ${pulseGlow ? '0.24' : '0.12'})`;
+            ctx.fillRect(sx + 6, barY + 6, sw - 12, barH - 12);
+        };
+        if (player.stamina < 45 && player.waterCharges > 0) highlightSlot(barX, 180, '124, 209, 255');
+        if ((player.mentalSlumpMeters > 0 || player.stamina < 38) && player.snackCharges > 0) highlightSlot(div1X, 180, '255, 209, 102');
+        if ((isWet && !player.isWearingRainJacket) || (weather === 'CLEAR' && player.isWearingRainJacket)) highlightSlot(div2X, 185, '255, 107, 91');
+        if (player.hasBlister && player.plasterCharges > 0) highlightSlot(div3X, 190, '255, 107, 91');
+
         [div1X, div2X, div3X, div4X].forEach(dx => {
             ctx.fillStyle = '#3d2b22';
             ctx.fillRect(dx, barY + P * 2, P, barH - P * 4);

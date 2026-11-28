@@ -106,23 +106,52 @@ export function drawParallaxLayers(
         ctx.fillStyle = midHillCrest;
         ctx.fillRect(sx, py, stepBg, P * 2);
 
-        // Distant valley village cottages / alpine chapel silhouettes
+        // Distant valley village cottages, hilltop castles & spinning European wind turbines!
         const hutSlot = Math.floor(wx / (stepBg * 22));
-        if (
-            wx % (stepBg * 22) === 0 &&
-            (biome.theme === 'VILLAGE' || biome.theme === 'CITY' || deterministicHash(hutSlot * 7.3) > 0.62)
-        ) {
-            const roofCol = blendHex(biome.theme === 'CITY' ? '#364654' : '#73382c', horizonHex, 0.30);
-            const wallCol = blendHex('#263238', horizonHex, 0.25);
-            ctx.fillStyle = wallCol;
-            ctx.fillRect(sx, py - P * 4, P * 6, P * 4);
-            ctx.fillStyle = roofCol;
-            ctx.fillRect(sx - P, py - P * 5, P * 8, P);
-            ctx.fillRect(sx + P, py - P * 6, P * 4, P);
-            if (nightFactor > 0.14) {
-                ctx.fillStyle = '#ffd97d';
-                ctx.fillRect(sx + P, py - P * 3, P, P);
-                ctx.fillRect(sx + P * 4, py - P * 3, P, P);
+        if (wx % (stepBg * 22) === 0) {
+            if (biome.theme !== 'CITY' && hutSlot % 11 === 3) {
+                // Distant medieval hilltop castle ruin silhouette perched on ridge crest!
+                const castleCol = blendHex('#28333b', horizonHex, 0.34);
+                ctx.fillStyle = castleCol;
+                ctx.fillRect(sx - 4 * P, py - 9 * P, 10 * P, 9 * P);
+                ctx.fillRect(sx - P, py - 16 * P, 5 * P, 7 * P);
+                ctx.fillRect(sx - P, py - 18 * P, P, 2 * P);
+                ctx.fillRect(sx + P, py - 18 * P, P, 2 * P);
+                ctx.fillRect(sx + 3 * P, py - 18 * P, P, 2 * P);
+            } else if ((biome.theme === 'MEADOW' || biome.theme === 'VILLAGE' || biome.theme === 'CITY') && hutSlot % 9 === 5) {
+                // Distant white European Wind Turbine (Windrad) slowly rotating on hill ridge!
+                const mastCol = blendHex('#cfdbe0', horizonHex, 0.36);
+                const hubX = sx + P;
+                const hubY = py - 22 * P;
+                ctx.fillStyle = mastCol;
+                ctx.fillRect(hubX, hubY, P, 22 * P);
+                const rot = (Date.now() / 1100) + hutSlot;
+                for (let b = 0; b < 3; b++) {
+                    const a = rot + (b * Math.PI * 2) / 3;
+                    for (let r = 2; r <= 9; r += 2) {
+                        const bx = Math.round(hubX + Math.cos(a) * r * P);
+                        const by = Math.round(hubY + Math.sin(a) * r * P);
+                        ctx.fillRect(bx, by, P, P);
+                    }
+                }
+                // Subtle blinking red aviation warning light at dusk/night
+                if (nightFactor > 0.12 && Math.floor(Date.now() / 650 + hutSlot) % 2 === 0) {
+                    ctx.fillStyle = '#ff4d4d';
+                    ctx.fillRect(hubX, hubY - P, P, P);
+                }
+            } else if (biome.theme === 'VILLAGE' || biome.theme === 'CITY' || deterministicHash(hutSlot * 7.3) > 0.62) {
+                const roofCol = blendHex(biome.theme === 'CITY' ? '#364654' : '#73382c', horizonHex, 0.30);
+                const wallCol = blendHex('#263238', horizonHex, 0.25);
+                ctx.fillStyle = wallCol;
+                ctx.fillRect(sx, py - P * 4, P * 6, P * 4);
+                ctx.fillStyle = roofCol;
+                ctx.fillRect(sx - P, py - P * 5, P * 8, P);
+                ctx.fillRect(sx + P, py - P * 6, P * 4, P);
+                if (nightFactor > 0.14) {
+                    ctx.fillStyle = '#ffd97d';
+                    ctx.fillRect(sx + P, py - P * 3, P, P);
+                    ctx.fillRect(sx + P * 4, py - P * 3, P, P);
+                }
             }
         }
     }

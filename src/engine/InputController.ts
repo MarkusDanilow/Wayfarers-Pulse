@@ -1,9 +1,6 @@
 export interface GameInputCallbacks {
     isActive: () => boolean;
     isPaused: () => boolean;
-    isCoachPopupOpen: () => boolean;
-    canCloseCoachPopup: () => boolean;
-    onCloseCoachPopup: () => void;
     onResize: () => void;
     onAdjustEffort: (delta: number) => void;
     onUseWater: () => void;
@@ -19,6 +16,8 @@ export interface GameInputCallbacks {
 /**
  * Owns all in-game window event listeners (resize, wheel, keydown) via an AbortController
  * so stopping/disposing a Game session leaves zero dangling listeners.
+ * Shortcut layout: Wheel / ↑↓ / WS = Effort, [1-4] = Gear, [H] = Handy-Navi, [F] = Photo,
+ * [I] / [?] = Trail Coach Help, [SPACE] = Interact.
  */
 export class InputController {
     private readonly abortController = new AbortController();
@@ -34,19 +33,7 @@ export class InputController {
         }, { signal, passive: true });
 
         window.addEventListener('keydown', (e) => {
-            if (!callbacks.isActive()) return;
-
-            if (callbacks.isCoachPopupOpen()) {
-                if (e.code === 'Space' || e.key === 'Enter') {
-                    e.preventDefault();
-                    if (callbacks.canCloseCoachPopup()) {
-                        callbacks.onCloseCoachPopup();
-                    }
-                }
-                return;
-            }
-
-            if (callbacks.isPaused()) return;
+            if (!callbacks.isActive() || callbacks.isPaused()) return;
 
             if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
                 e.preventDefault();
@@ -62,13 +49,14 @@ export class InputController {
                 callbacks.onToggleRainJacket();
             } else if (e.key === '4') {
                 callbacks.onUsePlaster();
-            } else if (e.key === 'n' || e.key === 'N') {
+            } else if (e.key === 'h' || e.key === 'H') {
                 e.preventDefault();
                 callbacks.onPhoneNav();
             } else if (e.key === 'f' || e.key === 'F') {
                 e.preventDefault();
                 callbacks.onTakePhoto();
-            } else if (e.key === 'h' || e.key === 'H') {
+            } else if (e.key === 'i' || e.key === 'I' || e.key === '?') {
+                e.preventDefault();
                 callbacks.onShowHelp();
             } else if (e.code === 'Space') {
                 e.preventDefault();

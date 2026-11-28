@@ -1,8 +1,8 @@
-import { PIXEL_UI_FONT } from '../../config/gameConfig';
 import type { StageRewardBreakdown } from '../../domain/EventGenerator';
 import type { GameOverStats, HikingEventConfig } from '../../domain/types';
 import { tr } from '../../i18n/i18n';
 import { formatDurationHms } from '../../utils/math';
+import { bindModalKeys, renderModalKeyFooter } from '../modals/modalKeyboard';
 
 export interface StageSummaryViewData {
     eventConfig: HikingEventConfig | null;
@@ -21,9 +21,25 @@ export function renderStageSummaryModal(
     container: HTMLElement,
     data: StageSummaryViewData,
     callbacks: StageSummaryCallbacks
-): void {
+): () => void {
     const { eventConfig, stats, rewards, newTrailPointsTotal, nextEvent } = data;
     const isSuccess = stats.reason === 'FINISHED';
+    let closed = false;
+
+    const finishNext = () => {
+        if (closed) return;
+        closed = true;
+        cleanupKeys();
+        if (nextEvent) callbacks.onNextStage(nextEvent);
+        else callbacks.onBackToMenu();
+    };
+
+    const finishMenu = () => {
+        if (closed) return;
+        closed = true;
+        cleanupKeys();
+        callbacks.onBackToMenu();
+    };
 
     const eventName = eventConfig ? eventConfig.title.toUpperCase() : tr('FREIES TRAINING', 'FREE TRAINING');
     const starsStr = rewards.earnedStars > 0
@@ -46,12 +62,7 @@ export function renderStageSummaryModal(
         : '0.0';
 
     const photosHtml = stats.capturedPhotos && stats.capturedPhotos.length > 0 ? `
-        <div class="pixel-panel" style="
-            background: #121a16;
-            border: 2px solid rgba(124,209,255,0.28);
-            padding: 12px 16px;
-            margin-bottom: 14px;
-        ">
+        <div class="trail-well" style="border-color: rgba(124,209,255,0.28); margin-bottom: 14px;">
             <div style="font-size: 13px; font-weight: 700; color: #7cd1ff; margin-bottom: 8px; letter-spacing: 1px;">
                 📸 ${tr(`DEIN ETAPPEN-ALBUM (${stats.photoCount} SCHNAPPSCHÜSSE):`, `YOUR STAGE ALBUM (${stats.photoCount} SNAPSHOTS):`)}
             </div>
@@ -67,38 +78,25 @@ export function renderStageSummaryModal(
     ` : '';
 
     container.innerHTML = `
-        <div class="menu-backdrop" style="background: rgba(0,0,0,0.84);">
-            <div class="pixel-panel" style="
-                background: #090d0b;
-                border: 4px solid ${borderColor};
+        <div class="menu-backdrop">
+            <div class="pixel-panel trail-dialog" style="
+                border-color: ${borderColor};
                 max-width: 680px;
                 width: 94%;
                 max-height: 92vh;
                 overflow-y: auto;
-                padding: 24px 30px;
-                font-family: ${PIXEL_UI_FONT};
-                text-align: left;
             ">
-                <div style="font-size: 16px; font-weight: 700; color: #a3d977; letter-spacing: 1px;">
-                    ${eventName}
-                </div>
-                <div style="font-size: 32px; font-weight: 700; color: ${borderColor}; margin: 4px 0 14px 0;">
-                    ${titleText}
+                <div class="trail-header">
+                    <div>
+                        <div class="trail-kicker">${eventName}</div>
+                        <div class="trail-title" style="color: ${borderColor}; font-size: 30px;">${titleText}</div>
+                    </div>
+                    <span class="trail-pill" style="border-color: #ffd166; color: #ffd166;">
+                        🏅 +${rewards.totalEarnedTp} TP
+                    </span>
                 </div>
 
-                <div class="pixel-panel" style="
-                    background: #121a16;
-                    border: 2px solid rgba(255,255,255,0.18);
-                    padding: 12px 16px;
-                    margin-bottom: 12px;
-                    display: flex;
-                    flex-wrap: wrap;
-                    gap: 12px;
-                    justify-content: space-between;
-                    font-size: 16px;
-                    font-weight: 600;
-                    color: #cbd9de;
-                ">
+                <div class="trail-well" style="margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 10px 14px; justify-content: space-between; font-size: 15px; font-weight: 700; color: #cbd9de;">
                     <span>⏱️ ${formatDurationHms(stats.elapsedSeconds)} (~${avgPace} km/h)</span>
                     <span>⛰️ +${stats.elevationHm} ${tr('HM', 'M')}</span>
                     <span>💓 Max ${stats.maxHeartRate} BPM</span>
@@ -106,18 +104,9 @@ export function renderStageSummaryModal(
                     <span>📱 ${stats.navSuccessCount} ${tr('Navi', 'Navi')}${stats.offTrackCount > 0 ? tr(` (${stats.offTrackCount}× verlaufen)`, ` (${stats.offTrackCount}× lost)`) : ''}</span>
                 </div>
 
-                <div class="pixel-panel" style="
-                    background: #121a16;
-                    border: 2px solid rgba(255,255,255,0.18);
-                    padding: 14px 18px;
-                    margin-bottom: 14px;
-                    font-size: 18px;
-                    font-weight: 600;
-                    color: #ffffff;
-                    line-height: 1.65;
-                ">
+                <div class="trail-well" style="margin-bottom: 14px; font-size: 17px; font-weight: 600; color: #ffffff; line-height: 1.6;">
                     <div style="font-size: 13px; font-weight: 700; color: #ffd166; margin-bottom: 6px; letter-spacing: 1px;">
-                        ${tr('TRAIL-PUNKTE (WÄHRUNG FÜR BASISLAGER-UPGRADES):', 'TRAIL POINTS (CURRENCY FOR BASECAMP UPGRADES):')}
+                        ${tr('TRAIL-PUNKTE (FÜR BASISLAGER-UPGRADES):', 'TRAIL POINTS (FOR BASECAMP UPGRADES):')}
                     </div>
                     <div style="display: flex; justify-content: space-between;">
                         <span>📏 ${tr(`Strecke (${stats.distanceKm.toFixed(2)} KM × 5 TP):`, `Distance (${stats.distanceKm.toFixed(2)} KM × 5 TP):`)}</span>
@@ -145,7 +134,7 @@ export function renderStageSummaryModal(
                     </div>` : ''}
                     ${rewards.discoveryTp > 0 ? `
                     <div style="display: flex; justify-content: space-between;">
-                        <span>🏔️ ${tr(`Entdeckungen (${stats.discoveryCount}× Gipfel/Quelle/Navi):`, `Discoveries (${stats.discoveryCount}× Spots/Navi):`)}</span>
+                        <span>🏔️ ${tr(`Entdeckungen (${stats.discoveryCount}× Spots/Navi):`, `Discoveries (${stats.discoveryCount}× Spots/Navi):`)}</span>
                         <span style="color: #a3d977;">+${rewards.discoveryTp} TP</span>
                     </div>` : ''}
                     ${rewards.photoTp > 0 ? `
@@ -153,9 +142,9 @@ export function renderStageSummaryModal(
                         <span>📸 ${tr(`Foto-Ausbeute (${stats.photoCount} Fotos):`, `Photo Album (${stats.photoCount} shots):`)}</span>
                         <span style="color: #7cd1ff;">+${rewards.photoTp} TP</span>
                     </div>` : ''}
-                    <div style="border-top: 2px solid rgba(255,255,255,0.18); margin-top: 8px; padding-top: 8px; display: flex; justify-content: space-between; font-size: 21px; font-weight: 700; color: #ffd166;">
-                        <span>🏅 ${tr('Gesamt erhalten:', 'Total Earned:')}</span>
-                        <span>+${rewards.totalEarnedTp} TP (${tr('Konto', 'Total')}: ${newTrailPointsTotal} TP)</span>
+                    <div style="border-top: 2px solid rgba(255,255,255,0.16); margin-top: 8px; padding-top: 8px; display: flex; justify-content: space-between; font-size: 20px; font-weight: 700; color: #ffd166;">
+                        <span>🏅 ${tr('Gesamt:', 'Total Earned:')}</span>
+                        <span>+${rewards.totalEarnedTp} TP (${tr('Konto', 'Bank')}: ${newTrailPointsTotal} TP)</span>
                     </div>
                 </div>
 
@@ -163,29 +152,35 @@ export function renderStageSummaryModal(
 
                 <div style="display: flex; flex-direction: column; gap: 10px;">
                     ${nextEvent ? `
-                    <button id="btn-next-stage" class="pixel-btn" style="
-                        width: 100%; padding: 15px;
-                        border: 3px solid #fff3b0; background: linear-gradient(180deg, #f4b942 0%, #c47335 100%);
-                        color: #090d0b; font-size: 21px; font-weight: 700; cursor: pointer;
-                    ">
-                        🥾 ${tr(`DIREKT ZUR ETAPPE #${nextEvent.level}:`, `NEXT STAGE #${nextEvent.level}:`)} ${nextEvent.title.toUpperCase()} (${nextEvent.distanceKm} KM)
+                    <button id="btn-next-stage" class="pixel-btn trail-primary-btn">
+                        <span>🥾 ${tr(`ETAPPE #${nextEvent.level}:`, `NEXT STAGE #${nextEvent.level}:`)} ${nextEvent.title.toUpperCase()} (${nextEvent.distanceKm} KM)</span>
+                        <kbd class="trail-keycap-dark">SPACE</kbd>
                     </button>` : ''}
 
-                    <button id="btn-back-menu" class="pixel-btn" style="
-                        width: 100%; padding: 15px;
-                        border: 3px solid ${nextEvent ? '#8cb369' : '#fff3b0'};
-                        background: ${nextEvent ? '#142219' : 'linear-gradient(180deg, #f4b942 0%, #c47335 100%)'};
-                        color: ${nextEvent ? '#a3d977' : '#090d0b'}; font-size: 21px; font-weight: 700; cursor: pointer;
-                    ">
-                        🗺️ ${tr('ZUR WANDERKARTE & AUSRÜSTUNG', 'TO TRAIL MAP & GEAR')}
+                    <button id="btn-back-menu" class="pixel-btn ${nextEvent ? 'trail-secondary-btn' : 'trail-primary-btn'}">
+                        <span>🗺️ ${tr('ZUR WANDERKARTE & AUSRÜSTUNG', 'TO TRAIL MAP & GEAR')}</span>
+                        <kbd class="trail-keycap-dark">${nextEvent ? 'ESC' : 'SPACE'}</kbd>
                     </button>
                 </div>
+
+                ${renderModalKeyFooter(
+                    nextEvent ? tr('Nächste Etappe', 'Next Stage') : tr('Zur Karte', 'To Map'),
+                    tr('Zur Wanderkarte', 'To Map')
+                )}
             </div>
         </div>
     `;
 
-    container.querySelector('#btn-next-stage')?.addEventListener('click', () => {
-        if (nextEvent) callbacks.onNextStage(nextEvent);
+    const cleanupKeys = bindModalKeys({
+        onConfirm: finishNext,
+        onCancel: finishMenu
     });
-    container.querySelector('#btn-back-menu')?.addEventListener('click', callbacks.onBackToMenu);
+
+    container.querySelector('#btn-next-stage')?.addEventListener('click', finishNext);
+    container.querySelector('#btn-back-menu')?.addEventListener('click', finishMenu);
+
+    return () => {
+        closed = true;
+        cleanupKeys();
+    };
 }

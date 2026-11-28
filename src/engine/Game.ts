@@ -68,7 +68,6 @@ export class Game {
     private lastRecordedKm = 0;
     private lastKmElapsedSeconds = 0;
     private isCoachPopupOpen = false;
-    private coachOpenedTimestamp = 0;
     private pendingPhotoCapture = false;
 
     public onGameOver?: (stats: GameOverStats) => void;
@@ -92,9 +91,6 @@ export class Game {
         this.input = new InputController({
             isActive: () => !this.isDemoMode && this.isRunning,
             isPaused: () => this.isPaused,
-            isCoachPopupOpen: () => this.isCoachPopupOpen,
-            canCloseCoachPopup: () => performance.now() - this.coachOpenedTimestamp > 300,
-            onCloseCoachPopup: () => this.closeCoachPopup(),
             onResize: () => this.setupCanvas(),
             onAdjustEffort: (delta) => {
                 this.player.targetEffort = clamp(
@@ -249,6 +245,16 @@ export class Game {
             this.terrain.spawnDiscoveryParticles(this.player.x, this.canvas.height, ['#ffd166', '#e63946', '#ffffff']);
             this.player.triggerFlowBoost(400, 5, tr('📖 STEMPEL · +5% · +10 TP', '📖 TRAIL STAMP · +5% · +10 TP'));
             this.soundManager.playDiscoveryChime();
+        } else if (hit === 'CASTLE_RUIN') {
+            this.player.recordDiscovery(15);
+            this.terrain.spawnDiscoveryParticles(this.player.x, this.canvas.height, ['#ffd166', '#9cb0c2', '#a3d977']);
+            this.player.triggerFlowBoost(500, 5, tr('🏰 BURGRUINE · +5% · +15 TP', '🏰 CASTLE RUIN · +5% · +15 TP'));
+            this.soundManager.playBoostFanfare();
+        } else if (hit === 'LOOKOUT_TOWER') {
+            this.player.recordDiscovery(15);
+            this.terrain.spawnDiscoveryParticles(this.player.x, this.canvas.height, ['#7cd1ff', '#ffd166', '#ffffff']);
+            this.player.triggerFlowBoost(600, 5, tr('🗼 WEITBLICK · +5% · +15 TP', '🗼 TOWER VISTA · +5% · +15 TP'));
+            this.soundManager.playBoostFanfare();
         }
     }
 
@@ -265,9 +271,9 @@ export class Game {
         this.pause();
         this.soundManager.playChime();
         this.isCoachPopupOpen = true;
-        this.coachOpenedTimestamp = performance.now();
 
-        renderCoachModal(this.uiLayer, tip, forceShow, {
+        this.activeModalCleanup?.();
+        this.activeModalCleanup = renderCoachModal(this.uiLayer, tip, forceShow, {
             onClose: () => this.closeCoachPopup(),
             onResetTips: () => this.coach.resetAll()
         });
@@ -276,6 +282,8 @@ export class Game {
     private closeCoachPopup(): void {
         if (!this.isCoachPopupOpen) return;
         this.isCoachPopupOpen = false;
+        this.activeModalCleanup?.();
+        this.activeModalCleanup = undefined;
         this.uiLayer.innerHTML = '';
         this.resume();
     }
@@ -354,12 +362,18 @@ export class Game {
                 if (chosen === expectedDir) {
                     this.player.navSuccessCount++;
                     this.player.recordDiscovery(10);
-                    this.player.notifySimple(tr('📱 RICHTIG ABGEBOGEN! +10 TP!', '📱 RIGHT TURN! +10 TP!'), '#a3d977', 2.5);
+                    this.player.notifySimple(tr('📱 RICHTIG ABGEBOGEN! +10 TP', '📱 RIGHT TURN! +10 TP'), '#a3d977', 2.5);
                     this.soundManager.playSpotAvailableCue(0);
                 } else {
                     this.player.triggerLostDetour(380);
                     this.soundManager.playNegativeEventSound();
                 }
+                this.resume();
+            },
+            () => {
+                // ESC cleanly puts phone away without spending battery or losing the junction prompt
+                this.activeModalCleanup = undefined;
+                this.uiLayer.innerHTML = '';
                 this.resume();
             }
         );
@@ -370,7 +384,8 @@ export class Game {
         this.soundManager.playChime();
         const vpNum = this.terrain.getVpNumber(km);
 
-        renderAidStationModal(
+        this.activeModalCleanup?.();
+        this.activeModalCleanup = renderAidStationModal(
             this.uiLayer,
             {
                 km,
@@ -380,6 +395,7 @@ export class Game {
                 player: this.player
             },
             (choice: AidStationChoice) => {
+                this.activeModalCleanup = undefined;
                 if (choice === 'EXPRESS') {
                     this.player.addStamina(12);
                     this.player.waterCharges = Math.min(this.player.maxWaterCharges, this.player.waterCharges + 1);
@@ -419,7 +435,9 @@ export class Game {
         this.pause();
         this.soundManager.playChime();
 
-        renderTrailForkModal(this.uiLayer, km, (choice: TrailForkChoice) => {
+        this.activeModalCleanup?.();
+        this.activeModalCleanup = renderTrailForkModal(this.uiLayer, km, (choice: TrailForkChoice) => {
+            this.activeModalCleanup = undefined;
             if (choice === 'RIDGE') {
                 this.terrain.setRouteOverride('RIDGE', 2500);
                 this.terrain.addBonusOffsetMeters(800);

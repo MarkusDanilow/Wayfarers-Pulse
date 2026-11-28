@@ -253,9 +253,9 @@ export class SpriteAtlasCache {
         });
     }
 
-    public getVillageHouse(variant: number, lit: boolean): BakedSprite {
+    public getVillageHouse(variant: number, lit: boolean, decayed = false): BakedSprite {
         const v = Math.abs(variant) % 4;
-        const key = `village_${v}_${lit ? 1 : 0}`;
+        const key = `village_${v}_${lit ? 1 : 0}_${decayed ? 1 : 0}`;
         const P = this.P;
         const w = 74 * P;
         const h = 68 * P;
@@ -275,26 +275,46 @@ export class SpriteAtlasCache {
             // Stone masonry foundation plinth
             ctx.fillStyle = '#25292e';
             ctx.fillRect(x0 - P, ay - 7 * P, houseW + 2 * P, 7 * P);
-            ctx.fillStyle = '#4c5359';
+            ctx.fillStyle = decayed ? '#3e4347' : '#4c5359';
             ctx.fillRect(x0, ay - 6 * P, houseW, 6 * P);
-            ctx.fillStyle = '#656e75';
+            ctx.fillStyle = decayed ? '#52585c' : '#656e75';
             for (let sx = x0 + P; sx < x0 + houseW - 3 * P; sx += 6 * P) {
                 ctx.fillRect(sx, ay - 5 * P, 4 * P, 2 * P);
                 ctx.fillRect(sx + 2 * P, ay - 2 * P, 3 * P, P);
             }
 
-            // Warm cream / ochre plaster wall (atmospherically muted behind foreground trail)
-            const wallCols = ['#cfc5b4', '#c7baa2', '#d4c8b8', '#c4b59b'];
+            // Plaster wall (restored cream/ochre vs. weathered stained/peeling plaster when decayed!)
+            const wallCols = decayed
+                ? ['#9e9585', '#8f8878', '#a39886', '#8a8477']
+                : ['#cfc5b4', '#c7baa2', '#d4c8b8', '#c4b59b'];
             ctx.fillStyle = '#1b1612';
             ctx.fillRect(x0 - P, yTop, houseW + 2 * P, houseH - 6 * P);
             ctx.fillStyle = wallCols[v];
             ctx.fillRect(x0, yTop, houseW, houseH - 6 * P);
             // Right-side wall shading
-            ctx.fillStyle = 'rgba(20, 18, 16, 0.14)';
+            ctx.fillStyle = 'rgba(20, 18, 16, 0.16)';
             ctx.fillRect(x0 + Math.floor(houseW * 0.65), yTop, Math.ceil(houseW * 0.35), houseH - 6 * P);
 
-            // Half-timber (Fachwerk) dark oak beams
-            ctx.fillStyle = '#3b281c';
+            if (decayed) {
+                // Exposed red brick patches where plaster has crumbled away + damp stains
+                ctx.fillStyle = '#733b2e';
+                ctx.fillRect(x0 + 19 * P, yTop + 16 * P, 7 * P, 5 * P);
+                ctx.fillRect(x0 + 4 * P, yTop + 6 * P, 5 * P, 4 * P);
+                ctx.fillStyle = '#522920';
+                ctx.fillRect(x0 + 21 * P, yTop + 18 * P, 3 * P, P);
+                ctx.fillRect(x0 + 20 * P, yTop + 20 * P, 4 * P, P);
+                // Damp greenish grime rising from foundation
+                ctx.fillStyle = 'rgba(42, 61, 36, 0.45)';
+                ctx.fillRect(x0, ay - 10 * P, houseW, 4 * P);
+                // Jagged wall crack
+                ctx.fillStyle = '#29221d';
+                ctx.fillRect(x0 + 33 * P, yTop + 5 * P, P, 4 * P);
+                ctx.fillRect(x0 + 34 * P, yTop + 9 * P, P, 5 * P);
+                ctx.fillRect(x0 + 33 * P, yTop + 14 * P, P, 3 * P);
+            }
+
+            // Half-timber (Fachwerk) oak beams (more weathered dark grey-brown when decayed)
+            ctx.fillStyle = decayed ? '#2b2019' : '#3b281c';
             ctx.fillRect(x0, yTop, 2 * P, houseH - 6 * P);
             ctx.fillRect(x0 + houseW - 2 * P, yTop, 2 * P, houseH - 6 * P);
             ctx.fillRect(x0 + 18 * P, yTop, 2 * P, houseH - 6 * P);
@@ -308,55 +328,89 @@ export class SpriteAtlasCache {
                 ctx.fillRect(x0 + houseW - (4 + b) * P, yTop + (12 - b * 2) * P, 2 * P, 2 * P);
             }
 
-            // Arched oak front door + small stone step
+            // Arched oak front door
             const doorX = x0 + 6 * P;
             ctx.fillStyle = '#261811';
             ctx.fillRect(doorX - P, ay - 16 * P, 10 * P, 16 * P);
-            ctx.fillStyle = '#5c3a24';
+            ctx.fillStyle = decayed ? '#453226' : '#5c3a24';
             ctx.fillRect(doorX, ay - 15 * P, 8 * P, 15 * P);
-            ctx.fillStyle = '#734a2e';
+            ctx.fillStyle = decayed ? '#574030' : '#734a2e';
             ctx.fillRect(doorX + P, ay - 14 * P, 3 * P, 13 * P);
             ctx.fillStyle = '#d4b86a';
             ctx.fillRect(doorX + 6 * P, ay - 8 * P, P, P);
 
-            // Mullioned windows with shutters & flower boxes
-            const drawWindow = (wx: number, wy: number) => {
-                // Wooden shutters
-                ctx.fillStyle = v % 2 === 0 ? '#2f523a' : '#6e322a';
-                ctx.fillRect(wx - 2 * P, wy, 2 * P, 8 * P);
+            // Mullioned windows (restored with geraniums vs. boarded/dark crooked shutters when decayed)
+            const drawWindow = (wx: number, wy: number, idx: number) => {
+                const isBoarded = decayed && (idx === 1 || idx === 4);
+                const isLitWin = lit && (!decayed || idx === 3);
+
+                // Wooden shutters (crooked/missing on decayed houses)
+                ctx.fillStyle = decayed ? '#3b3b34' : (v % 2 === 0 ? '#2f523a' : '#6e322a');
+                if (!decayed || idx % 2 === 0) {
+                    ctx.fillRect(wx - 2 * P, wy + (decayed ? P : 0), 2 * P, 8 * P);
+                }
                 ctx.fillRect(wx + 8 * P, wy, 2 * P, 8 * P);
+
                 // Frame
                 ctx.fillStyle = '#291c15';
                 ctx.fillRect(wx, wy, 8 * P, 8 * P);
-                // Glass (warm glowing interior at dusk/night)
-                ctx.fillStyle = lit ? '#ffcf66' : '#35505e';
+                // Glass
+                ctx.fillStyle = isBoarded ? '#1a1715' : (isLitWin ? '#ffcf66' : (decayed ? '#1d262b' : '#35505e'));
                 ctx.fillRect(wx + P, wy + P, 6 * P, 6 * P);
-                if (lit) {
+
+                if (isBoarded) {
+                    // Nailed wooden boards across abandoned window!
+                    ctx.fillStyle = '#6b4f35';
+                    ctx.fillRect(wx, wy + 2 * P, 8 * P, 2 * P);
+                    ctx.fillRect(wx + P, wy + 5 * P, 7 * P, 2 * P);
+                    ctx.fillStyle = '#473322';
+                    ctx.fillRect(wx + P, wy + 2 * P, P, P);
+                    ctx.fillRect(wx + 6 * P, wy + 5 * P, P, P);
+                } else if (isLitWin) {
                     ctx.fillStyle = '#fff1b8';
                     ctx.fillRect(wx + P, wy + P, 3 * P, 3 * P);
-                } else {
+                } else if (!decayed) {
                     ctx.fillStyle = '#5e8191';
                     ctx.fillRect(wx + P, wy + P, 2 * P, 3 * P);
                 }
+
                 // Cross mullions
-                ctx.fillStyle = '#3b281c';
-                ctx.fillRect(wx + 3.5 * P, wy, P, 8 * P);
-                ctx.fillRect(wx, wy + 3.5 * P, 8 * P, P);
-                // Red geranium flower box beneath sill
-                ctx.fillStyle = '#4a3122';
-                ctx.fillRect(wx - P, wy + 8 * P, 10 * P, 2 * P);
-                ctx.fillStyle = '#336139';
-                ctx.fillRect(wx, wy + 7 * P, 8 * P, P);
-                ctx.fillStyle = '#d94848';
-                ctx.fillRect(wx + P, wy + 7 * P, 2 * P, P);
-                ctx.fillRect(wx + 5 * P, wy + 7 * P, 2 * P, P);
+                if (!isBoarded) {
+                    ctx.fillStyle = '#3b281c';
+                    ctx.fillRect(wx + 3.5 * P, wy, P, 8 * P);
+                    ctx.fillRect(wx, wy + 3.5 * P, 8 * P, P);
+                }
+
+                // Flower boxes only on well-kept houses
+                if (!decayed) {
+                    ctx.fillStyle = '#4a3122';
+                    ctx.fillRect(wx - P, wy + 8 * P, 10 * P, 2 * P);
+                    ctx.fillStyle = '#336139';
+                    ctx.fillRect(wx, wy + 7 * P, 8 * P, P);
+                    ctx.fillStyle = '#d94848';
+                    ctx.fillRect(wx + P, wy + 7 * P, 2 * P, P);
+                    ctx.fillRect(wx + 5 * P, wy + 7 * P, 2 * P, P);
+                }
             };
 
-            drawWindow(x0 + 6 * P, yTop + 3 * P);
-            drawWindow(x0 + 23 * P, yTop + 3 * P);
-            drawWindow(x0 + 40 * P, yTop + 3 * P);
-            drawWindow(x0 + 23 * P, yTop + 17 * P);
-            drawWindow(x0 + 40 * P, yTop + 17 * P);
+            drawWindow(x0 + 6 * P, yTop + 3 * P, 0);
+            drawWindow(x0 + 23 * P, yTop + 3 * P, 1);
+            drawWindow(x0 + 40 * P, yTop + 3 * P, 2);
+            drawWindow(x0 + 23 * P, yTop + 17 * P, 3);
+            drawWindow(x0 + 40 * P, yTop + 17 * P, 4);
+
+            // Creeping wild ivy & weeds climbing the corner of decayed farmhouses!
+            if (decayed) {
+                ctx.fillStyle = '#244527';
+                for (let iy = ay - 3 * P; iy > yTop + 6 * P; iy -= 3 * P) {
+                    const iw = (3 + ((iy / P) % 3)) * P;
+                    ctx.fillRect(x0 + houseW - iw, iy, iw, 3 * P);
+                }
+                ctx.fillStyle = '#3a6635';
+                ctx.fillRect(x0 + houseW - 4 * P, ay - 9 * P, 2 * P, 4 * P);
+                ctx.fillRect(x0 + 2 * P, ay - 4 * P, 6 * P, 4 * P);
+                ctx.fillRect(x0 + 32 * P, ay - 3 * P, 7 * P, 3 * P);
+            }
 
             // Stone chimney behind roof
             const chimX = x0 + 38 * P;
@@ -367,21 +421,40 @@ export class SpriteAtlasCache {
             ctx.fillStyle = '#68717a';
             ctx.fillRect(chimX - P, yTop - 26 * P, 8 * P, 2 * P);
 
-            // Steep shingled gable roof
-            const roofPalettes = [
-                { base: '#7d3428', light: '#9e4736', shadow: '#5e251c' },
-                { base: '#5e402b', light: '#7a553a', shadow: '#422c1d' },
-                { base: '#45515c', light: '#5c6b78', shadow: '#303942' },
-                { base: '#873d2a', light: '#ab5138', shadow: '#632a1c' }
-            ];
+            // Steep shingled gable roof (missing tiles & mossy patches when decayed!)
+            const roofPalettes = decayed
+                ? [
+                    { base: '#59342c', light: '#6e4238', shadow: '#3d221c' },
+                    { base: '#4a3a2e', light: '#5c493b', shadow: '#30251d' },
+                    { base: '#3b4247', light: '#4d565c', shadow: '#272c30' },
+                    { base: '#5e392d', light: '#734839', shadow: '#3d241c' }
+                ]
+                : [
+                    { base: '#7d3428', light: '#9e4736', shadow: '#5e251c' },
+                    { base: '#5e402b', light: '#7a553a', shadow: '#422c1d' },
+                    { base: '#45515c', light: '#5c6b78', shadow: '#303942' },
+                    { base: '#873d2a', light: '#ab5138', shadow: '#632a1c' }
+                ];
             const rp = roofPalettes[v];
             drawGabledPixelRoof(ctx, x0 - 4 * P, yTop + P, 62, 22, P, rp.base, rp.light, rp.shadow);
+
+            if (decayed) {
+                // Dark broken roof-tile holes revealing attic rafters + mossy shingle streaks
+                ctx.fillStyle = '#14110f';
+                ctx.fillRect(x0 + 11 * P, yTop - 9 * P, 6 * P, 4 * P);
+                ctx.fillRect(x0 + 31 * P, yTop - 13 * P, 5 * P, 3 * P);
+                ctx.fillStyle = '#3a2b20';
+                ctx.fillRect(x0 + 13 * P, yTop - 9 * P, P, 4 * P);
+                ctx.fillStyle = '#385730';
+                ctx.fillRect(x0 + 22 * P, yTop - 5 * P, 8 * P, 3 * P);
+                ctx.fillRect(x0 + 4 * P, yTop - 3 * P, 6 * P, 2 * P);
+            }
         });
     }
 
-    public getCityBuilding(variant: number, lit: boolean): BakedSprite {
+    public getCityBuilding(variant: number, lit: boolean, gritty = false): BakedSprite {
         const v = Math.abs(variant) % 4;
-        const key = `city_${v}_${lit ? 1 : 0}`;
+        const key = `city_${v}_${lit ? 1 : 0}_${gritty ? 1 : 0}`;
         const P = this.P;
         const stories = 3 + (v % 2);
         const w = 72 * P;
@@ -395,12 +468,19 @@ export class SpriteAtlasCache {
             const x0 = ax - Math.floor(bw / 2);
             const yTop = ay - bh;
 
-            const palettes = [
-                { wall: '#66717a', shade: '#4e5861', trim: '#8b969e', awning: '#a83c32' },
-                { wall: '#8f5d4d', shade: '#704538', trim: '#b88b7a', awning: '#2f6e52' },
-                { wall: '#8a806e', shade: '#6b6254', trim: '#b0a692', awning: '#3b6285' },
-                { wall: '#546370', shade: '#3f4c57', trim: '#788896', awning: '#a6762e' }
-            ];
+            const palettes = gritty
+                ? [
+                    { wall: '#545b61', shade: '#3e444a', trim: '#6d747a', awning: '#633c36' },
+                    { wall: '#6b534a', shade: '#4f3c35', trim: '#826a61', awning: '#3c4f45' },
+                    { wall: '#66635b', shade: '#4d4a44', trim: '#7d7a70', awning: '#44505c' },
+                    { wall: '#485259', shade: '#353d42', trim: '#5f6b73', awning: '#5c4b34' }
+                ]
+                : [
+                    { wall: '#66717a', shade: '#4e5861', trim: '#8b969e', awning: '#a83c32' },
+                    { wall: '#8f5d4d', shade: '#704538', trim: '#b88b7a', awning: '#2f6e52' },
+                    { wall: '#8a806e', shade: '#6b6254', trim: '#b0a692', awning: '#3b6285' },
+                    { wall: '#546370', shade: '#3f4c57', trim: '#788896', awning: '#a6762e' }
+                ];
             const pal = palettes[v];
 
             // Contact shadow
@@ -415,6 +495,25 @@ export class SpriteAtlasCache {
             ctx.fillStyle = pal.shade;
             ctx.fillRect(x0 + Math.floor(bw * 0.72), yTop, Math.ceil(bw * 0.28), bh);
 
+            // Gritty weathering: rain-water soot streaks, cracks & peeling plaster patches!
+            if (gritty) {
+                ctx.fillStyle = 'rgba(18, 22, 24, 0.30)';
+                ctx.fillRect(x0 + 6 * P, yTop + 4 * P, 5 * P, bh - 20 * P);
+                ctx.fillRect(x0 + 34 * P, yTop + 12 * P, 6 * P, bh - 28 * P);
+                // Crumbled plaster exposing old dark brickwork
+                ctx.fillStyle = '#63382c';
+                ctx.fillRect(x0 + 18 * P, yTop + 20 * P, 8 * P, 6 * P);
+                ctx.fillStyle = '#42241c';
+                ctx.fillRect(x0 + 19 * P, yTop + 22 * P, 6 * P, P);
+                ctx.fillRect(x0 + 21 * P, yTop + 24 * P, 4 * P, P);
+                // Rusted vertical metal drainpipe on right edge
+                ctx.fillStyle = '#4a3529';
+                ctx.fillRect(x0 + bw - 3 * P, yTop, 2 * P, bh);
+                ctx.fillStyle = '#7a4528';
+                ctx.fillRect(x0 + bw - 3 * P, yTop + 14 * P, 2 * P, 5 * P);
+                ctx.fillRect(x0 + bw - 3 * P, ay - 22 * P, 2 * P, 6 * P);
+            }
+
             // Stone cornice moldings between floors
             for (let s = 1; s <= stories; s++) {
                 const fy = ay - s * 18 * P;
@@ -424,48 +523,93 @@ export class SpriteAtlasCache {
                 ctx.fillRect(x0 - P, fy + 2 * P, bw + 2 * P, P);
             }
 
-            // Ground-floor shopfront + striped awning + display window
+            // Ground-floor shopfront (restored café vs. shuttered gritty storefront with graffiti + trash bin!)
             ctx.fillStyle = '#2a3036';
             ctx.fillRect(x0, ay - 16 * P, bw, 16 * P);
             // Door
             ctx.fillStyle = '#1a1f24';
             ctx.fillRect(x0 + 5 * P, ay - 13 * P, 9 * P, 13 * P);
-            ctx.fillStyle = lit ? '#ffd980' : '#3a4e5c';
+            ctx.fillStyle = (lit && !gritty) ? '#ffd980' : '#26333d';
             ctx.fillRect(x0 + 7 * P, ay - 11 * P, 5 * P, 6 * P);
-            // Wide café/bakery showcase window
-            ctx.fillStyle = '#171c20';
-            ctx.fillRect(x0 + 18 * P, ay - 12 * P, 32 * P, 10 * P);
-            ctx.fillStyle = lit ? '#ffcf66' : '#3d5866';
-            ctx.fillRect(x0 + 19 * P, ay - 11 * P, 30 * P, 8 * P);
-            if (lit) {
-                ctx.fillStyle = '#fff1b8';
-                ctx.fillRect(x0 + 21 * P, ay - 10 * P, 10 * P, 4 * P);
+
+            if (gritty) {
+                // Corrugated steel roll-down shutter over vacant storefront
+                ctx.fillStyle = '#474f57';
+                ctx.fillRect(x0 + 18 * P, ay - 12 * P, 32 * P, 12 * P);
+                ctx.fillStyle = '#333940';
+                for (let sy = ay - 11 * P; sy < ay; sy += 2 * P) {
+                    ctx.fillRect(x0 + 18 * P, sy, 32 * P, P);
+                }
+                // Authentic vibrant pixel street graffiti tag across shutter & wall!
+                const tagCols = ['#e63946', '#4da6ff', '#ffd166', '#8cb369'];
+                ctx.fillStyle = tagCols[v % tagCols.length];
+                ctx.fillRect(x0 + 21 * P, ay - 9 * P, 6 * P, 2 * P);
+                ctx.fillRect(x0 + 22 * P, ay - 7 * P, 4 * P, 3 * P);
+                ctx.fillRect(x0 + 28 * P, ay - 10 * P, 2 * P, 6 * P);
+                ctx.fillStyle = tagCols[(v + 1) % tagCols.length];
+                ctx.fillRect(x0 + 31 * P, ay - 8 * P, 8 * P, 2 * P);
+                ctx.fillRect(x0 + 34 * P, ay - 6 * P, 6 * P, 2 * P);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(x0 + 23 * P, ay - 8 * P, 2 * P, P);
+                ctx.fillRect(x0 + 33 * P, ay - 7 * P, 2 * P, P);
+
+                // Battered green street dumpster / overflowing trash bin on sidewalk!
+                ctx.fillStyle = '#181c20';
+                ctx.fillRect(x0 + 46 * P, ay - 8 * P, 9 * P, 8 * P);
+                ctx.fillStyle = '#334d3d';
+                ctx.fillRect(x0 + 47 * P, ay - 7 * P, 7 * P, 6 * P);
+                ctx.fillStyle = '#25382c';
+                ctx.fillRect(x0 + 46 * P, ay - 9 * P, 8 * P, 2 * P);
+                // Trash bag & litter beside bin
+                ctx.fillStyle = '#1e2429';
+                ctx.fillRect(x0 + 42 * P, ay - 4 * P, 4 * P, 4 * P);
+                ctx.fillStyle = '#c4baa8';
+                ctx.fillRect(x0 + 39 * P, ay - P, 2 * P, P);
+            } else {
+                // Wide lit café/bakery showcase window
+                ctx.fillStyle = '#171c20';
+                ctx.fillRect(x0 + 18 * P, ay - 12 * P, 32 * P, 10 * P);
+                ctx.fillStyle = lit ? '#ffcf66' : '#3d5866';
+                ctx.fillRect(x0 + 19 * P, ay - 11 * P, 30 * P, 8 * P);
+                if (lit) {
+                    ctx.fillStyle = '#fff1b8';
+                    ctx.fillRect(x0 + 21 * P, ay - 10 * P, 10 * P, 4 * P);
+                }
+
+                // Striped canvas awning
+                for (let axPx = x0 + 3 * P; axPx < x0 + bw - 3 * P; axPx += 4 * P) {
+                    ctx.fillStyle = ((axPx / P) % 8 === 0) ? '#f0e6d2' : pal.awning;
+                    ctx.fillRect(axPx, ay - 16 * P, 4 * P, 4 * P);
+                    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+                    ctx.fillRect(axPx, ay - 13 * P, 4 * P, P);
+                }
             }
 
-            // Striped canvas awning
-            for (let axPx = x0 + 3 * P; axPx < x0 + bw - 3 * P; axPx += 4 * P) {
-                ctx.fillStyle = ((axPx / P) % 8 === 0) ? '#f0e6d2' : pal.awning;
-                ctx.fillRect(axPx, ay - 16 * P, 4 * P, 4 * P);
-                ctx.fillStyle = 'rgba(0,0,0,0.22)';
-                ctx.fillRect(axPx, ay - 13 * P, 4 * P, P);
-            }
-
-            // Upper-story tall arched/mullioned windows
+            // Upper-story windows (dark / broken / dirty streaks on gritty buildings)
             for (let st = 1; st < stories; st++) {
                 const wy = ay - st * 18 * P - 13 * P;
                 for (let col = 0; col < 4; col++) {
                     const wx = x0 + 5 * P + col * 12 * P;
-                    const winLit = lit && deterministicHash(v * 13 + st * 7 + col * 3) > 0.30;
+                    const winLit = lit && deterministicHash(v * 13 + st * 7 + col * 3) > (gritty ? 0.65 : 0.30);
                     ctx.fillStyle = '#20262b';
                     ctx.fillRect(wx, wy, 8 * P, 10 * P);
-                    ctx.fillStyle = winLit ? '#ffcf66' : '#2e4452';
+                    ctx.fillStyle = winLit ? '#ffcf66' : (gritty ? '#1d272e' : '#2e4452');
                     ctx.fillRect(wx + P, wy + P, 6 * P, 8 * P);
                     if (winLit) {
                         ctx.fillStyle = '#fff0b3';
                         ctx.fillRect(wx + P, wy + P, 3 * P, 4 * P);
+                    } else if (gritty && (st + col) % 3 === 0) {
+                        // Cracked dark upper window pane
+                        ctx.fillStyle = '#0c1014';
+                        ctx.fillRect(wx + 3 * P, wy + 2 * P, 3 * P, 4 * P);
                     }
                     ctx.fillStyle = pal.trim;
                     ctx.fillRect(wx - P, wy + 10 * P, 10 * P, P);
+                    // Rain soot drip beneath window sill
+                    if (gritty) {
+                        ctx.fillStyle = 'rgba(15, 18, 20, 0.38)';
+                        ctx.fillRect(wx, wy + 11 * P, 8 * P, 3 * P);
+                    }
                     ctx.fillStyle = '#20262b';
                     ctx.fillRect(wx + 3.5 * P, wy, P, 10 * P);
                     ctx.fillRect(wx, wy + 4 * P, 8 * P, P);
@@ -481,7 +625,7 @@ export class SpriteAtlasCache {
             ctx.fillRect(lampX, ay - 22 * P, 2 * P, 22 * P);
             ctx.fillRect(lampX - P, ay - 3 * P, 4 * P, 3 * P);
             ctx.fillRect(lampX - P, ay - 24 * P, 4 * P, 2 * P);
-            ctx.fillStyle = lit ? '#ffe082' : '#9eb3bd';
+            ctx.fillStyle = (lit && !gritty) ? '#ffe082' : (lit ? '#bfa76a' : '#85969e');
             ctx.fillRect(lampX - P, ay - 23 * P, 4 * P, 3 * P);
         });
     }
@@ -570,6 +714,444 @@ export class SpriteAtlasCache {
                 ctx.fillStyle = '#99714f';
                 ctx.fillRect(ax - 15 * P, railY, 32 * P, Math.max(1, Math.floor(P * 0.5)));
             }
+        });
+    }
+
+    /**
+     * Authentic thru-hiking forest imperfections: snapped windthrow stumps, mossy fallen logs,
+     * and bleached deadwood snags (Totholz).
+     */
+    public getDeadwoodOrStump(variant: number): BakedSprite {
+        const v = Math.abs(variant) % 3;
+        const key = `deadwood_${v}`;
+        const P = this.P;
+        const w = 44 * P;
+        const h = (v === 2 ? 56 : 24) * P;
+        const ax = Math.floor(w / 2);
+        const ay = h - 2 * P;
+
+        return this.getOrBake(key, w, h, ax, ay, (ctx) => {
+            ctx.fillStyle = 'rgba(7, 11, 9, 0.36)';
+            ctx.fillRect(ax - 14 * P, ay - P, 28 * P, 2 * P);
+
+            if (v === 0) {
+                // Splintered storm-snapped tree stump + shelf fungus + weeds
+                ctx.fillStyle = '#1c1512';
+                ctx.fillRect(ax - 6 * P, ay - 12 * P, 12 * P, 12 * P);
+                ctx.fillRect(ax - 9 * P, ay - 3 * P, 18 * P, 3 * P);
+                ctx.fillStyle = '#4f3a2c';
+                ctx.fillRect(ax - 5 * P, ay - 11 * P, 10 * P, 11 * P);
+                ctx.fillStyle = '#694e3b';
+                ctx.fillRect(ax - 5 * P, ay - 11 * P, 4 * P, 10 * P);
+                // Jagged pale splintered top
+                ctx.fillStyle = '#bda584';
+                ctx.fillRect(ax - 4 * P, ay - 13 * P, 3 * P, 3 * P);
+                ctx.fillRect(ax, ay - 15 * P, 2 * P, 4 * P);
+                ctx.fillRect(ax + 3 * P, ay - 12 * P, 2 * P, 2 * P);
+                // Moss & shelf fungi on stump bark
+                ctx.fillStyle = '#47703b';
+                ctx.fillRect(ax - 6 * P, ay - 4 * P, 5 * P, 3 * P);
+                ctx.fillStyle = '#d4c298';
+                ctx.fillRect(ax + 3 * P, ay - 7 * P, 4 * P, P);
+            } else if (v === 1) {
+                // Mossy fallen deadwood log lying along forest bank
+                ctx.fillStyle = '#1a1410';
+                ctx.fillRect(ax - 17 * P, ay - 7 * P, 34 * P, 7 * P);
+                ctx.fillStyle = '#47362a';
+                ctx.fillRect(ax - 16 * P, ay - 6 * P, 32 * P, 5 * P);
+                ctx.fillStyle = '#634d3c';
+                ctx.fillRect(ax - 15 * P, ay - 6 * P, 30 * P, 2 * P);
+                // Cut/snapped pale wood end
+                ctx.fillStyle = '#9e886c';
+                ctx.fillRect(ax + 14 * P, ay - 6 * P, 2 * P, 5 * P);
+                // Thick mossy patches + wild weeds & tiny ferns
+                ctx.fillStyle = '#335c32';
+                ctx.fillRect(ax - 10 * P, ay - 7 * P, 9 * P, 3 * P);
+                ctx.fillRect(ax + 3 * P, ay - 7 * P, 7 * P, 2 * P);
+                ctx.fillStyle = '#5c8c4a';
+                ctx.fillRect(ax - 9 * P, ay - 8 * P, 5 * P, 2 * P);
+                ctx.fillRect(ax + 5 * P, ay - 8 * P, 3 * P, P);
+            } else {
+                // Tall bleached silver deadwood snag (bark-beetle / storm-scarred pine)
+                ctx.fillStyle = '#1d1c1a';
+                ctx.fillRect(ax - 3 * P, ay - 46 * P, 7 * P, 46 * P);
+                ctx.fillStyle = '#78736a';
+                ctx.fillRect(ax - 2 * P, ay - 45 * P, 5 * P, 45 * P);
+                ctx.fillStyle = '#9e988d';
+                ctx.fillRect(ax - 2 * P, ay - 45 * P, 2 * P, 42 * P);
+                // Crooked bare dead limbs
+                const limbs = [
+                    { y: -38, dx: -11, w: 9, dy: -3 },
+                    { y: -32, dx: 3, w: 10, dy: -2 },
+                    { y: -22, dx: -13, w: 11, dy: -1 },
+                    { y: -16, dx: 3, w: 8, dy: 0 }
+                ];
+                for (const l of limbs) {
+                    ctx.fillStyle = '#1d1c1a';
+                    ctx.fillRect(ax + l.dx * P - P, ay + l.y * P - P, (l.w + 2) * P, 3 * P);
+                    ctx.fillStyle = '#857f75';
+                    ctx.fillRect(ax + l.dx * P, ay + l.y * P, l.w * P, P);
+                    ctx.fillRect(ax + (l.dx + (l.dx < 0 ? 0 : l.w - 1)) * P, ay + (l.y + l.dy) * P, P, 3 * P);
+                }
+            }
+        });
+    }
+
+    /**
+     * Overgrown roadside weed / nettle / bramble thicket (Unkraut & Gestrüpp).
+     */
+    public getOvergrownThicket(variant: number): BakedSprite {
+        const v = Math.abs(variant) % 3;
+        const key = `thicket_${v}`;
+        const P = this.P;
+        const w = 34 * P;
+        const h = 20 * P;
+        const ax = Math.floor(w / 2);
+        const ay = h - 2 * P;
+
+        return this.getOrBake(key, w, h, ax, ay, (ctx) => {
+            const dark = v === 2 ? '#29331d' : '#1b331d';
+            const mid = v === 2 ? '#47572c' : '#31592e';
+            const light = v === 2 ? '#78853e' : '#588240';
+
+            drawShadedFoliagePuff(ctx, ax - 5 * P, ay - 4 * P, 7, 4, P, dark, mid, light, '#0f1c10');
+            drawShadedFoliagePuff(ctx, ax + 5 * P, ay - 4 * P, 7, 4, P, dark, mid, light, '#0f1c10');
+            drawShadedFoliagePuff(ctx, ax, ay - 7 * P, 6, 4, P, dark, mid, light);
+
+            // Ragged tall nettle / thistle stalks poking irregularly out the top
+            ctx.fillStyle = light;
+            for (let i = -9; i <= 9; i += 3) {
+                const sh = 6 + ((Math.abs(i * 7 + v * 3)) % 7);
+                ctx.fillRect(ax + i * P, ay - sh * P, P, sh * P);
+            }
+            // Occasional purple thistle head or dry yellowish reed tip
+            ctx.fillStyle = v === 1 ? '#a8558a' : '#b8a258';
+            ctx.fillRect(ax - 6 * P, ay - 13 * P, 2 * P, 2 * P);
+            ctx.fillRect(ax + 4 * P, ay - 12 * P, 2 * P, 2 * P);
+        });
+    }
+
+    /**
+     * Authentic German forestry Holzpolter (stacked cut spruce log pile with orange forestry marks).
+     */
+    public getTimberLogPile(): BakedSprite {
+        const P = this.P;
+        const w = 44 * P;
+        const h = 24 * P;
+        const ax = Math.floor(w / 2);
+        const ay = h - 2 * P;
+
+        return this.getOrBake('timber_pile', w, h, ax, ay, (ctx) => {
+            ctx.fillStyle = 'rgba(7, 11, 9, 0.40)';
+            ctx.fillRect(ax - 18 * P, ay - P, 36 * P, 2 * P);
+
+            // Stacked log pyramid (3 rows of cut round trunks)
+            const rows = [
+                { count: 6, y: -4 },
+                { count: 5, y: -9 },
+                { count: 3, y: -14 }
+            ];
+            for (const row of rows) {
+                const startX = ax - Math.floor((row.count * 5 * P) / 2);
+                for (let i = 0; i < row.count; i++) {
+                    const lx = startX + i * 5 * P;
+                    const ly = ay + row.y * P;
+                    ctx.fillStyle = '#241811';
+                    ctx.fillRect(lx, ly, 5 * P, 5 * P);
+                    ctx.fillStyle = '#4f3524';
+                    ctx.fillRect(lx, ly, 5 * P, P);
+                    // Pale cut timber end grain
+                    ctx.fillStyle = '#d4b483';
+                    ctx.fillRect(lx + P, ly + P, 3 * P, 3 * P);
+                    ctx.fillStyle = '#a88454';
+                    ctx.fillRect(lx + 2 * P, ly + 2 * P, P, P);
+                    // Forester's neon-orange spray paint dot on select logs!
+                    if ((i + row.count) % 4 === 0) {
+                        ctx.fillStyle = '#ff6b2b';
+                        ctx.fillRect(lx + P, ly + 2 * P, 2 * P, P);
+                    }
+                }
+            }
+            // Support stakes on sides
+            ctx.fillStyle = '#3b281c';
+            ctx.fillRect(ax - 17 * P, ay - 14 * P, 2 * P, 14 * P);
+            ctx.fillRect(ax + 15 * P, ay - 14 * P, 2 * P, 14 * P);
+        });
+    }
+
+    /**
+     * Authentic European forest Hochsitz (elevated wooden hunter's deer stand).
+     */
+    public getHuntingStand(): BakedSprite {
+        const P = this.P;
+        const w = 36 * P;
+        const h = 58 * P;
+        const ax = Math.floor(w / 2);
+        const ay = h - 2 * P;
+
+        return this.getOrBake('hunting_stand', w, h, ax, ay, (ctx) => {
+            ctx.fillStyle = 'rgba(7, 11, 9, 0.36)';
+            ctx.fillRect(ax - 11 * P, ay - P, 22 * P, 2 * P);
+
+            // Tall timber stilts + X cross-bracing
+            ctx.fillStyle = '#241912';
+            ctx.fillRect(ax - 8 * P, ay - 34 * P, 3 * P, 34 * P);
+            ctx.fillRect(ax + 5 * P, ay - 34 * P, 3 * P, 34 * P);
+            ctx.fillStyle = '#5c412c';
+            ctx.fillRect(ax - 7 * P, ay - 34 * P, P, 34 * P);
+            ctx.fillRect(ax + 6 * P, ay - 34 * P, P, 34 * P);
+            // Cross brace
+            for (let b = 0; b < 11; b++) {
+                ctx.fillStyle = '#473222';
+                ctx.fillRect(ax - 6 * P + b * P, ay - (28 - b * 2) * P, 2 * P, 2 * P);
+                ctx.fillRect(ax + 4 * P - b * P, ay - (28 - b * 2) * P, 2 * P, 2 * P);
+            }
+            // Slanted wooden ladder on right side
+            ctx.fillStyle = '#3b291c';
+            ctx.fillRect(ax + 9 * P, ay - 32 * P, P, 32 * P);
+            ctx.fillRect(ax + 12 * P, ay - 32 * P, P, 32 * P);
+            ctx.fillStyle = '#6e4e35';
+            for (let ly = ay - 4 * P; ly > ay - 31 * P; ly -= 4 * P) {
+                ctx.fillRect(ax + 9 * P, ly, 4 * P, P);
+            }
+            // Elevated timber blind box + dark viewing slot
+            ctx.fillStyle = '#1c140e';
+            ctx.fillRect(ax - 10 * P, ay - 48 * P, 20 * P, 15 * P);
+            ctx.fillStyle = '#63462f';
+            ctx.fillRect(ax - 9 * P, ay - 47 * P, 18 * P, 13 * P);
+            ctx.fillStyle = '#7d5a3d';
+            ctx.fillRect(ax - 9 * P, ay - 47 * P, 18 * P, 2 * P);
+            // Dark viewing opening
+            ctx.fillStyle = '#121714';
+            ctx.fillRect(ax - 7 * P, ay - 44 * P, 14 * P, 5 * P);
+            // Slanted tar-felt mossy roof
+            ctx.fillStyle = '#1d2420';
+            ctx.fillRect(ax - 12 * P, ay - 51 * P, 24 * P, 3 * P);
+            ctx.fillStyle = '#3c5439';
+            ctx.fillRect(ax - 11 * P, ay - 52 * P, 16 * P, P);
+        });
+    }
+
+    /**
+     * Weathered wayside stone shrine / Bildstock (classic European rural trail marker).
+     */
+    public getWaysideShrine(): BakedSprite {
+        const P = this.P;
+        const w = 22 * P;
+        const h = 34 * P;
+        const ax = Math.floor(w / 2);
+        const ay = h - 2 * P;
+
+        return this.getOrBake('wayside_shrine', w, h, ax, ay, (ctx) => {
+            ctx.fillStyle = 'rgba(7, 11, 9, 0.36)';
+            ctx.fillRect(ax - 7 * P, ay - P, 14 * P, 2 * P);
+
+            // Mossy stepped sandstone pedestal
+            ctx.fillStyle = '#20262b';
+            ctx.fillRect(ax - 6 * P, ay - 5 * P, 12 * P, 5 * P);
+            ctx.fillStyle = '#687075';
+            ctx.fillRect(ax - 5 * P, ay - 4 * P, 10 * P, 4 * P);
+            // Weathered column
+            ctx.fillStyle = '#20262b';
+            ctx.fillRect(ax - 3 * P, ay - 18 * P, 6 * P, 14 * P);
+            ctx.fillStyle = '#7e868a';
+            ctx.fillRect(ax - 2 * P, ay - 17 * P, 4 * P, 13 * P);
+            // Niche lantern box on top
+            ctx.fillStyle = '#20262b';
+            ctx.fillRect(ax - 5 * P, ay - 26 * P, 10 * P, 9 * P);
+            ctx.fillStyle = '#8b9396';
+            ctx.fillRect(ax - 4 * P, ay - 25 * P, 8 * P, 7 * P);
+            ctx.fillStyle = '#1d2226';
+            ctx.fillRect(ax - 2 * P, ay - 24 * P, 4 * P, 5 * P);
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(ax - P, ay - 22 * P, 2 * P, 2 * P);
+            // Small weathered iron cross on top + moss at base
+            ctx.fillStyle = '#292e33';
+            ctx.fillRect(ax - P, ay - 31 * P, 2 * P, 5 * P);
+            ctx.fillRect(ax - 3 * P, ay - 29 * P, 6 * P, P);
+            ctx.fillStyle = '#476e3c';
+            ctx.fillRect(ax - 5 * P, ay - 3 * P, 4 * P, 2 * P);
+        });
+    }
+
+    /**
+     * Grand medieval hilltop Castle Ruin (Burgruine) ~258px tall — breathtaking surprise highlight!
+     */
+    public getCastleRuin(): BakedSprite {
+        const P = this.P;
+        const w = 104 * P;
+        const h = 88 * P;
+        const ax = Math.floor(w / 2);
+        const ay = h - 2 * P;
+
+        return this.getOrBake('castle_ruin', w, h, ax, ay, (ctx) => {
+            ctx.fillStyle = 'rgba(6, 10, 8, 0.48)';
+            ctx.fillRect(ax - 44 * P, ay - P, 88 * P, 3 * P);
+
+            // Left breached curtain wall with arched medieval gateway
+            const drawMasonryBlock = (x: number, y: number, bw: number, bh: number) => {
+                ctx.fillStyle = '#191f24';
+                ctx.fillRect(x - P, y - P, bw + 2 * P, bh + 2 * P);
+                ctx.fillStyle = '#606b73';
+                ctx.fillRect(x, y, bw, bh);
+                ctx.fillStyle = '#485259';
+                ctx.fillRect(x + Math.floor(bw * 0.68), y, Math.ceil(bw * 0.32), bh);
+                // Alternating hewn limestone ashlar blocks
+                for (let ry = y + 2 * P; ry < y + bh - 2 * P; ry += 4 * P) {
+                    const offset = ((ry / P) % 8 === 0) ? 3 * P : 0;
+                    for (let rx = x + offset; rx < x + bw - 5 * P; rx += 8 * P) {
+                        const hRoll = deterministicHash(rx * 0.3 + ry * 0.7);
+                        ctx.fillStyle = hRoll > 0.65 ? '#7c8891' : (hRoll < 0.25 ? '#434c54' : '#6c7880');
+                        ctx.fillRect(rx, ry, 6 * P, 3 * P);
+                    }
+                }
+            };
+
+            // Breached outer curtain wall (left & right wings)
+            drawMasonryBlock(ax - 42 * P, ay - 34 * P, 30 * P, 34 * P);
+            drawMasonryBlock(ax + 12 * P, ay - 28 * P, 30 * P, 28 * P);
+
+            // Jagged crumbled top teeth along breached walls
+            ctx.fillStyle = '#606b73';
+            ctx.fillRect(ax - 42 * P, ay - 40 * P, 6 * P, 6 * P);
+            ctx.fillRect(ax - 30 * P, ay - 38 * P, 7 * P, 4 * P);
+            ctx.fillRect(ax + 18 * P, ay - 34 * P, 6 * P, 6 * P);
+            ctx.fillRect(ax + 34 * P, ay - 33 * P, 8 * P, 5 * P);
+
+            // Dark medieval stone archway in left wall
+            ctx.fillStyle = '#11161a';
+            ctx.fillRect(ax - 33 * P, ay - 18 * P, 12 * P, 18 * P);
+            ctx.fillRect(ax - 31 * P, ay - 21 * P, 8 * P, 3 * P);
+            ctx.fillStyle = '#7e8a94';
+            ctx.fillRect(ax - 34 * P, ay - 19 * P, P, 19 * P);
+            ctx.fillRect(ax - 21 * P, ay - 19 * P, P, 19 * P);
+
+            // Main towering medieval stone Keep (Bergfried ~240px tall!)
+            drawMasonryBlock(ax - 14 * P, ay - 72 * P, 28 * P, 72 * P);
+
+            // Broken castle crenellations (battlements) atop Keep
+            const merlons = [-15, -7, 1, 9];
+            for (let i = 0; i < merlons.length; i++) {
+                const mh = i === 2 ? 3 : 6; // One crenellation partially crumbled!
+                ctx.fillStyle = '#191f24';
+                ctx.fillRect(ax + merlons[i] * P - P, ay - (72 + mh) * P - P, 7 * P, (mh + 2) * P);
+                ctx.fillStyle = '#707d87';
+                ctx.fillRect(ax + merlons[i] * P, ay - (72 + mh) * P, 5 * P, mh * P);
+                ctx.fillStyle = '#8d9ba6';
+                ctx.fillRect(ax + merlons[i] * P, ay - (72 + mh) * P, 5 * P, P);
+            }
+
+            // Gothic narrow arched lancet windows in Keep
+            for (const wy of [ay - 58 * P, ay - 40 * P, ay - 22 * P]) {
+                ctx.fillStyle = '#12171c';
+                ctx.fillRect(ax - 2 * P, wy, 4 * P, 9 * P);
+                ctx.fillRect(ax - P, wy - 2 * P, 2 * P, 2 * P);
+                ctx.fillStyle = '#8b98a3';
+                ctx.fillRect(ax - 3 * P, wy + 9 * P, 6 * P, P);
+            }
+
+            // Lush wild dark-green ivy cascading down ancient masonry + rubble stones at base
+            const ivyPatches = [
+                { x: -13, y: -64, rx: 4, ry: 8 },
+                { x: -11, y: -48, rx: 5, ry: 7 },
+                { x: 11, y: -32, rx: 5, ry: 6 },
+                { x: -38, y: -26, rx: 5, ry: 7 },
+                { x: 35, y: -20, rx: 5, ry: 6 }
+            ];
+            for (const iv of ivyPatches) {
+                drawShadedFoliagePuff(ctx, ax + iv.x * P, ay + iv.y * P, iv.rx, iv.ry, P, '#18331e', '#29522e', '#467a44');
+            }
+            // Fallen limestone rubble at foot of walls
+            ctx.fillStyle = '#4e5961';
+            ctx.fillRect(ax - 46 * P, ay - 4 * P, 8 * P, 4 * P);
+            ctx.fillRect(ax + 38 * P, ay - 5 * P, 9 * P, 5 * P);
+            ctx.fillStyle = '#74828c';
+            ctx.fillRect(ax - 44 * P, ay - 4 * P, 4 * P, 2 * P);
+            ctx.fillRect(ax + 40 * P, ay - 5 * P, 5 * P, 2 * P);
+        });
+    }
+
+    /**
+     * Majestic timber/stone Observation Tower (Aussichtsturm ~276px tall!) — iconic trail landmark!
+     */
+    public getLookoutTower(): BakedSprite {
+        const P = this.P;
+        const w = 52 * P;
+        const h = 94 * P;
+        const ax = Math.floor(w / 2);
+        const ay = h - 2 * P;
+
+        return this.getOrBake('lookout_tower', w, h, ax, ay, (ctx) => {
+            ctx.fillStyle = 'rgba(6, 10, 8, 0.44)';
+            ctx.fillRect(ax - 18 * P, ay - P, 36 * P, 3 * P);
+
+            // Sturdy stone plinth base
+            ctx.fillStyle = '#1b2226';
+            ctx.fillRect(ax - 14 * P, ay - 14 * P, 28 * P, 14 * P);
+            ctx.fillStyle = '#5c666e';
+            ctx.fillRect(ax - 13 * P, ay - 13 * P, 26 * P, 13 * P);
+            ctx.fillStyle = '#79858f';
+            ctx.fillRect(ax - 13 * P, ay - 13 * P, 12 * P, 12 * P);
+            // Dark entrance doorway in stone base
+            ctx.fillStyle = '#14191c';
+            ctx.fillRect(ax - 3 * P, ay - 10 * P, 6 * P, 10 * P);
+
+            // 4 tapering X-braced timber stories with interior zig-zag staircase!
+            for (let st = 0; st < 4; st++) {
+                const yBot = ay - (14 + st * 13) * P;
+                const yTop = yBot - 13 * P;
+                const halfW = 12 - st;
+
+                // Vertical corner beams
+                ctx.fillStyle = '#241811';
+                ctx.fillRect(ax - halfW * P - P, yTop, 3 * P, 14 * P);
+                ctx.fillRect(ax + halfW * P - 2 * P, yTop, 3 * P, 14 * P);
+                ctx.fillStyle = '#6b492f';
+                ctx.fillRect(ax - halfW * P, yTop, P, 14 * P);
+                ctx.fillRect(ax + halfW * P - P, yTop, P, 14 * P);
+
+                // Horizontal landing deck
+                ctx.fillStyle = '#473020';
+                ctx.fillRect(ax - halfW * P, yTop, halfW * 2 * P, 2 * P);
+
+                // Diagonal timber cross-braces + zig-zag stairs
+                const dir = st % 2 === 0 ? 1 : -1;
+                for (let step = 0; step < 10; step++) {
+                    const frac = step / 10;
+                    const sx1 = ax + Math.round((-halfW + 1 + frac * (halfW * 2 - 3)) * P);
+                    const sy = yBot - Math.round(frac * 12 * P);
+                    ctx.fillStyle = '#593b25';
+                    ctx.fillRect(sx1, sy, 2 * P, P);
+                    const stairX = ax + Math.round((dir > 0 ? (-halfW + 2 + frac * (halfW * 2 - 4)) : (halfW - 3 - frac * (halfW * 2 - 4))) * P);
+                    ctx.fillStyle = '#8c6543';
+                    ctx.fillRect(stairX, sy, 3 * P, P);
+                }
+            }
+
+            // Wide wooden Observation Gallery Deck at top
+            const deckY = ay - 66 * P;
+            ctx.fillStyle = '#1f150e';
+            ctx.fillRect(ax - 15 * P, deckY - 9 * P, 30 * P, 10 * P);
+            ctx.fillStyle = '#754f32';
+            ctx.fillRect(ax - 14 * P, deckY - 3 * P, 28 * P, 4 * P);
+            ctx.fillStyle = '#966944';
+            ctx.fillRect(ax - 14 * P, deckY - 3 * P, 28 * P, P);
+            // Open panoramic viewing balustrade posts
+            ctx.fillStyle = '#241811';
+            ctx.fillRect(ax - 13 * P, deckY - 8 * P, 26 * P, 5 * P);
+            ctx.fillStyle = '#855a38';
+            for (let px = -12; px <= 12; px += 4) {
+                ctx.fillRect(ax + px * P, deckY - 8 * P, P, 5 * P);
+            }
+
+            // Steep timber roof cap + metal flagpole & wind vane
+            drawGabledPixelRoof(ctx, ax - 16 * P, deckY - 8 * P, 32, 11, P, '#45515c', '#5e6d7a', '#2c343d');
+            ctx.fillStyle = '#c8d6de';
+            ctx.fillRect(ax, deckY - 25 * P, P, 8 * P);
+            ctx.fillStyle = '#d93829';
+            ctx.fillRect(ax + P, deckY - 24 * P, 5 * P, 3 * P);
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(ax + P, deckY - 23 * P, 5 * P, P);
         });
     }
 }

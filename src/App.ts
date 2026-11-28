@@ -112,7 +112,7 @@ export class App {
         this.disposeActiveView();
         this.worldMap.setRenderState(this.selectedMapLevel, this.appearance);
 
-        renderMainMenuView(
+        this.activeViewCleanup = renderMainMenuView(
             this.uiLayer,
             {
                 playerLevel: this.playerLevel,
@@ -162,21 +162,28 @@ export class App {
 
     private openCharacterCreator(isFirstTimeOnboarding: boolean): void {
         this.disposeActiveView();
+        const backupAppearance: PlayerAppearance = { ...this.appearance };
         this.activeViewCleanup = renderCharacterCreatorModal(
             this.uiLayer,
-            this.appearance,
+            { ...this.appearance },
             isFirstTimeOnboarding,
             {
                 onChange: (updated) => {
-                    this.appearance = updated;
+                    this.appearance = { ...updated };
                     this.worldMap.setRenderState(this.selectedMapLevel, this.appearance);
                     this.persistProgress();
                 },
                 onSave: (saved) => {
-                    this.appearance = saved;
+                    this.appearance = { ...saved };
                     this.hasCreatedCharacter = true;
                     this.saveRepo.markCharacterCreated();
                     this.soundManager.playKarmaBoostSound();
+                    this.persistProgress();
+                    this.renderMapMenu();
+                },
+                onCancel: () => {
+                    this.appearance = backupAppearance;
+                    this.worldMap.setRenderState(this.selectedMapLevel, this.appearance);
                     this.persistProgress();
                     this.renderMapMenu();
                 }
@@ -250,7 +257,8 @@ export class App {
             ? EventGenerator.getEventForLevel(eventConfig.level + 1)
             : null;
 
-        renderStageSummaryModal(
+        this.disposeActiveView();
+        this.activeViewCleanup = renderStageSummaryModal(
             this.uiLayer,
             {
                 eventConfig,
@@ -285,15 +293,19 @@ export class App {
             if (e.key !== 'Escape' || !this.game || this.game.getIsPaused()) return;
             if (this.uiLayer.innerHTML.trim() !== '') return;
 
+            e.preventDefault();
             this.game.pause();
             const snapshot = this.game.getPauseSnapshot();
 
-            renderPauseModal(this.uiLayer, snapshot, {
+            this.disposeActiveView();
+            this.activeViewCleanup = renderPauseModal(this.uiLayer, snapshot, {
                 onResume: () => {
+                    this.disposeActiveView();
                     this.uiLayer.innerHTML = '';
                     this.game?.resume();
                 },
                 onAbortToMap: () => {
+                    this.disposeActiveView();
                     this.trailPoints += snapshot.earnedNowTp;
                     this.persistProgress();
                     this.showMainMenu();

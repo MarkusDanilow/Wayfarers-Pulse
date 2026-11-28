@@ -58,8 +58,8 @@ export class CoachSystem {
             icon: '🥾',
             title: tr('STEUERUNG AUF EINEN BLICK', 'CONTROLS AT A GLANCE'),
             bullet1: tr('🖱️ MAUSRAD oder ↑ / ↓ (W/S) = Tempo & Puls steuern (Ebene 80%, Berg 65%)', '🖱️ WHEEL or ↑ / ↓ (W/S) = Effort & Pulse (Flat 80%, Climb 65%)'),
-            bullet2: tr('[1] Wasser • [2] Riegel • [3] Jacke • [4] Pflaster • [N] Handy-Navi • [F] Foto', '[1] Water • [2] Snack • [3] Jacket • [4] Plaster • [N] Phone Navi • [F] Photo'),
-            actionRule: tr('[LEERTASTE] an Quellen, Gipfeln, Beeren & bei Hilfesuchenden!', '[SPACE] at springs, summits, berries & helping hikers!'),
+            bullet2: tr('[1] Wasser • [2] Riegel • [3] Jacke • [4] Pflaster • [H] Handy • [F] Foto • [I] Hilfe', '[1] Water • [2] Snack • [3] Jacket • [4] Plaster • [H] Phone • [F] Photo • [I] Guide'),
+            actionRule: tr('[SPACE] an Quellen, Gipfeln, Burgen, Beeren & bei Hilfesuchenden!', '[SPACE] at springs, summits, ruins, berries & helping hikers!'),
             borderCol: '#a3d977'
         };
     }

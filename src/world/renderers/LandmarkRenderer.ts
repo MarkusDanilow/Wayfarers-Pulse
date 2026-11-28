@@ -1,6 +1,7 @@
 import { tr } from '../../i18n/i18n';
 import type { LightingPostFx } from '../../rendering/LightingPostFx';
 import type { ParticleSystem } from '../../rendering/ParticleSystem';
+import type { SpriteAtlasCache } from '../../rendering/SpriteAtlasCache';
 import { PixelFont } from '../../rendering/font/PixelFont';
 import {
     drawGabledPixelRoof,
@@ -483,7 +484,8 @@ export function drawSpringFountain(
             line1Text: collected ? tr('✓ BERGQUELLE GENUTZT', '✓ SPRING REFRESHED') : tr('[SPACE] BERGQUELLE', '[SPACE] MOUNTAIN SPRING'),
             line1Col: '#ffffff',
             line2Text: tr('+5% KRAFT · +1 WASSER · +10 TP', '+5% STAMINA · +1 WATER · +10 TP'),
-            line2Col: collected ? '#a3d977' : '#7cd1ff'
+            line2Col: collected ? '#a3d977' : '#7cd1ff',
+            actionable: !collected
         });
     }
 }
@@ -537,7 +539,8 @@ export function drawSummitVista(
             line1Text: collected ? tr('★ GIPFEL-FLOW AKTIV', '★ SUMMIT FLOW ACTIVE') : tr('[SPACE] GIPFELKREUZ', '[SPACE] SUMMIT CROSS'),
             line1Col: '#ffd166',
             line2Text: tr('+4% KRAFT · 600M FLOW · +10 TP', '+4% STAMINA · 600M FLOW · +10 TP'),
-            line2Col: '#a3d977'
+            line2Col: '#a3d977',
+            actionable: !collected
         });
     }
 }
@@ -614,7 +617,8 @@ export function drawMountainLake(
             line1Text: collected ? tr('★ SEE-FRISCHE AKTIV', '★ LAKE BREEZE ACTIVE') : tr('[SPACE] BERGSEE-RAST', '[SPACE] ALPINE LAKE'),
             line1Col: '#ffffff',
             line2Text: tr('+4% KRAFT · 500M FLOW · +10 TP', '+4% STAMINA · 500M FLOW · +10 TP'),
-            line2Col: collected ? '#a3d977' : '#7cd1ff'
+            line2Col: collected ? '#a3d977' : '#7cd1ff',
+            actionable: !collected
         });
     }
 }
@@ -660,7 +664,8 @@ export function drawBerryPatch(
             line1Text: collected ? tr('✓ BEEREN GENASCHT', '✓ BERRIES PICKED') : tr('[SPACE] WALDBEEREN', '[SPACE] WILD BERRIES'),
             line1Col: '#ffffff',
             line2Text: tr('+4% KRAFT · +5 TP', '+4% STAMINA · +5 TP'),
-            line2Col: collected ? '#a3d977' : '#ffd166'
+            line2Col: collected ? '#a3d977' : '#ffd166',
+            actionable: !collected
         });
     }
 }
@@ -709,7 +714,8 @@ export function drawTrailShrine(
             line1Text: collected ? tr('✓ STEMPEL IM PASS', '✓ STAMP LOGGED') : tr('[SPACE] WANDER-STEMPEL', '[SPACE] TRAIL STAMP'),
             line1Col: '#ffd166',
             line2Text: tr('+5% KRAFT · 400M FLOW · +10 TP', '+5% STAMINA · 400M FLOW · +10 TP'),
-            line2Col: '#a3d977'
+            line2Col: '#a3d977',
+            actionable: !collected
         });
     }
 }
@@ -825,4 +831,91 @@ export function drawCliffWaterfall(
 
     // Timber Trail Bridge spanning waterfall spray
     fillOutlinedPixelRect(ctx, sx - 18 * U, y - 2 * U, 36 * U, 4 * U, '#69472e', '#1a110b', U);
+}
+
+/**
+ * Medieval hilltop Castle Ruin (Burgruine) with circling jackdaws & interactive discovery bonus!
+ */
+export function drawCastleRuin(
+    ctx: CanvasRenderingContext2D,
+    sx: number,
+    y: number,
+    absDist: number,
+    collected: boolean,
+    atlas: SpriteAtlasCache,
+    pendingCards: ForegroundCardData[]
+): void {
+    const spr = atlas.getCastleRuin();
+    ctx.drawImage(spr.canvas, Math.round(sx - spr.anchorX), Math.round(y - spr.anchorY));
+
+    // Tiny circling jackdaws / crows gliding above the ruined medieval keep
+    const t = Date.now() / 750;
+    ctx.fillStyle = '#181e24';
+    for (let b = 0; b < 2; b++) {
+        const bx = Math.round(sx + Math.sin(t + b * 2.5) * 44);
+        const by = Math.round(y - 248 + Math.cos(t * 1.4 + b * 2.1) * 10);
+        const flap = Math.sin(t * 6 + b) > 0 ? -U : U;
+        ctx.fillRect(bx, by, 2 * U, U);
+        ctx.fillRect(bx - U, by + flap, U, U);
+        ctx.fillRect(bx + 2 * U, by + flap, U, U);
+    }
+
+    if (!collected) {
+        drawSparkleGlint(ctx, sx, y - 238, '#ffe580');
+    }
+
+    if (absDist < 205) {
+        pendingCards.push({
+            anchorX: sx,
+            anchorY: y - 165,
+            distToPlayer: absDist,
+            iconType: 'CASTLE',
+            borderCol: collected ? '#8cb369' : '#ffd166',
+            line1Text: collected ? tr('★ BURGRUINE ERKUNDET', '★ CASTLE EXPLORED') : tr('[SPACE] BURGRUINE', '[SPACE] CASTLE RUIN'),
+            line1Col: '#ffd166',
+            line2Text: tr('+5% KRAFT · 500M FLOW · +15 TP', '+5% STAMINA · 500M FLOW · +15 TP'),
+            line2Col: '#a3d977',
+            actionable: !collected
+        });
+    }
+}
+
+/**
+ * Towering timber/stone Observation Tower (Aussichtsturm) with waving pennant & vista bonus!
+ */
+export function drawLookoutTower(
+    ctx: CanvasRenderingContext2D,
+    sx: number,
+    y: number,
+    absDist: number,
+    collected: boolean,
+    atlas: SpriteAtlasCache,
+    pendingCards: ForegroundCardData[]
+): void {
+    const spr = atlas.getLookoutTower();
+    ctx.drawImage(spr.canvas, Math.round(sx - spr.anchorX), Math.round(y - spr.anchorY));
+
+    // Animated waving tip on the observation tower pennant
+    const wave = Math.floor(Date.now() / 220) % 2;
+    ctx.fillStyle = '#d93829';
+    ctx.fillRect(sx + 6 * U, y - (90 - wave) * U, 2 * U, 2 * U);
+
+    if (!collected) {
+        drawSparkleGlint(ctx, sx, y - 260, '#7cd1ff');
+    }
+
+    if (absDist < 205) {
+        pendingCards.push({
+            anchorX: sx,
+            anchorY: y - 175,
+            distToPlayer: absDist,
+            iconType: 'TOWER',
+            borderCol: collected ? '#8cb369' : '#7cd1ff',
+            line1Text: collected ? tr('★ WEITBLICK GENOSSEN', '★ PANORAMA ENJOYED') : tr('[SPACE] AUSSICHTSTURM', '[SPACE] LOOKOUT TOWER'),
+            line1Col: '#ffffff',
+            line2Text: tr('+5% KRAFT · 600M FLOW · +15 TP', '+5% STAMINA · 600M FLOW · +15 TP'),
+            line2Col: collected ? '#a3d977' : '#7cd1ff',
+            actionable: !collected
+        });
+    }
 }

@@ -110,13 +110,16 @@ export class HighlightSpawner {
         const { peakX, valleyX } = this.findSectorPeakOrValley(sectorIndex, biome);
         const typeRoll = deterministicHash(sectorIndex * 41.9 + this.runSeed * 0.73);
 
-        if (peakX !== null && typeRoll < 0.34 && isClearOf5KmSign(peakX)) {
-            const res: SectorHighlight = { worldX: peakX, type: 'SUMMIT_VISTA' };
+        if (peakX !== null && typeRoll < 0.36 && isClearOf5KmSign(peakX)) {
+            let peakType: HighlightType = 'SUMMIT_VISTA';
+            if (typeRoll < 0.11 && biome.theme !== 'CITY') peakType = 'CASTLE_RUIN';
+            else if (typeRoll < 0.22) peakType = 'LOOKOUT_TOWER';
+            const res: SectorHighlight = { worldX: peakX, type: peakType };
             this.sectorHighlightCache.set(sectorIndex, res);
             return res;
         }
 
-        if (valleyX !== null && typeRoll >= 0.34 && typeRoll < 0.50 && isClearOf5KmSign(valleyX)) {
+        if (valleyX !== null && typeRoll >= 0.36 && typeRoll < 0.50 && isClearOf5KmSign(valleyX)) {
             const res: SectorHighlight = { worldX: valleyX, type: 'MOUNTAIN_LAKE' };
             this.sectorHighlightCache.set(sectorIndex, res);
             return res;
@@ -129,13 +132,15 @@ export class HighlightSpawner {
         }
 
         let type: HighlightType = 'WILDLIFE';
-        if (typeRoll < 0.14) type = 'STREAM_BRIDGE';
-        else if (typeRoll < 0.24) type = 'WIDE_RIVER';
-        else if (typeRoll < 0.33) type = biome.theme === 'CITY' ? 'STREAM_BRIDGE' : 'WATERFALL_CLIFF';
-        else if (typeRoll < 0.43) type = 'SPRING_FOUNTAIN';
-        else if (typeRoll < 0.62) type = 'WILDLIFE';
-        else if (typeRoll < 0.74) type = 'SQUIRREL_TREE';
-        else if (typeRoll < 0.84) type = 'OWL_TREE';
+        if (typeRoll < 0.12) type = 'STREAM_BRIDGE';
+        else if (typeRoll < 0.21) type = 'WIDE_RIVER';
+        else if (typeRoll < 0.29) type = biome.theme === 'CITY' ? 'STREAM_BRIDGE' : 'WATERFALL_CLIFF';
+        else if (typeRoll < 0.38) type = 'SPRING_FOUNTAIN';
+        else if (typeRoll < 0.44 && biome.theme !== 'CITY') type = 'CASTLE_RUIN';
+        else if (typeRoll < 0.50) type = 'LOOKOUT_TOWER';
+        else if (typeRoll < 0.66) type = 'WILDLIFE';
+        else if (typeRoll < 0.76) type = 'SQUIRREL_TREE';
+        else if (typeRoll < 0.85) type = 'OWL_TREE';
         else if (typeRoll < 0.93) type = 'WOODPECKER_TREE';
         else type = 'RUSTLING_BUSH';
 
@@ -149,7 +154,7 @@ export class HighlightSpawner {
         biome: BiomeConfig,
         activeVpList: readonly number[],
         targetDistanceKm?: number
-    ): 'SPRING_FOUNTAIN' | 'SUMMIT_VISTA' | 'MOUNTAIN_LAKE' | 'BERRY_PATCH' | 'TRAIL_SHRINE' | null {
+    ): 'SPRING_FOUNTAIN' | 'SUMMIT_VISTA' | 'MOUNTAIN_LAKE' | 'BERRY_PATCH' | 'TRAIL_SHRINE' | 'CASTLE_RUIN' | 'LOOKOUT_TOWER' | null {
         const currentSector = Math.floor(playerWorldX / this.sectorSize);
         for (let s = currentSector - 1; s <= currentSector + 1; s++) {
             if (this.collectedSpots.has(s)) continue;
@@ -160,9 +165,11 @@ export class HighlightSpawner {
                 hl.type === 'SUMMIT_VISTA' ||
                 hl.type === 'MOUNTAIN_LAKE' ||
                 hl.type === 'BERRY_PATCH' ||
-                hl.type === 'TRAIL_SHRINE'
+                hl.type === 'TRAIL_SHRINE' ||
+                hl.type === 'CASTLE_RUIN' ||
+                hl.type === 'LOOKOUT_TOWER'
             ) {
-                if (Math.abs(hl.worldX - playerWorldX) < 185) {
+                if (Math.abs(hl.worldX - playerWorldX) < 200) {
                     this.collectedSpots.add(s);
                     return hl.type;
                 }
@@ -195,6 +202,8 @@ export class HighlightSpawner {
             if (Math.abs(hl.worldX - playerWorldX) < 340 && !this.photoCapturedSectors.has(s)) {
                 this.photoCapturedSectors.add(s);
                 switch (hl.type) {
+                    case 'CASTLE_RUIN': return { label: tr('BURGRUINE-PANORAMA', 'CASTLE RUIN VIEW'), bonusTp: 22 };
+                    case 'LOOKOUT_TOWER': return { label: tr('AUSSICHTSTURM-BLICK', 'LOOKOUT TOWER VIEW'), bonusTp: 20 };
                     case 'OWL_TREE': return { label: tr('WALDKAUZ-PORTRÄT', 'OWL PORTRAIT'), bonusTp: 20 };
                     case 'WOODPECKER_TREE': return { label: tr('SPECHT AM STAMM', 'WOODPECKER SHOT'), bonusTp: 20 };
                     case 'SQUIRREL_TREE': return { label: tr('EICHHÖRNCHEN-KLICK', 'SQUIRREL SNAP'), bonusTp: 18 };

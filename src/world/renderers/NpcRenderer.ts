@@ -217,7 +217,8 @@ function queueNpcQuestCard(
             line1Text: tr('✓ GEHOLFEN! DANKE!', '✓ HELPED! THANKS!'),
             line1Col: '#a3d977',
             line2Text: npc.thankYouText,
-            line2Col: '#ffffff'
+            line2Col: '#ffffff',
+            actionable: false
         });
         return;
     }
@@ -227,10 +228,12 @@ function queueNpcQuestCard(
     let line2Text = '';
     let line2Col = '#a3d977';
     let borderCol = '#ffd166';
+    let actionable = true;
 
     if (player) {
         if (npc.needType === 'NEED_PLASTER') {
             const c = player.plasterCharges;
+            actionable = c > 0;
             line1Text = c > 0
                 ? tr('[SPACE] PFLASTER TEILEN', '[SPACE] SHARE PLASTER')
                 : tr('KEIN PFLASTER ÜBRIG', 'NO PLASTER LEFT');
@@ -244,6 +247,7 @@ function queueNpcQuestCard(
             line2Col = c <= 1 ? '#ffd166' : '#a3d977';
         } else if (npc.needType === 'NEED_SNACK') {
             const c = player.snackCharges;
+            actionable = c > 0;
             line1Text = c > 0
                 ? tr('[SPACE] RIEGEL TEILEN', '[SPACE] SHARE SNACK')
                 : tr('KEIN RIEGEL ÜBRIG', 'NO SNACK LEFT');
@@ -257,6 +261,7 @@ function queueNpcQuestCard(
             line2Col = c <= 1 ? '#ffd166' : '#a3d977';
         } else if (npc.needType === 'NEED_WATER') {
             const c = player.waterCharges;
+            actionable = c > 0;
             line1Text = c > 0
                 ? tr('[SPACE] WASSER TEILEN', '[SPACE] SHARE WATER')
                 : tr('FLASCHE LEER', 'BOTTLE EMPTY');
@@ -269,6 +274,7 @@ function queueNpcQuestCard(
                     : tr(`Gib: 1 💧 (${c} da) ➔ +3% MAX · FLOW · +15 TP`, `Give: 1 💧 (${c} left) ➔ +3% MAX · FLOW · +15 TP`));
             line2Col = c <= 1 ? '#ffd166' : '#7cd1ff';
         } else if (npc.needType === 'NEED_DIRECTIONS') {
+            actionable = true;
             line1Text = tr('[SPACE] WEG ZEIGEN (GRATIS)', '[SPACE] SHOW WAY (FREE)');
             line1Col = '#ffffff';
             borderCol = '#a3d977';
@@ -286,6 +292,7 @@ function queueNpcQuestCard(
         line1Text,
         line1Col,
         line2Text,
-        line2Col
+        line2Col,
+        actionable
     });
 }

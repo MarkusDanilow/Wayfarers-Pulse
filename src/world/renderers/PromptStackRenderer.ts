@@ -90,9 +90,16 @@ export function drawForegroundPrompts(
         return candidate;
     };
 
-    // 1. Focus-only Interaction / Quest Card: show ONLY the single closest interactive spot/NPC!
+    // 1. Focus-only Interaction / Quest Card:
+    // Always prioritize actionable [SPACE] cards (e.g. berries/spring/helpable NPC) ahead of
+    // non-actionable info cards (e.g. NPC needing an item the player doesn't have, or already collected spots)!
     if (pendingCards.length > 0) {
-        pendingCards.sort((a, b) => a.distToPlayer - b.distToPlayer);
+        pendingCards.sort((a, b) => {
+            const aAct = a.actionable !== false ? 0 : 1;
+            const bAct = b.actionable !== false ? 0 : 1;
+            if (aAct !== bAct) return aAct - bAct;
+            return a.distToPlayer - b.distToPlayer;
+        });
         const primaryCard = pendingCards[0];
         const { bw, bh, hasSpaceKey, cleanTitle } = measureActionCard(primaryCard);
         const rect = placeRect(primaryCard.anchorX - bw / 2, primaryCard.anchorY - bh - 6, bw, bh);
@@ -339,5 +346,25 @@ function drawCardIcon(ctx: CanvasRenderingContext2D, ix: number, iy: number, typ
         ctx.fillRect(ix + 10, iy + 15, 12, 3);
         ctx.fillStyle = '#e63946';
         ctx.fillRect(ix + 18, iy + 13, 5, 6);
+    } else if (type === 'CASTLE') {
+        ctx.fillStyle = '#5c6870';
+        ctx.fillRect(ix + 5, iy + 8, 22, 22);
+        ctx.fillStyle = '#8b98a3';
+        ctx.fillRect(ix + 5, iy + 4, 5, 5);
+        ctx.fillRect(ix + 13, iy + 4, 6, 5);
+        ctx.fillRect(ix + 22, iy + 4, 5, 5);
+        ctx.fillStyle = '#14191f';
+        ctx.fillRect(ix + 12, iy + 18, 8, 12);
+        ctx.fillStyle = '#3a6e3e';
+        ctx.fillRect(ix + 5, iy + 13, 5, 10);
+    } else if (type === 'TOWER') {
+        ctx.fillStyle = '#734f32';
+        ctx.fillRect(ix + 10, iy + 12, 12, 18);
+        ctx.fillStyle = '#45515c';
+        ctx.fillRect(ix + 6, iy + 8, 20, 5);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(ix + 14, iy + 2, 2, 7);
+        ctx.fillStyle = '#d93829';
+        ctx.fillRect(ix + 16, iy + 2, 7, 4);
     }
 }

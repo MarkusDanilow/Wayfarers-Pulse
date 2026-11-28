@@ -89,10 +89,15 @@ export class NpcSystem {
     }
 
     public tryInteractAt(playerWorldX: number, player: Player): 'NPC_HELPED' | 'NPC_NO_ITEM' | null {
+        let sawUnhelpableNpc = false;
+
         for (const npc of this.npcs) {
             if (npc.needType !== 'NONE' && !npc.interacted && Math.abs(npc.worldX - playerWorldX) < 185) {
                 if (npc.needType === 'NEED_PLASTER') {
-                    if (player.plasterCharges <= 0) return 'NPC_NO_ITEM';
+                    if (player.plasterCharges <= 0) {
+                        sawUnhelpableNpc = true;
+                        continue;
+                    }
                     player.plasterCharges--;
                     npc.interacted = true;
                     npc.isResting = false;
@@ -103,7 +108,10 @@ export class NpcSystem {
                     return 'NPC_HELPED';
                 }
                 if (npc.needType === 'NEED_SNACK') {
-                    if (player.snackCharges <= 0) return 'NPC_NO_ITEM';
+                    if (player.snackCharges <= 0) {
+                        sawUnhelpableNpc = true;
+                        continue;
+                    }
                     player.snackCharges--;
                     npc.interacted = true;
                     npc.isResting = false;
@@ -114,7 +122,10 @@ export class NpcSystem {
                     return 'NPC_HELPED';
                 }
                 if (npc.needType === 'NEED_WATER') {
-                    if (player.waterCharges <= 0) return 'NPC_NO_ITEM';
+                    if (player.waterCharges <= 0) {
+                        sawUnhelpableNpc = true;
+                        continue;
+                    }
                     player.waterCharges--;
                     npc.interacted = true;
                     npc.isResting = false;
@@ -134,7 +145,7 @@ export class NpcSystem {
                 }
             }
         }
-        return null;
+        return sawUnhelpableNpc ? 'NPC_NO_ITEM' : null;
     }
 
     private spawnHikerNPC(worldX: number, forceFastOvertaker = false): void {

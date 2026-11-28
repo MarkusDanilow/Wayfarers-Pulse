@@ -42,10 +42,10 @@ Jede Etappe besitzt ein eigenes Landschafts-Thema samt passendem Etappen-Namen:
 - 🏙️ **Altstadt & Stadt-Etappen (`CITY`):** Stadtskyline im Parallax-Hintergrund, mehrstöckige Gebäude, Ladenmarkisen, Straßenlaternen und Kopfsteinpflaster (mit häufigeren Navi-Abzweigungen).
 - ⛰️ **Alpen & Gletscher (`ALPINE`):** Schroffe Felsgrate, Schneegipfel, Bergseen, Wasserfälle und Steinböcke.
 
-### 📱 3. Smartphone-GPX-Navigation (`[N]`) & Verlaufen-Mechanik
-- An unklaren Kreuzungen warnt die HUD-Leiste (`ABZWEIGUNG: [N] NAVI`).
-- Ein Druck auf `[N]` öffnet das Pixel-Smartphone (`TRAIL-NAVI GPX`) und zeigt gegen `-3 % Akku` die grüne GPX-Linie (`LINKS [1]` / `RECHTS [2]`).
-- Wer die Warnung verpasst oder falsch abbiegt, **verläuft sich (`VERLAUFEN: +320..520 M UMWEG`)** und verliert massiv Vortrieb, bis der Umweg abgelaufen ist oder `[N]` zurück auf die Spur führt (`-4 % Akku`). Am VP lädt dein Akku wieder auf.
+### 📱 3. Smartphone-GPX-Navigation (`[H]`) & Verlaufen-Mechanik
+- An unklaren Kreuzungen warnt die HUD-Leiste (`ABZWEIGUNG: [H] HANDY`).
+- Ein Druck auf `[H]` öffnet das Pixel-Smartphone (`TRAIL-NAVI GPX`) und zeigt gegen `-3 % Akku` die grüne GPX-Linie (`LINKS [1]` / `RECHTS [2]`, `SPACE` folgt dem GPX-Track, `ESC` steckt das Handy weg).
+- Wer die Warnung verpasst oder falsch abbiegt, **verläuft sich (`VERLAUFEN: +320..520 M UMWEG`)** und verliert massiv Vortrieb, bis der Umweg abgelaufen ist oder `[H]` zurück auf die Spur führt (`-4 % Akku`). Am VP lädt dein Akku wieder auf.
 
 ### 📸 4. Kamera-Modus & Etappen-Fotoalbum (`[F]`)
 - Schieße bis zu **8 HUD-freie Pixel-Schnappschüsse** pro Etappe (`-2 % Akku`, mechanischer Auslöser-Sound & Sucher-Blitz).
@@ -69,10 +69,11 @@ Jede Etappe besitzt ein eigenes Landschafts-Thema samt passendem Etappen-Namen:
 | **`[2]`** | Hafer-Riegel essen (`+15 %` Ausdauer, `400 m` Flow, beendet Mental-Tief) |
 | **`[3]`** oder **`[R]`** | Regenjacke an-/ausziehen (Regen/Sturm vs. Hitzestau) |
 | **`[4]`** | Blasenpflaster kleben (heilt Blase, `2,5 km` Reibungsschutz) |
-| **`[N]`** | Handy-GPX-Navi checken / zurück auf den Track finden |
+| **`[H]`** | Handy-GPX-Navi checken / zurück auf den Track finden |
 | **`[F]`** | Kamera auslösen (Pixel-Postkarte & Motiv-Bonus) |
-| **`[LEERTASTE / SPACE]`** | Interaktion (Quellen, Gipfel, Seen, Beeren, Stempel, Mitwandernde) |
-| **`[H]`** / **`[ESC]`** | Situativer Wander-Coach / Pause-Menü |
+| **`[LEERTASTE / SPACE]`** | Interaktion (Quellen, Gipfel, Seen, Beeren, Stempel, Burgruine, Turm, Mitwandernde) & **Weiter / Bestätigen** in allen Popups |
+| **`[I]`** / **`[?]`** | Situativer Wander-Coach & Trail-Tipps |
+| **`[ESC]`** | Pause-Menü & **Schließen / Abbrechen** in allen Popups |
 
 ---
 
@@ -83,7 +84,7 @@ Ausführliche Architektur-, API- und Balancing-Dokumentation findest du im Ordne
 | Dokument | Inhalt |
 | :--- | :--- |
 | **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** | Schichtenarchitektur, Abhängigkeitsregeln, Laufzeit-Sequenzen, Performance-Caching & Architecture Decision Records (ADRs) |
-| **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** | Vollständige Modul-, Klassen-, Interface- und `localStorage`-Schema-Referenz aller 54 Module |
+| **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** | Vollständige Modul-, Klassen-, Interface- und `localStorage`-Schema-Referenz aller 60 Module |
 | **[docs/GAME_SYSTEMS.md](docs/GAME_SYSTEMS.md)** | Mathematische Modelle (Terrain, Puls/Laktat, Bergab-Glockenkurve, Krisen, GPX-Navi, Foto-Scoring & Upgrade-Ökonomie) |
 | **[docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md)** | Lokales Setup, Test-Architektur, TypeScript-Konventionen, Erweiterungs-Kochbuch & PR-Checkliste |
 
@@ -102,12 +103,12 @@ src/
 ├── persistence/                 # Typisiertes SaveRepository (abwärtskompatible Storage-Keys)
 ├── i18n/                        # Zweisprachige DE/EN-Lokalisierung
 ├── utils/                       # Deterministischer Hash, Zeitformatierung & HSL-Farbmathematik
-├── rendering/font/              # 10-Reihen-Bitmap-Font, reiner SFNT-TTF-Encoder & PixelFont
+├── rendering/                   # Pixel-Art-Primitives, SpriteAtlasCache, Partikel, Post-FX & Font
 ├── audio/                       # AudioContextManager, Ambience, MenuMusic, SFX, Wildlife & Facade
 ├── entities/                    # Player & Atmosphere getrennt in Simulation + Renderer
-├── world/                       # TerrainMath, HighlightSpawner, NpcSystem, Terrain & 6 Renderer
+├── world/                       # TerrainMath, HighlightSpawner, NpcSystem, Terrain & 7 Renderer
 ├── engine/                      # Game-Loop, InputController (AbortController), Navi, Coach & Foto
-└── ui/                          # HUD (+ Primitives), In-Game-Modals & Menü-/Map-Views
+└── ui/                          # HUD (+ Primitives), In-Game-Modals (modalKeyboard) & Menü-Views
 tests/                           # Automatisierte Unit-Tests (node:test, zero runtime deps)
 ```
 

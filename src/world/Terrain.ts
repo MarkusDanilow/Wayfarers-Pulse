@@ -21,7 +21,9 @@ import {
 import {
     drawBerryPatch,
     drawBustlingVP,
+    drawCastleRuin,
     drawCliffWaterfall,
+    drawLookoutTower,
     drawMountainLake,
     drawPixelFinishArena,
     drawPixelStartArch,
@@ -36,6 +38,7 @@ import { drawDynamicHikers } from './renderers/NpcRenderer';
 import { drawForegroundGrassSilhouette, drawParallaxLayers } from './renderers/ParallaxRenderer';
 import { drawForegroundPrompts } from './renderers/PromptStackRenderer';
 import { drawGroundProfile, drawSceneryProps } from './renderers/SceneryRenderer';
+import { drawTrailSurfaceGrit } from './renderers/TrailGritRenderer';
 import {
     drawFleeingWildlife,
     drawOwlTree,
@@ -174,18 +177,25 @@ export class Terrain implements TerrainSampler {
 
     public tryInteractAtPlayer(playerScreenX: number, player?: Player): WorldInteractionResult {
         const playerWorldX = this.offset + playerScreenX;
+        let npcMissingItem = false;
 
         if (player) {
             const npcHit = this.npcSystem.tryInteractAt(playerWorldX, player);
-            if (npcHit) return npcHit;
+            if (npcHit === 'NPC_HELPED') return 'NPC_HELPED';
+            if (npcHit === 'NPC_NO_ITEM') npcMissingItem = true;
         }
 
-        return this.spawner.tryCollectSpotNear(
+        // Always allow nearby collectible spots (berries, springs, stamps, vistas, ruins)
+        // even when an adjacent NPC asks for an item the player currently lacks!
+        const spotHit = this.spawner.tryCollectSpotNear(
             playerWorldX,
             this.biome,
             this.activeVpList,
             this.targetDistanceKm
         );
+        if (spotHit) return spotHit;
+
+        return npcMissingItem ? 'NPC_NO_ITEM' : null;
     }
 
     public inspectPhotoSubject(
@@ -236,7 +246,7 @@ export class Terrain implements TerrainSampler {
         const startWorldX = Math.floor(this.offset / P) * P;
         const endWorldX = startWorldX + width + P * 2;
 
-        // 2. Pre-baked high-fidelity midground scenery (trees, timber houses, townhouses, cows, blazes)
+        // 2. Pre-baked high-fidelity midground scenery (trees, deadwood, weathered houses, cows, Holzpolter, Hochsitz)
         drawSceneryProps(
             ctx,
             startWorldX,
@@ -250,11 +260,15 @@ export class Terrain implements TerrainSampler {
             this.spriteAtlas,
             this.particles,
             this.lighting,
-            windStrength
+            windStrength,
+            this.level
         );
 
-        // 3. Crisp 4px active footpath ribbon, wildflowers & geological subsoil
-        drawGroundProfile(ctx, startWorldX, endWorldX, this.offset, height, rawBaseHeight, this.biome, this.routeState, P);
+        // 3. Active footpath ribbon, worn cobbles, wild weeds & geological subsoil
+        drawGroundProfile(ctx, startWorldX, endWorldX, this.offset, height, rawBaseHeight, this.biome, this.routeState, P, this.level);
+
+        // 3b. Lived-in trail imperfections (mud puddles, roots, cobble weeds, urban grime & bollards)
+        drawTrailSurfaceGrit(ctx, startWorldX, endWorldX, this.offset, rawBaseHeight, this.biome, this.routeState, P, this.level, rainIntensity);
 
         // 4. Sector highlights, water audio proximity & detailed wildlife
         this.drawSectorHighlights(ctx, width, height, startWorldX, endWorldX, playerScreenX, dtScale, nightFactor, getPixelY, soundManager, player);
@@ -370,18 +384,30 @@ export class Terrain implements TerrainSampler {
             }
 
             if (
-                (hl.type === 'SPRING_FOUNTAIN' || hl.type === 'SUMMIT_VISTA' || hl.type === 'MOUNTAIN_LAKE' || hl.type === 'BERRY_PATCH' || hl.type === 'TRAIL_SHRINE') &&
-                absDist < 190 &&
+                (hl.type === 'SPRING_FOUNTAIN' ||
+                    hl.type === 'SUMMIT_VISTA' ||
+                    hl.type === 'MOUNTAIN_LAKE' ||
+                    hl.type === 'BERRY_PATCH' ||
+                    hl.type === 'TRAIL_SHRINE' ||
+                    hl.type === 'CASTLE_RUIN' ||
+                    hl.type === 'LOOKOUT_TOWER') &&
+                absDist < 205 &&
                 !this.spawner.cuePlayedSpots.has(s)
             ) {
                 this.spawner.cuePlayedSpots.add(s);
                 soundManager?.playSpotAvailableCue(signedDx / 250);
             }
 
-            if (sx < -320 || sx > width + 320) continue;
+            if (sx < -340 || sx > width + 340) continue;
 
             const collected = this.spawner.collectedSpots.has(s);
             switch (hl.type) {
+                case 'CASTLE_RUIN':
+                    drawCastleRuin(ctx, sx, y, absDist, collected, this.spriteAtlas, this.pendingCards);
+                    break;
+                case 'LOOKOUT_TOWER':
+                    drawLookoutTower(ctx, sx, y, absDist, collected, this.spriteAtlas, this.pendingCards);
+                    break;
                 case 'MOUNTAIN_LAKE':
                     drawMountainLake(ctx, sx, y, entityP, absDist, collected, this.pendingCards);
                     break;

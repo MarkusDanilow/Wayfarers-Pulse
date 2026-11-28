@@ -11,7 +11,9 @@ export type HighlightType =
     | 'TRAIL_SHRINE'
     | 'OWL_TREE'
     | 'SQUIRREL_TREE'
-    | 'WOODPECKER_TREE';
+    | 'WOODPECKER_TREE'
+    | 'CASTLE_RUIN'
+    | 'LOOKOUT_TOWER';
 
 export interface SectorHighlight {
     worldX: number;
@@ -57,7 +59,9 @@ export type CardIconType =
     | 'SPRING'
     | 'BERRY'
     | 'SHRINE'
-    | 'DIRECTIONS';
+    | 'DIRECTIONS'
+    | 'CASTLE'
+    | 'TOWER';
 
 export interface ForegroundCardData {
     anchorX: number;
@@ -69,6 +73,8 @@ export interface ForegroundCardData {
     line1Col: string;
     line2Text: string;
     line2Col: string;
+    /** False when the card is purely informational (e.g. missing item or already collected). */
+    actionable?: boolean;
 }
 
 export interface FloatingTextItem {
@@ -84,6 +90,8 @@ export type WorldInteractionResult =
     | 'MOUNTAIN_LAKE'
     | 'BERRY_PATCH'
     | 'TRAIL_SHRINE'
+    | 'CASTLE_RUIN'
+    | 'LOOKOUT_TOWER'
     | 'NPC_HELPED'
     | 'NPC_NO_ITEM'
     | null;

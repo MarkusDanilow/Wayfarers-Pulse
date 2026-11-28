@@ -85,7 +85,7 @@ export class NavigationSystem {
                 this.junctionMetersLeft = 230;
                 this.trueDirection = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
                 player.notifySimple(
-                    tr('📱 ABZWEIGUNG! [N] HANDY-NAVI CHECKEN!', '📱 JUNCTION! PRESS [N] FOR PHONE NAVI!'),
+                    tr('📱 ABZWEIGUNG! [H] HANDY-NAVI!', '📱 JUNCTION! [H] PHONE NAVI!'),
                     '#7cd1ff',
                     3.0
                 );

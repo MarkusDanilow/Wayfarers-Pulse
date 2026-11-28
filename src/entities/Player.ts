@@ -186,7 +186,7 @@ export class Player {
         this.offTrackCount++;
         this.spawnActionFeedback(
             'CRISIS',
-            tr(`🧭 VERLAUFEN (+${Math.round(meters)}M) · [N]`, `🧭 OFF TRACK (+${Math.round(meters)}M) · [N]`),
+            tr(`🧭 VERLAUFEN (+${Math.round(meters)}M) · [H]`, `🧭 OFF TRACK (+${Math.round(meters)}M) · [H]`),
             '#ff6b5b',
             ['#ff6b5b', '#ffd166']
         );
