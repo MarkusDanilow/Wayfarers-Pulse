@@ -76,6 +76,19 @@ Jede Etappe besitzt ein eigenes Landschafts-Thema samt passendem Etappen-Namen:
 
 ---
 
+## 📚 Technische Dokumentation / Engineering Docs
+
+Ausführliche Architektur-, API- und Balancing-Dokumentation findest du im Ordner `docs/`:
+
+| Dokument | Inhalt |
+| :--- | :--- |
+| **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** | Schichtenarchitektur, Abhängigkeitsregeln, Laufzeit-Sequenzen, Performance-Caching & Architecture Decision Records (ADRs) |
+| **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** | Vollständige Modul-, Klassen-, Interface- und `localStorage`-Schema-Referenz aller 54 Module |
+| **[docs/GAME_SYSTEMS.md](docs/GAME_SYSTEMS.md)** | Mathematische Modelle (Terrain, Puls/Laktat, Bergab-Glockenkurve, Krisen, GPX-Navi, Foto-Scoring & Upgrade-Ökonomie) |
+| **[docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md)** | Lokales Setup, Test-Architektur, TypeScript-Konventionen, Erweiterungs-Kochbuch & PR-Checkliste |
+
+---
+
 ## 🏗️ Modulare Architektur / Architecture
 
 Die Codebasis folgt klaren SOLID-Prinzipien mit unidirektionalem Abhängigkeitsgraphen, Dependency Injection und strikter Trennung von Simulation, Persistenz, Audio und Rendering:
