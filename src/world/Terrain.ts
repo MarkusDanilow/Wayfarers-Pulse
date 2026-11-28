@@ -5,6 +5,9 @@ import { buildBiomeConfig, type BiomeConfig } from '../config/landscapeThemes';
 import type { TerrainSampler, WeatherType } from '../domain/types';
 import type { Player } from '../entities/Player';
 import { tr } from '../i18n/i18n';
+import { LightingPostFx } from '../rendering/LightingPostFx';
+import { ParticleSystem } from '../rendering/ParticleSystem';
+import { SpriteAtlasCache } from '../rendering/SpriteAtlasCache';
 import { HighlightSpawner } from './HighlightSpawner';
 import { NpcSystem } from './NpcSystem';
 import {
@@ -44,7 +47,7 @@ import type { FloatingTextItem, ForegroundCardData, WorldInteractionResult } fro
 
 /**
  * Slim world coordinator composing TerrainMath, HighlightSpawner, NpcSystem,
- * and dedicated pixel-art rendering layers.
+ * and the layered high-fidelity 16-bit rendering pipeline (SpriteAtlasCache, ParticleSystem, LightingPostFx).
  */
 export class Terrain implements TerrainSampler {
     public targetDistanceKm?: number;
@@ -58,6 +61,9 @@ export class Terrain implements TerrainSampler {
 
     private readonly spawner = new HighlightSpawner();
     private readonly npcSystem = new NpcSystem();
+    private readonly spriteAtlas = new SpriteAtlasCache();
+    private readonly particles = new ParticleSystem();
+    private readonly lighting = new LightingPostFx();
 
     private pendingCards: ForegroundCardData[] = [];
     private pendingFloatingTexts: FloatingTextItem[] = [];
@@ -87,6 +93,10 @@ export class Terrain implements TerrainSampler {
         this.activeVpList = [...list];
     }
 
+    public getActiveVpList(): readonly number[] {
+        return this.activeVpList;
+    }
+
     public randomizeStageSpecials(distanceKm?: number): void {
         this.spawner.randomizeStageSpecials(this.activeVpList, distanceKm);
     }
@@ -110,11 +120,34 @@ export class Terrain implements TerrainSampler {
         return { type: this.routeState.type, metersRemaining: rem };
     }
 
+    public spawnFootstepParticle(playerScreenX: number, canvasHeight: number, weather: WeatherType): void {
+        const worldX = this.offset + playerScreenX;
+        const groundY = samplePixelHeightAt(worldX, canvasHeight * 0.64, this.biome, this.pixelSize, this.routeState);
+        this.particles.spawnFootstep(worldX, groundY, weather, this.biome.hasSnowPatches);
+    }
+
+    public spawnDiscoveryParticles(playerScreenX: number, canvasHeight: number, colors: readonly string[]): void {
+        const worldX = this.offset + playerScreenX;
+        const groundY = samplePixelHeightAt(worldX, canvasHeight * 0.64, this.biome, this.pixelSize, this.routeState);
+        this.particles.spawnDiscoveryBurst(worldX, groundY - 40, colors);
+    }
+
+    public renderLightingPass(
+        ctx: CanvasRenderingContext2D,
+        width: number,
+        height: number,
+        sunElevation: number,
+        nightFactor: number
+    ): void {
+        this.lighting.renderLightingPass(ctx, width, height, sunElevation, nightFactor);
+    }
+
     public update(speed: number, dtScale = 1.0): void {
         const stepMeters = speed * dtScale;
         this.offset += stepMeters;
         this.bgOffset += (speed * 0.22) * dtScale;
 
+        this.particles.update(dtScale);
         this.npcSystem.update(
             this.offset,
             dtScale,
@@ -182,36 +215,54 @@ export class Terrain implements TerrainSampler {
         playerScreenX = Math.floor(width * 0.33),
         dtScale = 1.0,
         nightFactor = 0.0,
-        player?: Player
+        player?: Player,
+        sunElevation = 0.5,
+        rainIntensity = 0.0,
+        windStrength = 0.25
     ): void {
         ctx.imageSmoothingEnabled = false;
         const P = this.pixelSize;
         const rawBaseHeight = height * 0.64;
 
+        this.lighting.beginFrame();
         this.pendingCards = [];
         this.pendingFloatingTexts = [];
 
         const getPixelY = (wx: number) => samplePixelHeightAt(wx, rawBaseHeight, this.biome, P, this.routeState);
 
-        // 1. Parallax backdrop
-        drawParallaxLayers(ctx, width, height, this.offset, this.bgOffset, this.biome, P, nightFactor);
+        // 1. Atmospheric 3-plane parallax backdrop + depth haze separation veils
+        drawParallaxLayers(ctx, width, height, this.offset, this.bgOffset, this.biome, P, nightFactor, sunElevation, rainIntensity);
 
         const startWorldX = Math.floor(this.offset / P) * P;
         const endWorldX = startWorldX + width + P * 2;
 
-        // 2. Landscape props (trees, houses, buildings, fences, alpine rocks)
-        drawSceneryProps(ctx, startWorldX, endWorldX, this.offset, rawBaseHeight, this.biome, this.routeState, P, nightFactor);
+        // 2. Pre-baked high-fidelity midground scenery (trees, timber houses, townhouses, cows, blazes)
+        drawSceneryProps(
+            ctx,
+            startWorldX,
+            endWorldX,
+            this.offset,
+            rawBaseHeight,
+            this.biome,
+            this.routeState,
+            P,
+            nightFactor,
+            this.spriteAtlas,
+            this.particles,
+            this.lighting,
+            windStrength
+        );
 
-        // 3. Ground crust, grass, flowers & cobblestones
+        // 3. Crisp 4px active footpath ribbon, wildflowers & geological subsoil
         drawGroundProfile(ctx, startWorldX, endWorldX, this.offset, height, rawBaseHeight, this.biome, this.routeState, P);
 
-        // 4. Sector highlights, water audio proximity & wildlife
+        // 4. Sector highlights, water audio proximity & detailed wildlife
         this.drawSectorHighlights(ctx, width, height, startWorldX, endWorldX, playerScreenX, dtScale, nightFactor, getPixelY, soundManager, player);
 
-        // 5. Start arch, 5-km signs, aid stations & finish arena
-        const entityP = 9;
-        const minKm = Math.max(0, Math.floor((this.offset - playerScreenX - 350) / 1000));
-        const maxKm = Math.ceil((this.offset + (width - playerScreenX) + 350) / 1000);
+        // 5. Start arch, 5-km Wanderweg fingerposts, aid stations & finish arena
+        const entityP = 3;
+        const minKm = Math.max(0, Math.floor((this.offset - playerScreenX - 380) / 1000));
+        const maxKm = Math.ceil((this.offset + (width - playerScreenX) + 380) / 1000);
 
         for (let km = minKm; km <= maxKm; km++) {
             if (this.targetDistanceKm !== undefined && km > this.targetDistanceKm) continue;
@@ -223,15 +274,15 @@ export class Terrain implements TerrainSampler {
             if (km === 0) {
                 drawPixelStartArch(ctx, wx, sx, y, entityP, getPixelY);
             } else if (isFinish) {
-                drawPixelFinishArena(ctx, wx, sx, y, entityP, nightFactor, getPixelY, this.pendingFloatingTexts);
+                drawPixelFinishArena(ctx, wx, sx, y, entityP, nightFactor, getPixelY, this.pendingFloatingTexts, this.lighting, this.particles);
             } else if (this.activeVpList.includes(km)) {
-                drawBustlingVP(ctx, wx, sx, y, km, this.getVpNumber(km), entityP, nightFactor, getPixelY, this.pendingFloatingTexts);
+                drawBustlingVP(ctx, wx, sx, y, km, this.getVpNumber(km), entityP, nightFactor, getPixelY, this.pendingFloatingTexts, this.lighting);
             } else if (km > 0 && km % 5 === 0) {
                 drawStandardKmSign(ctx, sx, y, km, entityP);
             }
         }
 
-        // 6. Fellow trail hikers
+        // 6. Fellow trail hikers (outlined P=3 sprites)
         drawDynamicHikers(
             ctx,
             this.npcSystem.getNpcs(),
@@ -247,7 +298,10 @@ export class Terrain implements TerrainSampler {
             player
         );
 
-        // 7. Foreground silhouette blades
+        // 7. World-space particles (footstep dust/splash, chimney smoke, waterfall mist, woodchips, confetti)
+        this.particles.draw(ctx, this.offset, width);
+
+        // 8. Foreground framing grass & fern silhouettes
         drawForegroundGrassSilhouette(ctx, width, height, this.offset, P);
     }
 
@@ -281,7 +335,7 @@ export class Terrain implements TerrainSampler {
         soundManager?: WorldAudioPort,
         player?: Player
     ): void {
-        const entityP = 9;
+        const entityP = 3;
         const startSector = Math.floor((startWorldX - 600) / this.spawner.sectorSize);
         const endSector = Math.ceil((endWorldX + 600) / this.spawner.sectorSize);
 
@@ -338,7 +392,7 @@ export class Terrain implements TerrainSampler {
                     drawStreamWithBridge(ctx, sx, y, entityP, height);
                     break;
                 case 'WATERFALL_CLIFF':
-                    drawCliffWaterfall(ctx, sx, y, entityP, height);
+                    drawCliffWaterfall(ctx, sx, y, entityP, height, hl.worldX, this.particles);
                     break;
                 case 'SPRING_FOUNTAIN':
                     drawSpringFountain(ctx, sx, y, entityP, absDist, collected, this.pendingCards);
@@ -353,16 +407,16 @@ export class Terrain implements TerrainSampler {
                     drawTrailShrine(ctx, sx, y, entityP, absDist, collected, this.pendingCards);
                     break;
                 case 'OWL_TREE':
-                    drawOwlTree(ctx, sx, y, entityP, signedDx, s, nightFactor, this.spawner.triggeredSpots, this.pendingFloatingTexts, soundManager, player);
+                    drawOwlTree(ctx, sx, y, entityP, signedDx, s, nightFactor, this.spawner.triggeredSpots, this.pendingFloatingTexts, this.spriteAtlas, soundManager, player);
                     break;
                 case 'SQUIRREL_TREE':
-                    drawSquirrelTree(ctx, sx, y, entityP, signedDx, s, this.spawner.triggeredSpots, this.pendingFloatingTexts, soundManager, player);
+                    drawSquirrelTree(ctx, sx, y, entityP, signedDx, s, this.spawner.triggeredSpots, this.pendingFloatingTexts, this.spriteAtlas, soundManager, player);
                     break;
                 case 'WOODPECKER_TREE':
-                    drawWoodpeckerTree(ctx, sx, y, entityP, signedDx, s, this.spawner.triggeredSpots, this.pendingFloatingTexts, soundManager, player);
+                    drawWoodpeckerTree(ctx, sx, y, entityP, signedDx, s, hl.worldX, this.spawner.triggeredSpots, this.pendingFloatingTexts, this.spriteAtlas, this.particles, soundManager, player);
                     break;
                 case 'RUSTLING_BUSH':
-                    drawRustlingBush(ctx, sx, y, entityP, signedDx, s, this.spawner.triggeredSpots, soundManager);
+                    drawRustlingBush(ctx, sx, y, entityP, signedDx, s, this.spawner.triggeredSpots, this.pendingFloatingTexts, soundManager);
                     break;
                 case 'WILDLIFE':
                     drawFleeingWildlife(ctx, hl.worldX, this.offset, this.level, entityP, signedDx, s, dtScale, this.spawner.wildlifeStates, getPixelY, soundManager, player);

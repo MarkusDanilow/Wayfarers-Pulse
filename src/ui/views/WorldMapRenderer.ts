@@ -1,5 +1,6 @@
 import type { PlayerAppearance } from '../../domain/types';
 import { drawCharacterSprite } from '../../entities/PlayerSpriteRenderer';
+import { drawPixelDitherStrip, drawPixelGlow } from '../../rendering/PixelArtPrimitives';
 import { deterministicHash } from '../../utils/math';
 
 export interface MapNodeCoord {
@@ -180,13 +181,16 @@ export class WorldMapRenderer {
         const now = Date.now();
         ctx.imageSmoothingEnabled = false;
 
-        // Sky bands
+        // Sky bands with subtle Bayer pixel dither transitions
         const skyBands = ['#0b1524', '#101f33', '#182c42', '#243c52', '#384c5e', '#5c5a5e', '#8c6d58'];
         const skyHeight = Math.floor(h * 0.22);
         const bandH = Math.ceil(skyHeight / skyBands.length);
         for (let i = 0; i < skyBands.length; i++) {
             ctx.fillStyle = skyBands[i];
             ctx.fillRect(0, i * bandH, w, bandH + 2);
+            if (i > 0) {
+                drawPixelDitherStrip(ctx, 0, i * bandH, w, skyBands[i - 1], 3, 2);
+            }
         }
 
         // Twinkling stars
@@ -329,15 +333,15 @@ export class WorldMapRenderer {
 
         const activeNode = this.mapNodes.find(n => n.level === this.selectedLevel) || this.mapNodes[0];
         if (activeNode && this.appearance) {
-            const spriteP = 8;
-            const charX = Math.floor((activeNode.nx * w - 98) / spriteP) * spriteP;
-            const charY = Math.floor((activeNode.ny * h + 24) / spriteP) * spriteP;
+            const spriteP = 3;
+            const charX = Math.floor((activeNode.nx * w - 76) / spriteP) * spriteP;
+            const charY = Math.floor((activeNode.ny * h + 22) / spriteP) * spriteP;
             const idlePhase = Math.sin(now / 320) * 0.45;
 
-            ctx.fillStyle = 'rgba(255, 209, 102, 0.32)';
-            ctx.fillRect(charX - spriteP * 3, charY, spriteP * 7, spriteP);
-            ctx.fillStyle = 'rgba(255, 209, 102, 0.55)';
-            ctx.fillRect(charX - spriteP * 2, charY, spriteP * 5, Math.floor(spriteP * 0.5));
+            ctx.fillStyle = 'rgba(255, 209, 102, 0.34)';
+            ctx.fillRect(charX - 18, charY - 2, 36, 6);
+            ctx.fillStyle = 'rgba(255, 209, 102, 0.65)';
+            ctx.fillRect(charX - 12, charY - 1, 24, 3);
 
             drawCharacterSprite(ctx, charX, charY, spriteP, this.appearance, idlePhase, {
                 showPlayerArrow: true
@@ -521,6 +525,7 @@ export class WorldMapRenderer {
         ctx.fillStyle = '#4a5661';
         ctx.fillRect(cx + P * 5, cy - P, P * 5, P);
         const flameH = (Math.floor(now / 140) % 2) + 2;
+        drawPixelGlow(ctx, cx + P * 7, cy - P * 2, 46, '255, 178, 72', 0.35);
         ctx.fillStyle = '#e05a47';
         ctx.fillRect(cx + P * 6, cy - P * (1 + flameH), P * 3, P * flameH);
         ctx.fillStyle = '#ffd166';

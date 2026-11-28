@@ -163,8 +163,8 @@ export class Player {
         const worldX = this.x + terrain.getOffset();
         const groundY = Math.floor(terrain.getHeightAt(worldX, canvasHeight * 0.64) / P) * P;
         const px = Math.floor(this.x / P) * P;
-        const bob = Math.abs(Math.sin(this.stepPhase)) > 0.65 ? P : 0;
-        return { x: px, y: groundY - bob - P * 17 };
+        const bob = Math.abs(Math.sin(this.stepPhase)) > 0.62 ? P : 0;
+        return { x: px, y: groundY - bob - P * 31 };
     }
 
     public recordKarmaHelp(tpBonus = 15): void {
@@ -186,7 +186,7 @@ export class Player {
         this.offTrackCount++;
         this.spawnActionFeedback(
             'CRISIS',
-            tr(`🧭 VERLAUFEN! +${Math.round(meters)}M UMWEG! [N]`, `🧭 LOST! +${Math.round(meters)}M DETOUR! [N]`),
+            tr(`🧭 VERLAUFEN (+${Math.round(meters)}M) · [N]`, `🧭 OFF TRACK (+${Math.round(meters)}M) · [N]`),
             '#ff6b5b',
             ['#ff6b5b', '#ffd166']
         );
@@ -197,7 +197,7 @@ export class Player {
         this.phoneBattery = Math.max(0, this.phoneBattery - 4);
         this.offTrackMeters = 0;
         this.navSuccessCount++;
-        this.notifySimple(tr('📱 GPX-ROUTE GEFUNDEN! AUF KURS!', '📱 GPX ROUTE FOUND! BACK ON TRACK!'), '#a3d977', 2.6);
+        this.notifySimple(tr('📱 WIEDER AUF KURS!', '📱 BACK ON TRACK!'), '#a3d977', 2.4);
         return true;
     }
 
@@ -206,7 +206,7 @@ export class Player {
         this.photoBonusTp += bonusTp;
         this.photoFlashTimer = 0.28;
         this.phoneBattery = Math.max(0, this.phoneBattery - 2);
-        this.notifySimple(`📸 ${label} (+${bonusTp} TP)`, '#7cd1ff', 2.8);
+        this.notifySimple(`📸 ${label} · +${bonusTp} TP`, '#7cd1ff', 2.5);
     }
 
     public notifyRainbowBonus(): void {
@@ -216,25 +216,22 @@ export class Player {
         this.discoveriesCount++;
         this.spawnActionFeedback(
             'BOOST',
-            tr('🌈 REGENBOGEN! +5% KRAFT & +10 TP!', '🌈 RAINBOW! +5% STAMINA & +10 TP!'),
+            tr('🌈 REGENBOGEN · +5% · +10 TP', '🌈 RAINBOW · +5% · +10 TP'),
             '#ffd166',
             ['#ff595e', '#ffca3a', '#8ac926', '#1982c4']
         );
     }
 
-    public notifySimple(text: string, color: string, duration = 2.8): void {
+    public notifySimple(text: string, color: string, duration = 2.6): void {
         this.addNotification(text, color, duration);
     }
 
     public showKmSplitPopup(km: number, paceMinutes: number, paceSeconds: number): void {
         const pad = (n: number) => n.toString().padStart(2, '0');
         this.addNotification(
-            tr(
-                `⏱️ ZWISCHENZEIT ${km} KM: ${paceMinutes}:${pad(paceSeconds)}/KM (+25 TP)`,
-                `⏱️ 5-KM SPLIT ${km} KM: ${paceMinutes}:${pad(paceSeconds)}/KM (+25 TP)`
-            ),
+            `⏱️ ${km} KM · ${paceMinutes}:${pad(paceSeconds)}/KM · +25 TP`,
             '#a3d977',
-            3.0
+            2.6
         );
     }
 

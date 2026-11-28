@@ -1,6 +1,6 @@
 # WAYFARER’S PULSE — Module & Class Reference
 
-Vollständige technische Referenz aller **54 TypeScript-Module** unter `src/`, gegliedert nach Architektur-Schicht.
+Vollständige technische Referenz aller **58 TypeScript-Module** unter `src/`, gegliedert nach Architektur-Schicht.
 
 ---
 
@@ -66,8 +66,17 @@ Kapselt den kompletten Spielstand über das injizierbare Interface `StorageLike`
 
 ---
 
-## 6. Typography & Font Rendering (`src/rendering/font/`)
+## 6. High-Fidelity Graphics, Lighting & Typography (`src/rendering/`)
 
+### Core Graphics Pipeline (`src/rendering/`)
+| Modul | Exports | Beschreibung |
+| :--- | :--- | :--- |
+| [PixelArtPrimitives.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/PixelArtPrimitives.ts) | `shadeHex()`, `blendHex()`, `snap()`, `fillOutlinedPixelRect()`, `drawPixelEllipse()`, `drawShadedFoliagePuff()`, `drawPixelDitherStrip()`, `drawGabledPixelRoof()`, `drawPixelGlow()` | Low-Level-16-Bit-Pixel-Art-Primitive auf dem ganzzahligen Raster (`P = 3`): Outlined-Rechtecke, 3-Ton-Laubkronen, Bayer-Dither-Übergänge, Schindel-Giebeldächer und gestufte radiale Lichthöfe. |
+| [SpriteAtlasCache.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/SpriteAtlasCache.ts) | `SpriteAtlasCache`, `BakedSprite` | Prozeduraler Offscreen-Sprite-Atlas für `P = 3`: bäckt Nadelbäume (`getConifer`), Laubbäume (`getDeciduousTree`), Birken (`getBirchTree`), Fachwerkhäuser (`getVillageHouse`), mehrstöckige Altbau-Stadthäuser mit Straßenlaternen (`getCityBuilding`), alpine Felsen & rot-weiß-rote Steinmännchen (`getAlpineRockOrCairn`) sowie Weidezäune (`getPastureFence`) einmalig pro Variante. |
+| [ParticleSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/ParticleSystem.ts) | `ParticleSystem`, `WorldParticleKind` | Gekappter Welt-Partikel-Pool (max. 240) für Schrittstaub/Regenspritzer (`spawnFootstep`), Schornsteinrauch (`spawnChimneySmoke`), Wasserfall-Gischt (`spawnWaterfallMist`), Entdeckungs-Funken (`spawnDiscoveryBurst`), Ziel-Konfetti (`spawnFinishConfetti`) und Specht-Holzspäne (`spawnWoodchip`). |
+| [LightingPostFx.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/LightingPostFx.ts) | `LightingPostFx`, `LightSource` | Berechnet atmosphärische Horizont-Nebelfarben (`getHorizonHazeColor`), rendert Tiefennebel-Schleier zwischen Parallax-Ebenen (`drawDepthHazeVeil`) und führt den Post-Lighting-Pass (`renderLightingPass`) mit Golden-Hour-/Nacht-Color-Grading und additiven Lichtkegeln (`lighter`) aus. |
+
+### Typography & Font Rendering (`src/rendering/font/`)
 | Modul | Exports | Beschreibung |
 | :--- | :--- | :--- |
 | [glyphBitmaps.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/font/glyphBitmaps.ts) | `GLYPH_BITMAPS`, `hasGlyphBitmap()`, `getGlyphBitmap()`, `PIXEL_FONT_5X7` | 10-Reihen-Proportional-Bitmap-Font (inkl. `ÄÖÜäöüß`, Pfeile, Sterne, Satzzeichen und algorithmischer Bold-Expansion) sowie kompakter 5×7-Font für das HUD. |
@@ -156,7 +165,7 @@ flowchart LR
 | Modul | Exports | Beschreibung |
 | :--- | :--- | :--- |
 | [HudPrimitives.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HudPrimitives.ts) | `HudPrimitives` | Gecachter 5×7-Pixeltext, moosige Holzrahmen (`drawNatureBox`) und animiertes Pixel-Herz (`drawBeatingHeart`). |
-| [HUD.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HUD.ts) | `HUD`, `HudGameSnapshot` | Control Center (Ausdauer-Balken + MAX-Cap, Krafteinsatz, BPM, Uhr/Wetter, Navi/Foto-Status, Warn-Banner), Dashboard (Distanz, Marschzeit, Tempo, Höhenmeter, Fortschritt, ETA-Prognose), 5-Slot-Bottom-Bar und Kamera-Sucherblitz. |
+| [HUD.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HUD.ts) | `HUD`, `HudGameSnapshot` | Control Center (Ausdauer-Balken + MAX-Cap, Krafteinsatz, BPM, Uhr/Wetter, Navi/Foto-Status, ruhige Buff-Pills), zentrierter Top-Center Action Alert (`drawTopActionAlert`), Dashboard inkl. 2-km-Höhenprofil-Sparkline (`drawElevationSparkline`, Distanz, Marschzeit, Tempo, Höhenmeter, Fortschritt, ETA-Prognose), 5-Slot-Bottom-Bar und Kamera-Sucherblitz. |
 
 ### In-Game Modals (`src/ui/modals/`)
 | Modul | Exports | Beschreibung |

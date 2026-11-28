@@ -15,6 +15,14 @@ export interface HudGameSnapshot {
     navStatus: NavStatus;
 }
 
+interface ActionAlert {
+    keyLabel: string;
+    message: string;
+    borderCol: string;
+    textCol: string;
+    urgent: boolean;
+}
+
 export class HUD {
     private lastUpdate = 0;
     private cachedDistance = '0.00';
@@ -41,7 +49,8 @@ export class HUD {
         const offsetX = Math.floor((width - uiWidth) / 2);
 
         this.drawControlCenter(ctx, player, terrain, offsetX, snapshot);
-        this.drawDashboard(ctx, terrain, player, snapshot, offsetX, uiWidth);
+        this.drawTopActionAlert(ctx, player, terrain, snapshot, offsetX, uiWidth);
+        this.drawDashboard(ctx, terrain, player, snapshot, offsetX, uiWidth, width, height);
         this.drawBottomBar(ctx, width, height, player, snapshot, offsetX, uiWidth);
 
         if (player.photoFlashTimer > 0) {
@@ -65,6 +74,134 @@ export class HUD {
         ctx.moveTo(pad, height - pad - b); ctx.lineTo(pad, height - pad); ctx.lineTo(pad + b, height - pad);
         ctx.moveTo(width - pad - b, height - pad); ctx.lineTo(width - pad, height - pad); ctx.lineTo(width - pad, height - pad - b);
         ctx.stroke();
+    }
+
+    /**
+     * Single prioritized top-center action banner telling the player at a glance
+     * what requires attention right now (or announcing an approaching Aid Station within 650m).
+     */
+    private drawTopActionAlert(
+        ctx: CanvasRenderingContext2D,
+        player: Player,
+        terrain: Terrain,
+        snapshot: HudGameSnapshot,
+        offsetX: number,
+        uiWidth: number
+    ): void {
+        const nav = snapshot.navStatus;
+        const weather = snapshot.atmosphere.getWeather();
+        const isWet = weather === 'RAIN' || weather === 'STORM';
+
+        let alert: ActionAlert | null = null;
+        if (nav.offTrackMeters > 0) {
+            alert = {
+                keyLabel: 'N',
+                message: tr(`VERLAUFEN (${nav.offTrackMeters}M) - NAVI NUTZEN`, `OFF TRACK (${nav.offTrackMeters}M) - CHECK GPS`),
+                borderCol: '#ff6b5b',
+                textCol: '#ffd166',
+                urgent: true
+            };
+        } else if (nav.activeJunction) {
+            alert = {
+                keyLabel: 'N',
+                message: tr(`ABZWEIGUNG (${nav.junctionMeters}M) - ROUTE PRÜFEN`, `JUNCTION (${nav.junctionMeters}M) - CHECK ROUTE`),
+                borderCol: '#ffd166',
+                textCol: '#ffffff',
+                urgent: true
+            };
+        } else if (player.hasBlister) {
+            alert = {
+                keyLabel: '4',
+                message: tr('BLASE AM FUSS - PFLASTER KLEBEN', 'FOOT BLISTER - APPLY PLASTER'),
+                borderCol: '#ff6b5b',
+                textCol: '#ff8a80',
+                urgent: true
+            };
+        } else if (player.isChilled) {
+            alert = {
+                keyLabel: '3',
+                message: tr('UNTERKÜHLT - REGENJACKE ANZIEHEN', 'CHILLED - PUT ON RAIN JACKET'),
+                borderCol: '#7cd1ff',
+                textCol: '#b3ecff',
+                urgent: true
+            };
+        } else if (player.isOverheated) {
+            alert = {
+                keyLabel: '3',
+                message: tr('HITZESTAU - REGENJACKE AUSZIEHEN', 'OVERHEATED - REMOVE RAIN JACKET'),
+                borderCol: '#ff6b5b',
+                textCol: '#ffd166',
+                urgent: true
+            };
+        } else if (player.mentalSlumpMeters > 0) {
+            alert = {
+                keyLabel: '2',
+                message: tr('MENTAL-TIEF - RIEGEL ESSEN', 'MENTAL SLUMP - EAT SNACK'),
+                borderCol: '#e09f3e',
+                textCol: '#ffd166',
+                urgent: false
+            };
+        } else if (isWet && !player.isWearingRainJacket) {
+            alert = {
+                keyLabel: '3',
+                message: tr('REGEN - JACKE ANZIEHEN', 'RAINING - PUT ON JACKET'),
+                borderCol: '#7cd1ff',
+                textCol: '#d4f3ff',
+                urgent: false
+            };
+        } else {
+            // Proactive Aid Station (VP) approach banner within 650m!
+            const currentDistKm = terrain.getOffset() / 1000;
+            const nextVpKm = terrain.getActiveVpList().find(vp => vp > currentDistKm);
+            if (nextVpKm !== undefined) {
+                const distToVpM = Math.round((nextVpKm - currentDistKm) * 1000);
+                if (distToVpM > 0 && distToVpM <= 650) {
+                    const vpNum = terrain.getVpNumber(nextVpKm);
+                    alert = {
+                        keyLabel: `VP${vpNum}`,
+                        message: tr(
+                            `VERPFLEGUNG IN ${distToVpM}M (KM ${nextVpKm})`,
+                            `AID STATION IN ${distToVpM}M (KM ${nextVpKm})`
+                        ),
+                        borderCol: '#7cd1ff',
+                        textCol: '#ffd166',
+                        urgent: distToVpM <= 260
+                    };
+                }
+            }
+        }
+
+        if (!alert) return;
+
+        // Center cleanly in the open gap between Left Control Center and Right Dashboard
+        const leftBound = offsetX + 412;
+        const rightBound = offsetX + uiWidth - 498;
+        const availW = rightBound - leftBound;
+        if (availW < 250) return;
+
+        const capW = Math.max(28, alert.keyLabel.length * 14 + 12);
+        const msgWidthPx = alert.message.length * 12;
+        const boxW = Math.min(availW, Math.max(300, msgWidthPx + capW + 46));
+        const boxH = 44;
+        const boxX = leftBound + Math.floor((availW - boxW) / 2);
+        const boxY = GAME_CONFIG.ui.margin;
+
+        const pulse = alert.urgent && Math.floor(Date.now() / 320) % 2 === 0;
+        this.ui.drawNatureBox(ctx, boxX, boxY, boxW, boxH, 616, pulse ? '#ffffff' : alert.borderCol);
+
+        // Raised pixel keycap / VP badge on the left
+        const capX = boxX + 14;
+        const capY = boxY + 9;
+        const capH = 26;
+        ctx.fillStyle = '#090c0a';
+        ctx.fillRect(capX, capY + 2, capW, capH);
+        ctx.fillStyle = alert.borderCol;
+        ctx.fillRect(capX, capY, capW, capH - 2);
+        this.ui.drawPixelText(ctx, alert.keyLabel, capX + Math.floor(capW / 2), capY + 5, 2, '#0a0e0c', 'center');
+
+        // Crisp 1-line instruction / approach countdown
+        const textCenterX = capX + capW + Math.floor((boxW - capW - 22) / 2);
+        this.ui.drawPixelText(ctx, alert.message, textCenterX, boxY + 15, 2, alert.textCol, 'center');
     }
 
     private drawControlCenter(
@@ -182,10 +319,8 @@ export class HUD {
             'right'
         );
 
+        // Compact Phone Tools Row ([N] Navi & [F] Photo)
         let statusY = clockY + 56;
-        const statusW = 360;
-        const statusCenterX = x + Math.floor(statusW / 2);
-
         const nav = snapshot.navStatus;
         const phoneCol = nav.offTrackMeters > 0 ? '#ff6b5b' : (nav.activeJunction ? '#ffd166' : '#4a6b53');
         this.ui.drawNatureBox(ctx, x, statusY, 356, 36, 306, phoneCol);
@@ -193,59 +328,31 @@ export class HUD {
         this.ui.drawPixelText(ctx, `[F] ${tr('FOTO', 'PHOTO')} ${player.capturedPhotos.length}/${player.maxPhotosPerStage}`, x + 340, statusY + 11, 2, '#ffd166', 'right');
         statusY += 44;
 
-        if (nav.offTrackMeters > 0) {
-            const blinkCol = Math.floor(Date.now() / 240) % 2 === 0 ? '#ff6b5b' : '#ffd166';
-            this.ui.drawNatureBox(ctx, x, statusY, statusW, 38, 307, '#ff6b5b');
-            this.ui.drawPixelText(ctx, tr(`! VERLAUFEN: ${nav.offTrackMeters}M UMWEG [N] !`, `! LOST: ${nav.offTrackMeters}M DETOUR [N] !`), statusCenterX, statusY + 12, 2, blinkCol, 'center');
-            statusY += 46;
-        } else if (nav.activeJunction) {
-            const blinkCol = Math.floor(Date.now() / 240) % 2 === 0 ? '#ffd166' : '#7cd1ff';
-            this.ui.drawNatureBox(ctx, x, statusY, statusW, 38, 308, '#ffd166');
-            this.ui.drawPixelText(ctx, tr(`! ABZWEIGUNG: [N] NAVI (${nav.junctionMeters}M) !`, `! JUNCTION: [N] NAVI (${nav.junctionMeters}M) !`), statusCenterX, statusY + 12, 2, blinkCol, 'center');
-            statusY += 46;
-        }
+        // Only calm passive buffs remain below (urgent warnings moved to Top-Center Action Alert!)
+        const statusW = 356;
+        const statusCenterX = x + Math.floor(statusW / 2);
 
         const routeInfo = terrain.getActiveRouteOverride();
         if (routeInfo.type !== 'NORMAL' && routeInfo.metersRemaining > 0) {
             const remKm = (routeInfo.metersRemaining / 1000).toFixed(2);
             const isRidge = routeInfo.type === 'RIDGE';
-            this.ui.drawNatureBox(ctx, x, statusY, statusW, 38, 309, isRidge ? '#e09f3e' : '#8cb369');
+            this.ui.drawNatureBox(ctx, x, statusY, statusW, 34, 309, isRidge ? '#e09f3e' : '#8cb369');
             this.ui.drawPixelText(
                 ctx,
-                isRidge ? tr(`GRAT-STEIG: NOCH ${remKm} KM`, `RIDGE TRAIL: ${remKm} KM LEFT`) : tr(`UFER-TALWEG: NOCH ${remKm} KM`, `VALLEY PATH: ${remKm} KM LEFT`),
+                isRidge ? tr(`GRAT-STEIG: ${remKm} KM`, `RIDGE TRAIL: ${remKm} KM`) : tr(`TALWEG: ${remKm} KM`, `VALLEY PATH: ${remKm} KM`),
                 statusCenterX,
-                statusY + 12,
+                statusY + 10,
                 2,
                 isRidge ? '#ffd166' : '#a3d977',
                 'center'
             );
-            statusY += 46;
+            statusY += 42;
         }
 
-        if (player.hasBlister) {
-            this.ui.drawNatureBox(ctx, x, statusY, statusW, 38, 311, '#ff6b5b');
-            this.ui.drawPixelText(ctx, tr('! BLASE! [4] PFLASTER !', '! BLISTER! [4] PLASTER !'), statusCenterX, statusY + 12, 2, '#ff6b5b', 'center');
-            statusY += 46;
-        } else if (player.blisterImmunityMeters > 0) {
+        if (!player.hasBlister && player.blisterImmunityMeters > 0) {
             const remProt = (player.blisterImmunityMeters / 1000).toFixed(1);
-            this.ui.drawNatureBox(ctx, x, statusY, statusW, 38, 312, '#8cb369');
-            this.ui.drawPixelText(ctx, tr(`PFLASTER-SCHUTZ: ${remProt} KM`, `BLISTER SHIELD: ${remProt} KM`), statusCenterX, statusY + 12, 2, '#a3d977', 'center');
-            statusY += 46;
-        }
-
-        if (player.isChilled) {
-            this.ui.drawNatureBox(ctx, x, statusY, statusW, 38, 313, '#7cd1ff');
-            this.ui.drawPixelText(ctx, tr('UNTERKÜHLT! [3] JACKE AN!', 'CHILLED! [3] JACKET ON!'), statusCenterX, statusY + 12, 2, '#7cd1ff', 'center');
-            statusY += 46;
-        } else if (player.isOverheated) {
-            this.ui.drawNatureBox(ctx, x, statusY, statusW, 38, 314, '#ff6b5b');
-            this.ui.drawPixelText(ctx, tr('HITZESTAU! [3] JACKE AUS!', 'OVERHEATED! [3] JACKET OFF!'), statusCenterX, statusY + 12, 2, '#ff6b5b', 'center');
-            statusY += 46;
-        }
-
-        if (player.mentalSlumpMeters > 0) {
-            this.ui.drawNatureBox(ctx, x, statusY, statusW, 38, 315, '#9cb0c2');
-            this.ui.drawPixelText(ctx, tr('MENTAL-TIEF! [2] RIEGEL', 'MENTAL SLUMP! [2] SNACK'), statusCenterX, statusY + 12, 2, '#ffd166', 'center');
+            this.ui.drawNatureBox(ctx, x, statusY, statusW, 34, 312, '#8cb369');
+            this.ui.drawPixelText(ctx, tr(`PFLASTER-SCHUTZ: ${remProt} KM`, `BLISTER SHIELD: ${remProt} KM`), statusCenterX, statusY + 10, 2, '#a3d977', 'center');
         }
     }
 
@@ -255,13 +362,16 @@ export class HUD {
         player: Player,
         snapshot: HudGameSnapshot,
         offsetX: number,
-        uiWidth: number
+        uiWidth: number,
+        screenWidth: number,
+        screenHeight: number
     ): void {
         const { margin } = GAME_CONFIG.ui;
         const P = this.ui.P;
         const now = Date.now();
         const hasEvent = snapshot.targetDistanceKm !== undefined;
         const playerDistWalked = terrain.getOffset() / 1000;
+        const vps = terrain.getActiveVpList();
 
         if (now - this.lastUpdate > 250) {
             this.lastUpdate = now;
@@ -278,7 +388,8 @@ export class HUD {
         }
 
         const dashWidth = 468;
-        const dashHeight = hasEvent ? 370 : 235;
+        const hasVpChips = hasEvent && vps.length > 0;
+        const dashHeight = hasEvent ? (hasVpChips ? 404 : 374) : 272;
         const dashX = offsetX + uiWidth - dashWidth - margin;
         const dashY = margin;
 
@@ -322,7 +433,7 @@ export class HUD {
             ctx.fillRect(dx, currentY, P, P);
         }
 
-        currentY += 16;
+        currentY += 14;
         this.ui.drawPixelText(ctx, tr('MARSCHZEIT', 'ELAPSED'), dashX + 26, currentY, 2, '#ffd166', 'left');
         this.ui.drawPixelText(ctx, this.cachedTime, dashX + 26, currentY + 22, 3, '#ffffff', 'left');
 
@@ -332,33 +443,91 @@ export class HUD {
         this.ui.drawPixelText(ctx, tr('HÖHENMETER', 'ELEVATION'), dashX + 310, currentY, 2, '#ffd166', 'left');
         this.ui.drawPixelText(ctx, `+${this.cachedElevation}M`, dashX + 310, currentY + 22, 3, '#a3d977', 'left');
 
+        // Exact 1:1 synced Terrain Elevation Profile Sparkline (-250m to +1750m around exact playerWorldX!)
+        currentY += 56;
+        this.drawElevationSparkline(
+            ctx,
+            terrain,
+            player,
+            screenWidth,
+            screenHeight,
+            dashX + 26,
+            currentY,
+            dashWidth - 52,
+            46,
+            snapshot.targetDistanceKm
+        );
+
         if (hasEvent && snapshot.targetDistanceKm !== undefined && snapshot.maxTimeSeconds !== undefined) {
             const targetDist = snapshot.targetDistanceKm;
             const maxTime = snapshot.maxTimeSeconds;
 
-            currentY += 64;
+            currentY += 58;
             const remainingDist = Math.max(0, targetDist - playerDistWalked);
             const progressPct = Math.min(1, playerDistWalked / targetDist);
 
+            // Event Progress Bar with EVERY Aid Station (VP) marked directly on the timeline!
             const pbX = dashX + 26;
             const pbW = dashWidth - 52;
+            const pbH = P * 4;
             ctx.fillStyle = '#181411';
-            ctx.fillRect(pbX, currentY, pbW, P * 4);
+            ctx.fillRect(pbX, currentY, pbW, pbH);
             ctx.fillStyle = '#8cb369';
-            ctx.fillRect(pbX, currentY, Math.floor((pbW * progressPct) / P) * P, P * 4);
+            ctx.fillRect(pbX, currentY, Math.floor((pbW * progressPct) / P) * P, pbH);
 
-            currentY += 24;
-            this.ui.drawPixelText(
-                ctx,
-                tr(`NOCH ${remainingDist.toFixed(2)} KM BIS ZIEL`, `${remainingDist.toFixed(2)} KM TO FINISH`),
-                dashX + dashWidth / 2,
-                currentY,
-                2,
-                '#a3d977',
-                'center'
-            );
+            const nextVpKm = vps.find(vp => vp > playerDistWalked);
+            const pulseOn = Math.floor(now / 360) % 2 === 0;
+            for (const vpKm of vps) {
+                const vx = pbX + Math.round((vpKm / targetDist) * pbW);
+                const passed = playerDistWalked >= vpKm;
+                const isNext = vpKm === nextVpKm;
+                ctx.fillStyle = passed ? '#a3d977' : (isNext ? (pulseOn ? '#ffffff' : '#7cd1ff') : '#4da6ff');
+                ctx.fillRect(vx - 2, currentY - 3, 4, pbH + 6);
+            }
+            // Gold finish marker at right tip
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(pbX + pbW - 3, currentY - 3, 4, pbH + 6);
 
-            currentY += 26;
+            // Next-VP Countdown OR Remaining-to-Finish highlight line
+            currentY += 23;
+            if (nextVpKm !== undefined) {
+                const vpNum = terrain.getVpNumber(nextVpKm);
+                const distToVp = Math.max(0, nextVpKm - playerDistWalked);
+                const vpCol = distToVp <= 1.0 ? '#ffd166' : '#7cd1ff';
+                this.ui.drawPixelText(
+                    ctx,
+                    tr(
+                        `NÄCHSTER VP${vpNum}: IN ${distToVp.toFixed(2)} KM (KM ${nextVpKm})`,
+                        `NEXT AID ${vpNum}: IN ${distToVp.toFixed(2)} KM (KM ${nextVpKm})`
+                    ),
+                    dashX + dashWidth / 2,
+                    currentY,
+                    2,
+                    vpCol,
+                    'center'
+                );
+            } else {
+                this.ui.drawPixelText(
+                    ctx,
+                    tr(`NOCH ${remainingDist.toFixed(2)} KM BIS ZIEL`, `${remainingDist.toFixed(2)} KM TO FINISH`),
+                    dashX + dashWidth / 2,
+                    currentY,
+                    2,
+                    '#ffd166',
+                    'center'
+                );
+            }
+
+            // Full Stage VP Schedule Overview Strip (shows every VP km & status at a glance!)
+            if (hasVpChips) {
+                currentY += 22;
+                this.drawVpScheduleStrip(ctx, vps, playerDistWalked, nextVpKm, pbX, currentY, pbW);
+                currentY += 26;
+            } else {
+                currentY += 22;
+            }
+
+            // ETA & Cutoff Limit
             const movingElapsedSeconds = Math.max(0, player.elapsedSeconds - player.vpBreakSeconds);
             const avgMovingKmH = movingElapsedSeconds > 60
                 ? (playerDistWalked / (movingElapsedSeconds / 3600))
@@ -375,11 +544,186 @@ export class HUD {
             const etaColor = projectedTotalSeconds > maxTime ? '#ff6b5b' : '#a3d977';
 
             this.ui.drawPixelText(ctx, tr('PROGNOSE', 'ETA'), dashX + 26, currentY, 2, '#ffd166', 'left');
-            this.ui.drawPixelText(ctx, formatHoursMinutes(projectedTotalSeconds, 'H'), dashX + 26, currentY + 22, 3, etaColor, 'left');
+            this.ui.drawPixelText(ctx, formatHoursMinutes(projectedTotalSeconds, 'H'), dashX + 26, currentY + 20, 3, etaColor, 'left');
 
-            this.ui.drawPixelText(ctx, 'LIMIT', dashX + 250, currentY, 2, '#ffd166', 'left');
-            this.ui.drawPixelText(ctx, formatHoursMinutes(maxTime, 'H'), dashX + 250, currentY + 22, 3, '#ffd166', 'left');
+            this.ui.drawPixelText(ctx, tr('REST-KM', 'LEFT'), dashX + 190, currentY, 2, '#ffd166', 'left');
+            this.ui.drawPixelText(ctx, `${remainingDist.toFixed(1)}`, dashX + 190, currentY + 20, 3, '#a3d977', 'left');
+
+            this.ui.drawPixelText(ctx, 'LIMIT', dashX + 318, currentY, 2, '#ffd166', 'left');
+            this.ui.drawPixelText(ctx, formatHoursMinutes(maxTime, 'H'), dashX + 318, currentY + 20, 3, '#ffd166', 'left');
         }
+    }
+
+    /**
+     * Compact visual strip showing every Aid Station (VP) kilometer on the stage
+     * with color-coded status (green passed, bright cyan next, muted future).
+     */
+    private drawVpScheduleStrip(
+        ctx: CanvasRenderingContext2D,
+        vps: readonly number[],
+        walkedKm: number,
+        nextVpKm: number | undefined,
+        x: number,
+        y: number,
+        w: number
+    ): void {
+        const maxShown = Math.min(vps.length, 5);
+        const gap = 6;
+        const labelW = 34;
+        this.ui.drawPixelText(ctx, 'VPs:', x, y + 5, 1, '#a3d977', 'left');
+
+        const availW = w - labelW;
+        const chipW = Math.min(108, Math.floor((availW - gap * (maxShown - 1)) / maxShown));
+
+        // If > 5 VPs (ultra-long late stages), window around the next upcoming VP
+        let startIdx = 0;
+        if (vps.length > maxShown && nextVpKm !== undefined) {
+            const nextIdx = vps.indexOf(nextVpKm);
+            startIdx = Math.max(0, Math.min(vps.length - maxShown, nextIdx - 1));
+        } else if (vps.length > maxShown) {
+            startIdx = vps.length - maxShown;
+        }
+
+        for (let i = 0; i < maxShown; i++) {
+            const idx = startIdx + i;
+            const vpKm = vps[idx];
+            const passed = walkedKm >= vpKm;
+            const isNext = vpKm === nextVpKm;
+            const cx = x + labelW + i * (chipW + gap);
+
+            ctx.fillStyle = isNext ? '#132d3b' : (passed ? '#16291c' : '#121816');
+            ctx.fillRect(cx, y, chipW, 18);
+            ctx.fillStyle = isNext ? '#7cd1ff' : (passed ? '#4a7a4f' : '#32423a');
+            ctx.fillRect(cx, y, chipW, 2);
+            ctx.fillRect(cx, y + 16, chipW, 2);
+
+            const txt = passed ? `VP${idx + 1} OK` : (chipW >= 82 ? `VP${idx + 1}: ${vpKm} KM` : `VP${idx + 1}:${vpKm}K`);
+            const txtCol = isNext ? '#7cd1ff' : (passed ? '#8cb369' : '#9cb0c2');
+            this.ui.drawPixelText(ctx, txt, cx + Math.floor(chipW / 2), y + 5, 1, txtCol, 'center');
+        }
+    }
+
+    /**
+     * Exact 1:1 terrain-synced elevation radar centered on the player's true worldX
+     * (`terrain.getOffset() + player.x`), sampling identical TerrainMath height & slope values
+     * as the live ground and slope badge, plus VP & Finish pin markers.
+     */
+    private drawElevationSparkline(
+        ctx: CanvasRenderingContext2D,
+        terrain: Terrain,
+        player: Player,
+        screenWidth: number,
+        screenHeight: number,
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        targetDistanceKm?: number
+    ): void {
+        ctx.fillStyle = '#0c120f';
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#293b30';
+        ctx.fillRect(x, y, w, 2);
+        ctx.fillRect(x, y + h - 2, w, 2);
+
+        const rawBaseHeight = screenHeight * 0.64;
+        const playerWorldX = terrain.getOffset() + player.x;
+        const behindM = 250;
+        const aheadM = 1750;
+        const spanM = behindM + aheadM;
+        const startWorldX = playerWorldX - behindM;
+        const cols = 52;
+
+        // Subtle highlight band showing the exact portion currently visible on screen!
+        const visLeft = Math.max(0, Math.min(1, (terrain.getOffset() - startWorldX) / spanM));
+        const visRight = Math.max(0, Math.min(1, (terrain.getOffset() + screenWidth - startWorldX) / spanM));
+        if (visRight > visLeft) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+            ctx.fillRect(x + Math.round(visLeft * w), y + 2, Math.round((visRight - visLeft) * w), h - 4);
+        }
+
+        const samples: { alt: number; slope: number }[] = [];
+        let minAlt = Infinity;
+        let maxAlt = -Infinity;
+        for (let i = 0; i < cols; i++) {
+            const wx = startWorldX + ((i + 0.5) / cols) * spanM;
+            // Canvas Y decreases going uphill -> negate so larger alt = higher elevation!
+            const alt = -terrain.getHeightAt(wx, rawBaseHeight);
+            const slope = terrain.getSlopeAt(wx, rawBaseHeight);
+            samples.push({ alt, slope });
+            if (alt < minAlt) minAlt = alt;
+            if (alt > maxAlt) maxAlt = alt;
+        }
+        const altRange = Math.max(60, maxAlt - minAlt);
+        const padBottom = Math.max(0, (altRange - (maxAlt - minAlt)) * 0.5);
+
+        for (let i = 0; i < cols; i++) {
+            const { alt, slope } = samples[i];
+            const norm = (alt - minAlt + padBottom) / altRange;
+            const barH = Math.max(5, Math.round(norm * (h - 14)) + 4);
+            const x0 = x + Math.floor((i * w) / cols);
+            const x1 = x + Math.floor(((i + 1) * w) / cols);
+            const cw = Math.max(1, x1 - x0 - 1);
+            const cy = y + h - 2 - barH;
+
+            // Exact same color bands as the live +X% slope badge!
+            let fillCol = '#22452f';
+            let topCol = '#8cb369';
+            if (slope >= 12) {
+                fillCol = '#6e2c26';
+                topCol = '#ff6b5b';
+            } else if (slope >= 4) {
+                fillCol = '#5c491f';
+                topCol = '#ffd166';
+            } else if (slope <= -10) {
+                fillCol = '#5e381d';
+                topCol = '#f48c42';
+            }
+
+            ctx.fillStyle = fillCol;
+            ctx.fillRect(x0, cy, cw, barH);
+            ctx.fillStyle = topCol;
+            ctx.fillRect(x0, cy, cw, 3);
+        }
+
+        // Exact world-coordinate VP pins inside the lookahead window!
+        const vps = terrain.getActiveVpList();
+        for (const vpKm of vps) {
+            const vpWorldX = player.x + vpKm * 1000;
+            if (vpWorldX >= startWorldX && vpWorldX <= startWorldX + spanM) {
+                const px = x + Math.round(((vpWorldX - startWorldX) / spanM) * w);
+                const vpNum = terrain.getVpNumber(vpKm);
+                ctx.fillStyle = '#7cd1ff';
+                ctx.fillRect(px - 1, y + 3, 3, h - 6);
+                this.ui.drawPixelText(ctx, `VP${vpNum}`, Math.max(x + 14, Math.min(x + w - 16, px)), y + 4, 1, '#7cd1ff', 'center');
+            }
+        }
+        if (targetDistanceKm !== undefined) {
+            const finWorldX = player.x + targetDistanceKm * 1000;
+            if (finWorldX >= startWorldX && finWorldX <= startWorldX + spanM) {
+                const px = x + Math.round(((finWorldX - startWorldX) / spanM) * w);
+                ctx.fillStyle = '#ffd166';
+                ctx.fillRect(px - 2, y + 3, 4, h - 6);
+            }
+        }
+
+        // Exact player position marker anchored ON the terrain surface at playerWorldX!
+        const playerAlt = -terrain.getHeightAt(playerWorldX, rawBaseHeight);
+        const playerNorm = (playerAlt - minAlt + padBottom) / altRange;
+        const playerBarH = Math.max(5, Math.round(playerNorm * (h - 14)) + 4);
+        const playerPx = x + Math.round((behindM / spanM) * w);
+        const playerSurfaceY = y + h - 2 - playerBarH;
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.fillRect(playerPx, y + 3, 2, h - 6);
+        ctx.fillStyle = '#090d0b';
+        ctx.fillRect(playerPx - 4, playerSurfaceY - 5, 10, 8);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(playerPx - 3, playerSurfaceY - 4, 8, 6);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(playerPx - 1, playerSurfaceY - 2, 4, 2);
+
+        this.ui.drawPixelText(ctx, tr('PROFIL +1.8KM', 'PROFILE +1.8KM'), x + w - 6, y + 4, 1, '#a3d977', 'right');
     }
 
     private drawBottomBar(
@@ -532,8 +876,8 @@ export class HUD {
             ctx.fillStyle = '#e65c4f';
             ctx.fillRect(s5X, barY + 55, s5W, 6);
         } else {
-            this.ui.drawPixelText(ctx, '[SPACE] BOOST', s5X, barY + 15, 2, '#a3d977', 'left');
-            this.ui.drawPixelText(ctx, tr('GIPFEL / SEE', 'SUMMIT / LAKE'), s5X, barY + 36, 2, '#fff8e7', 'left');
+            this.ui.drawPixelText(ctx, '[SPACE] AKTION', s5X, barY + 15, 2, '#a3d977', 'left');
+            this.ui.drawPixelText(ctx, tr('SPOTS / HILFE', 'SPOTS / HELP'), s5X, barY + 36, 2, '#fff8e7', 'left');
             ctx.fillStyle = '#263829';
             ctx.fillRect(s5X, barY + 55, s5W, 6);
         }

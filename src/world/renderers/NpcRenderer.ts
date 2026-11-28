@@ -1,9 +1,15 @@
 import type { WorldAudioPort } from '../../audio/SoundManager';
 import type { Player } from '../../entities/Player';
 import { tr } from '../../i18n/i18n';
+import { blendHex, shadeHex } from '../../rendering/PixelArtPrimitives';
 import type { FloatingTextItem, ForegroundCardData, HikerNPC } from '../types';
 import type { GroundHeightLookup } from './LandmarkRenderer';
 
+/**
+ * Renders fellow trail hikers at crisp P = 3 16-bit fidelity (slightly cooler/compact
+ * than the player so your own character always reads unmistakably in the foreground)
+ * and queues intuitive Give -> Get quest cards & compact speech callouts.
+ */
 export function drawDynamicHikers(
     ctx: CanvasRenderingContext2D,
     npcs: readonly HikerNPC[],
@@ -18,7 +24,8 @@ export function drawDynamicHikers(
     soundManager?: WorldAudioPort,
     player?: Player
 ): void {
-    const HP = 7;
+    const P = 3;
+    const outline = '#121816';
 
     for (const npc of npcs) {
         const px = Math.round(npc.worldX - offset);
@@ -36,115 +43,157 @@ export function drawDynamicHikers(
 
         const isCelebrating = Boolean(npc.celebratingFinish);
         const jumpPhase = Math.floor(Date.now() / 190 + npc.id) % 2;
-        const legOffsetPx = (npc.isResting || isCelebrating) ? 0 : Math.round(Math.sin(npc.stepPhase) * 6);
+        const stride = Math.sin(npc.stepPhase);
+        const legSwing = (npc.isResting || isCelebrating) ? 0 : Math.round(stride * 2.6);
         const bob = isCelebrating
             ? (jumpPhase * 6)
-            : ((!npc.isResting && Math.abs(Math.sin(npc.stepPhase)) > 0.65) ? 3 : 0);
+            : ((!npc.isResting && Math.abs(stride) > 0.62) ? P : 0);
         const py = groundY - bob;
 
+        // Slightly muted/cooler tones vs. player so player always pops first
+        const jacket = blendHex(npc.jacketCol, '#32423c', 0.16);
+        const jacketDark = shadeHex(jacket, -0.18);
+        const pack = blendHex(npc.packCol, '#25302c', 0.15);
+
+        // Resting log behind sitting hiker
         if (npc.isResting && !isCelebrating) {
-            ctx.fillStyle = '#4a3525';
-            ctx.fillRect(px - HP * 2, groundY - HP * 2, HP * 4, HP * 2);
+            ctx.fillStyle = '#241812';
+            ctx.fillRect(px - 6 * P, groundY - 5 * P, 12 * P, 5 * P);
+            ctx.fillStyle = '#5c402c';
+            ctx.fillRect(px - 5 * P, groundY - 4 * P, 10 * P, 3 * P);
+            ctx.fillStyle = '#75533a';
+            ctx.fillRect(px - 5 * P, groundY - 4 * P, 10 * P, P);
         }
 
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-        ctx.fillRect(px - HP * 2, groundY, HP * 5, HP);
+        // Contact shadow
+        ctx.fillStyle = 'rgba(5, 8, 7, 0.42)';
+        ctx.fillRect(px - 5 * P, groundY - P, 11 * P, 2 * P);
 
-        ctx.fillStyle = '#1e2923';
-        ctx.fillRect(px - legOffsetPx, py - HP * 3, HP, HP * 2);
-        ctx.fillStyle = '#3d271d';
-        ctx.fillRect(px - legOffsetPx, py - HP, HP * 2, HP);
+        // Back leg
+        ctx.fillStyle = outline;
+        ctx.fillRect(px - legSwing * P - P, py - 7 * P, 3 * P, 7 * P);
+        ctx.fillStyle = '#222d28';
+        ctx.fillRect(px - legSwing * P, py - 6 * P, 2 * P, 4 * P);
+        ctx.fillStyle = '#3d281e';
+        ctx.fillRect(px - legSwing * P, py - 2 * P, 3 * P, 2 * P);
 
-        ctx.fillStyle = npc.packCol;
-        ctx.fillRect(px - HP * 3, py - HP * 8, HP * 2, HP * 5);
-        ctx.fillStyle = npc.jacketCol;
-        ctx.fillRect(px - HP, py - HP * 8, HP * 3, HP * 5);
+        // Backpack
+        ctx.fillStyle = outline;
+        ctx.fillRect(px - 7 * P, py - 15 * P, 5 * P, 9 * P);
+        ctx.fillStyle = pack;
+        ctx.fillRect(px - 6 * P, py - 14 * P, 3 * P, 7 * P);
 
-        ctx.fillStyle = '#293830';
-        ctx.fillRect(px + legOffsetPx, py - HP * 3, HP, HP * 2);
-        ctx.fillStyle = '#5c3d28';
-        ctx.fillRect(px + legOffsetPx, py - HP, HP * 2, HP);
+        // Torso
+        ctx.fillStyle = outline;
+        ctx.fillRect(px - 3 * P, py - 15 * P, 7 * P, 9 * P);
+        ctx.fillStyle = jacket;
+        ctx.fillRect(px - 2 * P, py - 14 * P, 5 * P, 7 * P);
+        ctx.fillStyle = jacketDark;
+        ctx.fillRect(px - 2 * P, py - 9 * P, 5 * P, 2 * P);
 
+        // Front leg
+        ctx.fillStyle = outline;
+        ctx.fillRect(px + legSwing * P - P, py - 7 * P, 3 * P, 7 * P);
+        ctx.fillStyle = '#2d3d35';
+        ctx.fillRect(px + legSwing * P, py - 6 * P, 2 * P, 4 * P);
+        ctx.fillStyle = '#573a27';
+        ctx.fillRect(px + legSwing * P, py - 2 * P, 3 * P, 2 * P);
+
+        // Head
+        ctx.fillStyle = outline;
+        ctx.fillRect(px - 2 * P, py - 20 * P, 6 * P, 6 * P);
         ctx.fillStyle = npc.skinCol;
-        ctx.fillRect(px - HP, py - HP * 10, HP * 2, HP * 2);
+        ctx.fillRect(px - P, py - 19 * P, 4 * P, 4 * P);
+        ctx.fillStyle = '#141210';
+        ctx.fillRect(px + 2 * P, py - 18 * P, P, P);
 
+        // Hair / headgear
+        ctx.fillStyle = outline;
+        ctx.fillRect(px - 2 * P, py - 22 * P, 6 * P, 3 * P);
         ctx.fillStyle = npc.hatCol;
-        if (npc.hairStyle === 'PONYTAIL') {
-            ctx.fillRect(px - HP, py - HP * 11, HP * 2, HP);
-            ctx.fillRect(px - HP * 2, py - HP * 10, HP, HP * 2);
+        ctx.fillRect(px - P, py - 21 * P, 4 * P, 2 * P);
+        if (npc.hairStyle === 'PONYTAIL' || npc.hairStyle === 'BRAIDS') {
+            ctx.fillRect(px - 3 * P, py - 19 * P, 2 * P, 4 * P);
         } else if (npc.hairStyle === 'BUN') {
-            ctx.fillRect(px - HP, py - HP * 11, HP * 2, HP);
-            ctx.fillRect(px - HP * 2, py - HP * 12, HP * 2, HP * 2);
-        } else if (npc.hairStyle === 'BRAIDS') {
-            ctx.fillRect(px - HP, py - HP * 11, HP * 2, HP);
-            ctx.fillRect(px - HP * 2, py - HP * 10, HP, HP * 3);
-        } else if (npc.hairStyle === 'HIJAB') {
-            ctx.fillRect(px - HP * 2, py - HP * 11, HP * 3, HP);
-            ctx.fillRect(px - HP * 2, py - HP * 10, HP, HP * 3);
-        } else {
-            ctx.fillRect(px - HP, py - HP * 11, HP * 3, HP);
+            ctx.fillRect(px - 3 * P, py - 23 * P, 3 * P, 3 * P);
+        } else if (npc.hairStyle === 'CAP') {
+            ctx.fillRect(px + 2 * P, py - 20 * P, 3 * P, P);
+        } else if (npc.hairStyle === 'BEANIE') {
+            ctx.fillStyle = '#f2f5f7';
+            ctx.fillRect(px, py - 23 * P, 2 * P, P);
         }
 
-        if (isCelebrating || (isEventNpc && !npc.interacted && Math.floor(Date.now() / 250) % 2 === 0)) {
-            ctx.fillStyle = npc.jacketCol;
-            const armOffset = isCelebrating ? jumpPhase : 0;
-            ctx.fillRect(px - HP * 2, py - HP * (9 + armOffset), HP, HP * 3);
-            ctx.fillRect(px + HP, py - HP * (10 + armOffset), HP, HP * 3);
+        // Arms (waving for help, celebrating finish, or holding trekking pole)
+        if (isCelebrating || (isEventNpc && !npc.interacted && Math.floor(Date.now() / 260) % 2 === 0)) {
+            const lift = isCelebrating ? jumpPhase * 2 : 0;
+            ctx.fillStyle = outline;
+            ctx.fillRect(px - 4 * P, py - (18 + lift) * P, 3 * P, 5 * P);
+            ctx.fillRect(px + 3 * P, py - (19 + lift) * P, 3 * P, 5 * P);
+            ctx.fillStyle = jacket;
+            ctx.fillRect(px - 3 * P, py - (17 + lift) * P, P, 4 * P);
+            ctx.fillRect(px + 4 * P, py - (18 + lift) * P, P, 4 * P);
         } else {
-            const poleX = px + HP * 2 - Math.round(legOffsetPx * 0.5);
-            ctx.fillStyle = '#b0bec5';
-            ctx.fillRect(poleX, py - HP * 7, 3, HP * 7);
+            const poleX = px + 3 * P - Math.round(legSwing * 0.5) * P;
+            ctx.fillStyle = '#a8b8c2';
+            ctx.fillRect(poleX, py - 11 * P, 2, 11 * P);
         }
 
+        // Headlamp at night
         if (nightFactor > 0.2) {
             ctx.fillStyle = '#fff3b0';
-            ctx.fillRect(px + HP, py - HP * 10, HP, HP);
-            const grad = ctx.createLinearGradient(px + HP, py - HP * 9, px + HP * 18, py);
-            grad.addColorStop(0, `rgba(255, 240, 170, ${0.28 * nightFactor})`);
+            ctx.fillRect(px + 2 * P, py - 20 * P, P, P);
+            const grad = ctx.createLinearGradient(px + 3 * P, py - 19 * P, px + 140, py - 4);
+            grad.addColorStop(0, `rgba(255, 240, 170, ${(0.24 * nightFactor).toFixed(3)})`);
             grad.addColorStop(1, 'rgba(255, 240, 170, 0)');
             ctx.fillStyle = grad;
             ctx.beginPath();
-            ctx.moveTo(px + HP * 2, py - HP * 10);
-            ctx.lineTo(px + HP * 18, py - HP * 13);
-            ctx.lineTo(px + HP * 18, py + HP * 2);
+            ctx.moveTo(px + 3 * P, py - 20 * P);
+            ctx.lineTo(px + 140, py - 32);
+            ctx.lineTo(px + 140, py + 12);
             ctx.closePath();
             ctx.fill();
         }
 
+        // Compact world callouts & intuitive quest cards
         if (!isEventNpc) {
             if (isCelebrating && absDist < 220) {
                 floatingTexts.push({
                     x: px,
-                    y: groundY - HP * 14,
+                    y: groundY - 26 * P,
                     text: tr('🎉 Im Ziel!', '🎉 Finished!'),
                     color: '#ffd166'
                 });
             } else if (npc.shortMutter && absDist < 90) {
                 floatingTexts.push({
                     x: px,
-                    y: groundY - HP * 14,
+                    y: groundY - 26 * P,
                     text: npc.shortMutter,
-                    color: '#ffffff'
+                    color: '#e6f0ec'
                 });
             }
             continue;
         }
 
-        if (absDist >= 220 && !npc.interacted) {
-            const bounce = Math.floor(Math.sin(Date.now() / 180) * 3);
+        if (absDist >= 210 && !npc.interacted) {
+            const bounce = Math.floor(Math.sin(Date.now() / 190) * 3);
+            const shortAsk =
+                npc.needType === 'NEED_PLASTER' ? tr('🩹 Pflaster?', '🩹 Plaster?') :
+                    npc.needType === 'NEED_SNACK' ? tr('🍫 Riegel?', '🍫 Snack?') :
+                        npc.needType === 'NEED_WATER' ? tr('💧 Wasser?', '💧 Water?') :
+                            tr('🗺️ Weg?', '🗺️ Lost?');
             floatingTexts.push({
                 x: px,
-                y: groundY - HP * 14 + bounce,
-                text: `❗ ${npc.shortCallout}`,
+                y: groundY - 27 * P + bounce,
+                text: shortAsk,
                 color: '#ffd166'
             });
-        } else if (absDist < 220) {
-            queueNpcCard(npc, px, groundY - HP * 14, absDist, waypointShortText, pendingCards, player);
+        } else if (absDist < 210) {
+            queueNpcQuestCard(npc, px, groundY - 26 * P, absDist, waypointShortText, pendingCards, player);
         }
     }
 }
 
-function queueNpcCard(
+function queueNpcQuestCard(
     npc: HikerNPC,
     px: number,
     anchorY: number,
@@ -165,7 +214,7 @@ function queueNpcCard(
             distToPlayer: absDist,
             iconType,
             borderCol: '#8cb369',
-            line1Text: tr('✓ DANKE FÜR DEINE HILFE!', '✓ THANKS FOR YOUR HELP!'),
+            line1Text: tr('✓ GEHOLFEN! DANKE!', '✓ HELPED! THANKS!'),
             line1Col: '#a3d977',
             line2Text: npc.thankYouText,
             line2Col: '#ffffff'
@@ -182,42 +231,48 @@ function queueNpcCard(
     if (player) {
         if (npc.needType === 'NEED_PLASTER') {
             const c = player.plasterCharges;
-            line1Text = c > 0 ? tr('[LEERTASTE] 1X PFLASTER GEBEN', '[SPACE] GIVE 1X PLASTER') : tr('KEIN PFLASTER ÜBRIG (0/2)', 'NO PLASTER LEFT (0/2)');
+            line1Text = c > 0
+                ? tr('[SPACE] PFLASTER TEILEN', '[SPACE] SHARE PLASTER')
+                : tr('KEIN PFLASTER ÜBRIG', 'NO PLASTER LEFT');
             line1Col = c > 0 ? '#ffffff' : '#ff6b5b';
-            borderCol = c === 1 ? '#ff6b5b' : (c > 1 ? '#ffd166' : '#6b4c30');
+            borderCol = c === 1 ? '#ff9f43' : (c > 1 ? '#ffd166' : '#6b4c30');
             line2Text = c <= 0
-                ? tr(`Vorrat leer (${wpShort})`, `Out of stock (${wpShort})`)
+                ? tr(`Leer · ${wpShort}`, `Empty · ${wpShort}`)
                 : (c === 1
-                    ? tr(`⚠️ DEIN LETZTES! (${wpShort}) ➔ +4% MAX & FLOW`, `⚠️ YOUR LAST ONE! (${wpShort}) ➔ +4% MAX & FLOW`)
-                    : tr(`Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`, `Stock: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`));
-            line2Col = c <= 1 ? '#ff6b5b' : '#a3d977';
+                    ? tr('Gib: Letztes 🩹 ➔ +4% MAX · FLOW · +15 TP', 'Give: Last 🩹 ➔ +4% MAX · FLOW · +15 TP')
+                    : tr(`Gib: 1 🩹 (${c} da) ➔ +4% MAX · FLOW · +15 TP`, `Give: 1 🩹 (${c} left) ➔ +4% MAX · FLOW · +15 TP`));
+            line2Col = c <= 1 ? '#ffd166' : '#a3d977';
         } else if (npc.needType === 'NEED_SNACK') {
             const c = player.snackCharges;
-            line1Text = c > 0 ? tr('[LEERTASTE] 1X RIEGEL TEILEN', '[SPACE] SHARE 1X SNACK') : tr('KEIN RIEGEL ÜBRIG (0/3)', 'NO SNACK LEFT (0/3)');
+            line1Text = c > 0
+                ? tr('[SPACE] RIEGEL TEILEN', '[SPACE] SHARE SNACK')
+                : tr('KEIN RIEGEL ÜBRIG', 'NO SNACK LEFT');
             line1Col = c > 0 ? '#ffffff' : '#ff6b5b';
-            borderCol = c === 1 ? '#ff6b5b' : (c > 1 ? '#ffd166' : '#6b4c30');
+            borderCol = c === 1 ? '#ff9f43' : (c > 1 ? '#ffd166' : '#6b4c30');
             line2Text = c <= 0
-                ? tr(`Vorrat leer (${wpShort})`, `Out of stock (${wpShort})`)
+                ? tr(`Leer · ${wpShort}`, `Empty · ${wpShort}`)
                 : (c === 1
-                    ? tr(`⚠️ DEIN LETZTER! (${wpShort}) ➔ +4% MAX & FLOW`, `⚠️ YOUR LAST ONE! (${wpShort}) ➔ +4% MAX & FLOW`)
-                    : tr(`Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`, `Stock: ${c}➔${c - 1} (${wpShort}) ➔ +4% MAX & FLOW`));
-            line2Col = c <= 1 ? '#ff6b5b' : '#a3d977';
+                    ? tr('Gib: Letzter 🍫 ➔ +4% MAX · FLOW · +15 TP', 'Give: Last 🍫 ➔ +4% MAX · FLOW · +15 TP')
+                    : tr(`Gib: 1 🍫 (${c} da) ➔ +4% MAX · FLOW · +15 TP`, `Give: 1 🍫 (${c} left) ➔ +4% MAX · FLOW · +15 TP`));
+            line2Col = c <= 1 ? '#ffd166' : '#a3d977';
         } else if (npc.needType === 'NEED_WATER') {
             const c = player.waterCharges;
-            line1Text = c > 0 ? tr('[LEERTASTE] 1X WASSER TEILEN', '[SPACE] SHARE 1X WATER') : tr('FLASCHE SELBST LEER (0/3)', 'BOTTLE EMPTY (0/3)');
+            line1Text = c > 0
+                ? tr('[SPACE] WASSER TEILEN', '[SPACE] SHARE WATER')
+                : tr('FLASCHE LEER', 'BOTTLE EMPTY');
             line1Col = c > 0 ? '#ffffff' : '#ff6b5b';
-            borderCol = c === 1 ? '#ff6b5b' : (c > 1 ? '#7cd1ff' : '#6b4c30');
+            borderCol = c === 1 ? '#ff9f43' : (c > 1 ? '#7cd1ff' : '#6b4c30');
             line2Text = c <= 0
-                ? tr(`Vorrat leer (${wpShort})`, `Out of stock (${wpShort})`)
+                ? tr(`Leer · ${wpShort}`, `Empty · ${wpShort}`)
                 : (c === 1
-                    ? tr(`⚠️ LETZTER SCHLUCK! (${wpShort}) ➔ +3% MAX & +15 TP`, `⚠️ LAST SIP! (${wpShort}) ➔ +3% MAX & +15 TP`)
-                    : tr(`Vorrat: ${c}➔${c - 1} (${wpShort}) ➔ +3% MAX & +15 TP`, `Stock: ${c}➔${c - 1} (${wpShort}) ➔ +3% MAX & +15 TP`));
-            line2Col = c <= 1 ? '#ff6b5b' : '#7cd1ff';
+                    ? tr('Gib: Letztes 💧 ➔ +3% MAX · FLOW · +15 TP', 'Give: Last 💧 ➔ +3% MAX · FLOW · +15 TP')
+                    : tr(`Gib: 1 💧 (${c} da) ➔ +3% MAX · FLOW · +15 TP`, `Give: 1 💧 (${c} left) ➔ +3% MAX · FLOW · +15 TP`));
+            line2Col = c <= 1 ? '#ffd166' : '#7cd1ff';
         } else if (npc.needType === 'NEED_DIRECTIONS') {
-            line1Text = tr('[LEERTASTE] WEG WEISEN (GRATIS)', '[SPACE] GIVE DIRECTIONS (FREE)');
+            line1Text = tr('[SPACE] WEG ZEIGEN (GRATIS)', '[SPACE] SHOW WAY (FREE)');
             line1Col = '#ffffff';
             borderCol = '#a3d977';
-            line2Text = tr('Kurzer Tipp auf der Karte ➔ FLOW & +15 TP KARMA', 'Quick map pointer ➔ FLOW & +15 TP KARMA');
+            line2Text = tr('Kostet nichts ➔ 700M FLOW · +15 TP', 'Free help ➔ 700M FLOW · +15 TP');
             line2Col = '#a3d977';
         }
     }

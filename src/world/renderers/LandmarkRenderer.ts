@@ -1,32 +1,111 @@
 import { tr } from '../../i18n/i18n';
+import type { LightingPostFx } from '../../rendering/LightingPostFx';
+import type { ParticleSystem } from '../../rendering/ParticleSystem';
 import { PixelFont } from '../../rendering/font/PixelFont';
+import {
+    drawGabledPixelRoof,
+    drawPixelEllipse,
+    drawShadedFoliagePuff,
+    fillOutlinedPixelRect
+} from '../../rendering/PixelArtPrimitives';
 import type { FloatingTextItem, ForegroundCardData } from '../types';
 
 export type GroundHeightLookup = (worldX: number) => number;
+
+const U = 3; // Unified crisp 16-bit pixel-art unit across all landmarks & characters
+
+function drawSparkleGlint(ctx: CanvasRenderingContext2D, cx: number, cy: number, color = '#fff2a6'): void {
+    const phase = Math.floor(Date.now() / 190) % 4;
+    if (phase === 3) return;
+    const arm = phase === 1 ? U * 2 : U;
+    ctx.fillStyle = color;
+    ctx.fillRect(cx - arm, cy, arm * 2 + U, U);
+    ctx.fillRect(cx, cy - arm, U, arm * 2 + U);
+}
+
+function drawMiniPerson(
+    ctx: CanvasRenderingContext2D,
+    sx: number,
+    y: number,
+    shirtCol: string,
+    skinCol: string,
+    hairCol: string,
+    armRaise = 0,
+    jumpPx = 0
+): void {
+    const by = y - jumpPx;
+    // Shadow
+    ctx.fillStyle = 'rgba(7,12,9,0.36)';
+    ctx.fillRect(sx - 3 * U, y - U, 8 * U, 2 * U);
+    // Legs
+    ctx.fillStyle = '#1b2420';
+    ctx.fillRect(sx - U, by - 6 * U, 2 * U, 6 * U);
+    ctx.fillRect(sx + 2 * U, by - 6 * U, 2 * U, 6 * U);
+    // Outlined torso
+    fillOutlinedPixelRect(ctx, sx - U, by - 13 * U, 5 * U, 7 * U, shirtCol, '#111714', U);
+    // Outlined head
+    fillOutlinedPixelRect(ctx, sx, by - 18 * U, 4 * U, 4 * U, skinCol, '#111714', U);
+    ctx.fillStyle = hairCol;
+    ctx.fillRect(sx - U, by - 19 * U, 6 * U, 2 * U);
+    // Eyes
+    ctx.fillStyle = '#111714';
+    ctx.fillRect(sx + 2 * U, by - 16 * U, U, U);
+    // Raised / waving arms
+    ctx.fillStyle = shirtCol;
+    ctx.fillRect(sx - 3 * U, by - (12 + armRaise) * U, 2 * U, 4 * U);
+    ctx.fillRect(sx + 4 * U, by - (12 + armRaise) * U, 2 * U, 4 * U);
+}
 
 export function drawPixelStartArch(
     ctx: CanvasRenderingContext2D,
     centerWx: number,
     sx: number,
     y: number,
-    P: number,
+    _P: number,
     getPixelHeightAt: GroundHeightLookup
 ): void {
-    ctx.fillStyle = '#e09f3e';
-    ctx.fillRect(sx - P * 6, y - 4, P * 12, P);
+    const wave = Math.floor(Date.now() / 240) % 2;
 
-    ctx.fillStyle = '#3d2b22';
-    ctx.fillRect(sx - P * 9, y - P * 20, P * 2, P * 20);
-    ctx.fillRect(sx + P * 8, y - P * 20, P * 2, P * 20);
+    // Red & Gold Start Timing Mat
+    ctx.fillStyle = '#a8342a';
+    ctx.fillRect(sx - 22 * U, y - U, 44 * U, 2 * U);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(sx - 18 * U, y - U, 36 * U, U);
 
+    // Shaded Alpine Timber Gate Pillars (~168px tall)
+    const pillarH = 54 * U;
+    fillOutlinedPixelRect(ctx, sx - 28 * U, y - pillarH, 5 * U, pillarH, '#5c3d28', '#1c120c', U);
+    fillOutlinedPixelRect(ctx, sx + 23 * U, y - pillarH, 5 * U, pillarH, '#5c3d28', '#1c120c', U);
+    ctx.fillStyle = '#7a5236';
+    ctx.fillRect(sx - 27 * U, y - pillarH, 2 * U, pillarH);
+    ctx.fillRect(sx + 24 * U, y - pillarH, 2 * U, pillarH);
+
+    // Diagonal timber corner braces
+    ctx.fillStyle = '#472f1e';
+    for (let b = 0; b < 5; b++) {
+        ctx.fillRect(sx - (23 - b * 2) * U, y - (42 + b * 2) * U, 3 * U, 2 * U);
+        ctx.fillRect(sx + (20 - b * 2) * U, y - (42 + b * 2) * U, 3 * U, 2 * U);
+    }
+
+    // Banner Frame
     const startLabel = tr('★ START • VIEL ERFOLG! ★', '★ START • GOOD LUCK! ★');
     const startTextW = PixelFont.measureText(startLabel, { pixelSize: 2, bold: true }).width;
-    const bw = Math.max(P * 23, Math.ceil(startTextW) + 40);
+    const bw = Math.max(66 * U, Math.ceil(startTextW) + 42);
     const bx = sx - Math.floor(bw / 2);
-    const by = y - P * 24;
-    const bh = P * 7;
+    const by = y - 62 * U;
+    const bh = 16 * U;
 
-    ctx.fillStyle = '#090d0b';
+    // Fluttering pennants atop banner
+    ctx.fillStyle = '#8cb369';
+    ctx.fillRect(bx + 3 * U, by - 7 * U, (8 + wave * 2) * U, 4 * U);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(bx + bw - 12 * U, by - 7 * U, (8 + wave * 2) * U, 4 * U);
+    ctx.fillStyle = '#c8d4db';
+    ctx.fillRect(bx + 2 * U, by - 8 * U, U, 8 * U);
+    ctx.fillRect(bx + bw - 3 * U, by - 8 * U, U, 8 * U);
+
+    // Dark slate wooden plaque with bevel border
+    ctx.fillStyle = '#0a0f0d';
     ctx.fillRect(bx, by, bw, bh);
     ctx.fillStyle = '#8cb369';
     ctx.fillRect(bx, by, bw, 4);
@@ -41,14 +120,9 @@ export function drawPixelStartArch(
         align: 'center'
     });
 
-    const wave = Math.floor(Date.now() / 240) % 2;
-    const leftY = getPixelHeightAt(centerWx - P * 13);
-    ctx.fillStyle = '#c85a32';
-    ctx.fillRect(sx - P * 13, leftY - P * 6, P * 2, P * 6);
-    ctx.fillStyle = '#8d5524';
-    ctx.fillRect(sx - P * 13, leftY - P * 8, P * 2, P * 2);
-    ctx.fillStyle = '#ffd166';
-    ctx.fillRect(sx - P * 11, leftY - P * (7 + wave), P, P * 2);
+    // Waving Race Marshal
+    const leftY = getPixelHeightAt(centerWx - 36 * U);
+    drawMiniPerson(ctx, sx - 36 * U, leftY, '#d95d39', '#8d5524', '#1c1512', 2 + wave * 2, 0);
 }
 
 export function drawPixelFinishArena(
@@ -56,73 +130,73 @@ export function drawPixelFinishArena(
     centerWx: number,
     sx: number,
     y: number,
-    P: number,
+    _P: number,
     nightFactor: number,
     getPixelHeightAt: GroundHeightLookup,
-    floatingTexts: FloatingTextItem[]
+    floatingTexts: FloatingTextItem[],
+    lighting?: LightingPostFx,
+    particles?: ParticleSystem
 ): void {
     const now = Date.now();
     const cheerStep = Math.floor(now / 200) % 2;
 
+    if (particles && sx > -120 && sx < 2000) {
+        particles.spawnFinishConfetti(centerWx, y);
+    }
+
+    // Checkered Finisher Carpet
     ctx.fillStyle = '#9e2a2b';
-    ctx.fillRect(sx - P * 18, y - 4, P * 36, P);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(sx - P * 2, y - 4, P * 4, P);
+    ctx.fillRect(sx - 48 * U, y - U, 96 * U, 2 * U);
+    for (let cx = -6; cx < 6; cx++) {
+        ctx.fillStyle = cx % 2 === 0 ? '#ffffff' : '#181c1a';
+        ctx.fillRect(sx + cx * 2 * U, y - U, 2 * U, 2 * U);
+    }
 
+    // Cheering Spectators (high-detail P=3)
     const spectators = [
-        { dx: -16, skin: '#3b2219', shirt: '#e09f3e', hair: '#181412' },
-        { dx: -13, skin: '#f2ccb0', shirt: '#3d6b8c', hair: '#d9a441' },
-        { dx: 12, skin: '#8d5524', shirt: '#8cb369', hair: '#3b2314' },
-        { dx: 15, skin: '#c68642', shirt: '#7a4b6e', hair: '#181412' }
+        { dx: -44, skin: '#3b2219', shirt: '#e09f3e', hair: '#181412' },
+        { dx: -35, skin: '#f2ccb0', shirt: '#3d6b8c', hair: '#d9a441' },
+        { dx: 33, skin: '#8d5524', shirt: '#8cb369', hair: '#3b2314' },
+        { dx: 42, skin: '#c68642', shirt: '#8c4b78', hair: '#181412' }
     ];
-
     spectators.forEach((sp, idx) => {
-        const spWx = centerWx + sp.dx * P;
-        const spSx = sx + sp.dx * P;
+        const spWx = centerWx + sp.dx * U;
+        const spSx = sx + sp.dx * U;
         const spY = getPixelHeightAt(spWx);
-        const jump = ((idx + cheerStep) % 2) * 4;
-
-        ctx.fillStyle = '#1e2923';
-        ctx.fillRect(spSx, spY - P * 2, P * 2, P * 2);
-        ctx.fillStyle = sp.shirt;
-        ctx.fillRect(spSx, spY - P * 6 - jump, P * 2, P * 4);
-        ctx.fillStyle = sp.skin;
-        ctx.fillRect(spSx, spY - P * 8 - jump, P * 2, P * 2);
-        ctx.fillStyle = sp.hair;
-        ctx.fillRect(spSx, spY - P * 9 - jump, P * 2, P);
-        ctx.fillStyle = sp.shirt;
-        ctx.fillRect(spSx - P, spY - P * (7 + ((idx + cheerStep) % 2)) - jump, P, P * 2);
-        ctx.fillRect(spSx + P * 2, spY - P * (7 + ((idx + cheerStep) % 2)) - jump, P, P * 2);
+        const phase = (idx + cheerStep) % 2;
+        drawMiniPerson(ctx, spSx, spY, sp.shirt, sp.skin, sp.hair, 3 + phase * 2, phase * 5);
     });
 
-    ctx.fillStyle = '#3d2b22';
-    ctx.fillRect(sx - P * 10, y - P * 24, P * 2, P * 24);
-    ctx.fillRect(sx + P * 9, y - P * 24, P * 2, P * 24);
-
+    // Grand Finisher Timber Gantry (~192px tall)
+    const gantryH = 62 * U;
+    fillOutlinedPixelRect(ctx, sx - 28 * U, y - gantryH, 6 * U, gantryH, '#5c3d28', '#17100c', U);
+    fillOutlinedPixelRect(ctx, sx + 22 * U, y - gantryH, 6 * U, gantryH, '#5c3d28', '#17100c', U);
     ctx.fillStyle = '#ffd166';
-    ctx.fillRect(sx - P * 10, y - P * 14, P * 2, P * 2);
-    ctx.fillRect(sx + P * 9, y - P * 14, P * 2, P * 2);
+    ctx.fillRect(sx - 28 * U, y - 36 * U, 6 * U, 4 * U);
+    ctx.fillRect(sx + 22 * U, y - 36 * U, 6 * U, 4 * U);
 
-    if (nightFactor > 0.1) {
-        ctx.fillStyle = `rgba(255, 209, 102, ${0.28 * nightFactor})`;
-        ctx.fillRect(sx - P * 16, y - P * 22, P * 34, P * 22);
+    // Finisher spotlights queued into LightingPostFx!
+    if (lighting && nightFactor > 0.08) {
+        lighting.queueLight(sx - 24 * U, y - 54 * U, 120, '255, 214, 110', nightFactor * 0.65);
+        lighting.queueLight(sx + 24 * U, y - 54 * U, 120, '255, 214, 110', nightFactor * 0.65);
     }
 
     const finishLabel = tr('★ ZIEL • FINISHER ★', '★ FINISH • FINISHER! ★');
     const finishTextW = PixelFont.measureText(finishLabel, { pixelSize: 3, bold: true }).width;
-    const bw = Math.max(P * 27, Math.ceil(finishTextW) + 52);
+    const bw = Math.max(76 * U, Math.ceil(finishTextW) + 52);
     const bx = sx - Math.floor(bw / 2);
-    const by = y - P * 29;
-    const bh = P * 9;
+    const by = y - 76 * U;
+    const bh = 22 * U;
 
+    // Fluttering red celebration flags
     ctx.fillStyle = '#e63946';
-    ctx.fillRect(bx + P, by - P * 4, P * 3 + cheerStep * P, P * 2);
-    ctx.fillRect(bx + bw - P * 4, by - P * 4, P * 3 + cheerStep * P, P * 2);
-    ctx.fillStyle = '#c2cfd6';
-    ctx.fillRect(bx + P, by - P * 4, 3, P * 4);
-    ctx.fillRect(bx + bw - P * 4, by - P * 4, 3, P * 4);
+    ctx.fillRect(bx + 3 * U, by - 10 * U, (10 + cheerStep * 3) * U, 6 * U);
+    ctx.fillRect(bx + bw - 14 * U, by - 10 * U, (10 + cheerStep * 3) * U, 6 * U);
+    ctx.fillStyle = '#d4dee3';
+    ctx.fillRect(bx + 2 * U, by - 11 * U, U, 11 * U);
+    ctx.fillRect(bx + bw - 3 * U, by - 11 * U, U, 11 * U);
 
-    ctx.fillStyle = '#090d0b';
+    ctx.fillStyle = '#090e0c';
     ctx.fillRect(bx, by, bw, bh);
     ctx.fillStyle = '#ffd166';
     ctx.fillRect(bx, by, bw, 5);
@@ -139,8 +213,8 @@ export function drawPixelFinishArena(
 
     floatingTexts.push({
         x: sx,
-        y: y - P * 11,
-        text: tr('🎉 JAWOLL! ZIEH DURCH INS ZIEL!', '🎉 PUSH THROUGH TO THE FINISH!'),
+        y: y - 34 * U,
+        text: tr('🎉 ZIELGERADE! ZIEH DURCH!', '🎉 FINISH STRAIGHT!'),
         color: '#ffd166'
     });
 }
@@ -152,207 +226,210 @@ export function drawBustlingVP(
     y: number,
     km: number,
     vpNum: number,
-    P: number,
+    _P: number,
     nightFactor: number,
     getPixelHeightAt: GroundHeightLookup,
-    floatingTexts: FloatingTextItem[]
+    floatingTexts: FloatingTextItem[],
+    lighting?: LightingPostFx
 ): void {
     const now = Date.now();
     const animStep = Math.floor(now / 260) % 2;
 
-    const leftBenchWx = centerWx - P * 24;
-    const leftBenchSx = sx - P * 24;
+    // Left Rest Bench + Hiking Poles + Resting Hikers + Hut Dog!
+    const leftBenchWx = centerWx - 66 * U;
+    const leftBenchSx = sx - 66 * U;
     const leftY = getPixelHeightAt(leftBenchWx);
 
-    ctx.fillStyle = '#b0bec5';
-    ctx.fillRect(leftBenchSx - P * 5, leftY - P * 6, 3, P * 6);
-    ctx.fillRect(leftBenchSx - P * 4, leftY - P * 6, 3, P * 6);
-    ctx.fillStyle = '#8c4227';
-    ctx.fillRect(leftBenchSx - P * 3, leftY - P * 3, P * 2, P * 3);
+    // Resting trekking poles leaning beside pack
+    ctx.fillStyle = '#b4c4cc';
+    ctx.fillRect(leftBenchSx - 12 * U, leftY - 16 * U, U, 16 * U);
+    ctx.fillRect(leftBenchSx - 9 * U, leftY - 16 * U, U, 16 * U);
+    fillOutlinedPixelRect(ctx, leftBenchSx - 8 * U, leftY - 9 * U, 5 * U, 8 * U, '#9e472c', '#1c1410', U);
 
-    ctx.fillStyle = '#4a3525';
-    ctx.fillRect(leftBenchSx, leftY - P * 2, P * 11, P);
-    ctx.fillRect(leftBenchSx + P, leftY - P, P, P);
-    ctx.fillRect(leftBenchSx + P * 9, leftY - P, P, P);
+    // Timber rest bench
+    fillOutlinedPixelRect(ctx, leftBenchSx, leftY - 6 * U, 30 * U, 2 * U, '#6e4a30', '#1f140d', U);
+    ctx.fillStyle = '#472e1d';
+    ctx.fillRect(leftBenchSx + 3 * U, leftY - 4 * U, 2 * U, 4 * U);
+    ctx.fillRect(leftBenchSx + 25 * U, leftY - 4 * U, 2 * U, 4 * U);
 
-    ctx.fillStyle = '#3d6b8c';
-    ctx.fillRect(leftBenchSx + P * 2, leftY - P * 6, P * 2, P * 4);
-    ctx.fillStyle = '#5c3828';
-    ctx.fillRect(leftBenchSx + P * 2, leftY - P * 8, P * 2, P * 2);
-    ctx.fillStyle = '#1a1412';
-    ctx.fillRect(leftBenchSx + P * 2, leftY - P * 9, P * 2, P);
-    ctx.fillStyle = '#e09f3e';
-    ctx.fillRect(leftBenchSx + P * 4, leftY - P * 6 - animStep * 2, P, P);
+    drawMiniPerson(ctx, leftBenchSx + 6 * U, leftY - 3 * U, '#3d6b8c', '#5c3828', '#1a1412', animStep, 0);
+    drawMiniPerson(ctx, leftBenchSx + 19 * U, leftY - 3 * U, '#7a4b6e', '#c68642', '#2b1b12', 1 - animStep, 0);
 
-    ctx.fillStyle = '#7a4b6e';
-    ctx.fillRect(leftBenchSx + P * 7, leftY - P * 5, P * 2, P * 3);
-    ctx.fillStyle = '#c68642';
-    ctx.fillRect(leftBenchSx + P * 8, leftY - P * 7 + animStep * 2, P * 2, P * 2);
-    ctx.fillStyle = '#2b1b12';
-    ctx.fillRect(leftBenchSx + P * 7, leftY - P * 7, P, P * 2);
-
-    ctx.fillStyle = '#1f4e70';
-    ctx.fillRect(sx - P * 13, y - P * 4, P * 3, P * 4);
-    ctx.fillStyle = '#4da6ff';
-    ctx.fillRect(sx - P * 13, y - P * 6, P * 2, P * 2);
-
-    ctx.fillStyle = '#4a3525';
-    ctx.fillRect(sx - P * 10, y - P * 18, P * 2, P * 18);
-    ctx.fillRect(sx + P * 9, y - P * 18, P * 2, P * 18);
-
-    const bx = sx - P * 12;
-    const by = y - P * 22;
-    const bw = P * 24;
-    const bh = P * 12;
-
-    ctx.fillStyle = '#1c1510';
-    ctx.fillRect(bx, by, bw, bh);
-    ctx.fillStyle = '#070b09';
-    ctx.fillRect(bx + P * 2, by + P * 5, P * 20, P * 6);
-
-    for (let wx = bx + P; wx < bx + bw - P * 2; wx += P * 3) {
-        ctx.fillStyle = (wx % 2 === 0) ? '#e09f3e' : '#8cb369';
-        ctx.fillRect(wx, by + P * 4, P * 2, P);
-    }
-
-    ctx.fillStyle = '#ffd166';
-    ctx.fillRect(sx - P * 8, y - P * 11, P, P * 2);
-    ctx.fillRect(sx + P * 8, y - P * 11, P, P * 2);
-    if (nightFactor > 0.15) {
-        ctx.fillStyle = `rgba(255, 215, 110, ${0.22 * nightFactor})`;
-        ctx.fillRect(sx - P * 14, y - P * 16, P * 28, P * 16);
-    }
-
-    const helperX = sx - P * 2 + animStep * 4;
-    ctx.fillStyle = '#d94136';
-    ctx.fillRect(helperX, y - P * 7, P * 2, P * 4);
-    ctx.fillStyle = '#8d5524';
-    ctx.fillRect(helperX, y - P * 9, P * 2, P * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(helperX, y - P * 10, P * 2, P);
-
-    ctx.fillStyle = '#5c4028';
-    ctx.fillRect(sx - P * 9, y - P * 3, P * 19, P * 3);
-
-    ctx.fillStyle = '#d67438';
-    ctx.fillRect(sx - P * 5, y - P * 6, P * 3, P * 3);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-    ctx.fillRect(sx - P * 4, y - P * 8 - animStep * P, P, P);
-    ctx.fillStyle = '#ffd166';
-    ctx.fillRect(sx + P * 2, y - P * 4, P * 3, P);
-
-    const medWx = centerWx + P * 18;
-    const medSx = sx + P * 18;
-    const medY = getPixelHeightAt(medWx);
-
-    ctx.fillStyle = '#cbd9de';
-    ctx.fillRect(medSx - P * 5, medY - P * 12, P * 10, P * 4);
-    ctx.fillStyle = '#2b343b';
-    ctx.fillRect(medSx - P * 4, medY - P * 8, P * 8, P * 8);
-    ctx.fillStyle = '#e65c4f';
-    ctx.fillRect(medSx - P, medY - P * 11, P * 2, P * 2);
-
-    const stretchBob = animStep * 3;
-    ctx.fillStyle = '#3b7a57';
-    ctx.fillRect(medSx + P * 6, medY - P * 6 + stretchBob, P * 2, P * 4);
-    ctx.fillStyle = '#3b2219';
-    ctx.fillRect(medSx + P * 6, medY - P * 8 + stretchBob, P * 2, P * 2);
-    ctx.fillStyle = '#293830';
-    ctx.fillRect(medSx + P * 6, medY - P * 2, P, P * 2);
-    ctx.fillRect(medSx + P * 8, medY - P * 2, P, P * 2);
-
-    const walkOffset1 = Math.round(Math.sin(now / 650) * P * 4);
-    const w1X = sx - P * 2 + walkOffset1;
-    const w1Leg = Math.round(Math.sin(now / 140) * 4);
-    ctx.fillStyle = '#1e2923';
-    ctx.fillRect(w1X - w1Leg, y - P * 2, 5, P * 2);
-    ctx.fillRect(w1X + w1Leg, y - P * 2, 5, P * 2);
-    ctx.fillStyle = '#c85a32';
-    ctx.fillRect(w1X - 4, y - P * 6, P * 2, P * 4);
-    ctx.fillStyle = '#f2ccb0';
-    ctx.fillRect(w1X - 4, y - P * 8, P * 2, P * 2);
-
-    const walkOffset2 = Math.round(Math.cos(now / 520) * P * 3);
-    const w2X = sx + P * 10 + walkOffset2;
-    const w2Y = getPixelHeightAt(centerWx + P * 10 + walkOffset2);
-    ctx.fillStyle = '#b8862d';
-    ctx.fillRect(w2X, w2Y - P * 6, P * 2, P * 4);
-    ctx.fillStyle = '#5c3828';
-    ctx.fillRect(w2X, w2Y - P * 8, P * 2, P * 2);
-    ctx.fillStyle = '#7a4b6e';
-    ctx.fillRect(w2X - 3, w2Y - P * 9, P * 2 + 4, P);
-    ctx.fillStyle = '#1e2923';
-    ctx.fillRect(w2X, w2Y - P * 2, P * 2, P * 2);
-
-    const vpChatter = [
-        tr('🍲 HEISSE BRÜHE!', '🍲 HOT BROTH!'),
-        tr('🩹 FÜSSE TAPEN!', '🩹 TAPE FEET!'),
-        tr('💧 FLASCHEN FÜLLEN!', '💧 FILL BOTTLES!'),
-        tr('🔥 STARKE STIMMUNG!', '🔥 GREAT VIBES!')
-    ];
-    const chatIdx = Math.floor(now / 2400) % vpChatter.length;
-    floatingTexts.push({
-        x: sx,
-        y: y - P * 13,
-        text: vpChatter[chatIdx],
-        color: '#a3d977'
-    });
-
-    // Friendly hut dog wagging tail beside the bench
-    const tailWag = animStep === 0 ? -P : 0;
-    const dogX = leftBenchSx + P * 12;
+    // Adorable P=3 Alpine Hut Dog wagging tail + red bandana!
+    const dogX = leftBenchSx + 34 * U;
     const dogY = leftY;
-    ctx.fillStyle = '#a86b38';
-    ctx.fillRect(dogX, dogY - P * 2, P * 3, P);
-    ctx.fillRect(dogX, dogY - P, P, P);
-    ctx.fillRect(dogX + P * 2, dogY - P, P, P);
-    ctx.fillStyle = '#d49a5a';
-    ctx.fillRect(dogX + P * 2, dogY - P * 3, P * 2, P * 2);
-    ctx.fillStyle = '#5c3824';
-    ctx.fillRect(dogX - P, dogY - P * 2 + tailWag, P, P);
-    ctx.fillRect(dogX + P * 2, dogY - P * 3, P, P);
+    const tailUp = animStep === 0 ? -U : 0;
+    ctx.fillStyle = 'rgba(7,12,9,0.34)';
+    ctx.fillRect(dogX - U, dogY - U, 11 * U, 2 * U);
+    // Legs
+    ctx.fillStyle = '#6e4220';
+    ctx.fillRect(dogX, dogY - 4 * U, 2 * U, 4 * U);
+    ctx.fillRect(dogX + 6 * U, dogY - 4 * U, 2 * U, 4 * U);
+    // Body
+    fillOutlinedPixelRect(ctx, dogX, dogY - 8 * U, 8 * U, 4 * U, '#b5723c', '#1f130a', U);
+    // Red hiking bandana
+    ctx.fillStyle = '#d93829';
+    ctx.fillRect(dogX + 6 * U, dogY - 8 * U, 2 * U, 3 * U);
+    // Head + floppy ear + snout
+    fillOutlinedPixelRect(ctx, dogX + 7 * U, dogY - 12 * U, 4 * U, 4 * U, '#d99e5b', '#1f130a', U);
+    ctx.fillStyle = '#4f2f17';
+    ctx.fillRect(dogX + 6 * U, dogY - 11 * U, 2 * U, 3 * U);
+    ctx.fillStyle = '#181412';
+    ctx.fillRect(dogX + 10 * U, dogY - 10 * U, U, U);
+    // Wagging tail
+    ctx.fillStyle = '#6e4220';
+    ctx.fillRect(dogX - 3 * U, dogY - 9 * U + tailUp, 3 * U, 2 * U);
 
-    const label = tr(`VP ${vpNum} (${km} KM)`, `AID ${vpNum} (${km} KM)`);
-    const labelW = Math.max(P * 20, Math.ceil(PixelFont.measureText(label, { pixelSize: 2, bold: true }).width) + 32);
-    const labelX = sx - Math.floor(labelW / 2);
-    ctx.fillStyle = '#090d0b';
-    ctx.fillRect(labelX, by - P * 5, labelW, P * 5);
+    // Blue Water Dispenser Jugs beside Pavilion
+    fillOutlinedPixelRect(ctx, sx - 36 * U, y - 12 * U, 8 * U, 11 * U, '#2a6f9c', '#102433', U);
+    ctx.fillStyle = '#7cd1ff';
+    ctx.fillRect(sx - 35 * U, y - 10 * U, 3 * U, 7 * U);
+
+    // Main Aid Station Timber Pavilion (~150px tall)
+    const pavW = 66 * U;
+    const pavH = 44 * U;
+    const px0 = sx - Math.floor(pavW / 2);
+    const pyTop = y - pavH;
+
+    // Shaded dark interior backcloth
+    ctx.fillStyle = '#141a17';
+    ctx.fillRect(px0 + 4 * U, pyTop + 4 * U, pavW - 8 * U, pavH - 4 * U);
+
+    // Timber posts
+    fillOutlinedPixelRect(ctx, px0 + 2 * U, pyTop, 4 * U, pavH, '#5c3e28', '#1a110b', U);
+    fillOutlinedPixelRect(ctx, px0 + pavW - 6 * U, pyTop, 4 * U, pavH, '#5c3e28', '#1a110b', U);
+
+    // Pitched Shingle Canopy Roof
+    drawGabledPixelRoof(ctx, px0 - 4 * U, pyTop + 2 * U, 74, 15, U, '#7a3326', '#9e4736', '#542017');
+
+    // Festive checkered bunting under eaves
+    for (let bx = px0 + 4 * U; bx < px0 + pavW - 6 * U; bx += 6 * U) {
+        ctx.fillStyle = ((bx / U) % 12 === 0) ? '#ffd166' : '#8cb369';
+        ctx.fillRect(bx, pyTop + 2 * U, 4 * U, 3 * U);
+    }
+
+    // Hanging Warm Lanterns + LightingPostFx Glow!
+    const l1x = sx - 20 * U;
+    const l2x = sx + 20 * U;
+    const ly = pyTop + 9 * U;
+    for (const lx of [l1x, l2x]) {
+        ctx.fillStyle = '#1c1814';
+        ctx.fillRect(lx, pyTop + 2 * U, U, 6 * U);
+        ctx.fillStyle = '#ffdf78';
+        ctx.fillRect(lx - U, ly, 3 * U, 4 * U);
+        if (lighting) {
+            lighting.queueLight(lx, ly + 4, 86, '255, 210, 112', 0.25 + nightFactor * 0.55);
+        }
+    }
+
+    // Friendly Volunteer behind Table
+    const helperX = sx - 4 * U + animStep * 4;
+    drawMiniPerson(ctx, helperX, y - 4 * U, '#d94136', '#8d5524', '#ffffff', animStep, 0);
+
+    // Stocked Aid Station Wooden Table + Steaming Broth Cauldron + Banana/Fruit Bowl
+    fillOutlinedPixelRect(ctx, sx - 25 * U, y - 10 * U, 50 * U, 9 * U, '#6e4a2e', '#1c120b', U);
+    ctx.fillStyle = '#f2e8cf';
+    ctx.fillRect(sx - 25 * U, y - 10 * U, 50 * U, 2 * U);
+    // Broth pot + animated steam puffs
+    fillOutlinedPixelRect(ctx, sx - 16 * U, y - 17 * U, 8 * U, 7 * U, '#d67438', '#1c120b', U);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.fillRect(sx - 13 * U, y - 21 * U - animStep * 4, 2 * U, 2 * U);
+    ctx.fillRect(sx - 10 * U, y - 24 * U + animStep * 3, 2 * U, 2 * U);
+    // Paper water cups & bananas
+    ctx.fillStyle = '#7cd1ff';
+    ctx.fillRect(sx + 4 * U, y - 14 * U, 3 * U, 4 * U);
+    ctx.fillRect(sx + 9 * U, y - 14 * U, 3 * U, 4 * U);
     ctx.fillStyle = '#ffd166';
-    ctx.fillRect(labelX, by - P * 5, labelW, 4);
+    ctx.fillRect(sx + 15 * U, y - 13 * U, 6 * U, 3 * U);
 
-    PixelFont.drawText(ctx, label, sx, by - P * 5 + Math.floor((P * 5 - 20) / 2) + 2, {
+    // First-Aid Medical Tent right of Pavilion
+    const medWx = centerWx + 52 * U;
+    const medSx = sx + 52 * U;
+    const medY = getPixelHeightAt(medWx);
+    fillOutlinedPixelRect(ctx, medSx - 12 * U, medY - 22 * U, 24 * U, 22 * U, '#2d3740', '#12161a', U);
+    drawGabledPixelRoof(ctx, medSx - 15 * U, medY - 21 * U, 30, 10, U, '#d6e2e8', '#f0f6f8', '#9eb0ba');
+    ctx.fillStyle = '#e64545';
+    ctx.fillRect(medSx - 2 * U, medY - 28 * U, 4 * U, 6 * U);
+    ctx.fillRect(medSx - 4 * U, medY - 26 * U, 8 * U, 2 * U);
+
+    // Stretching runner outside medic tent
+    drawMiniPerson(ctx, medSx + 18 * U, medY, '#3b7a57', '#3b2219', '#181412', animStep * 2, 0);
+
+    // VP Sign Plaque atop Roof
+    const label = tr(`VP ${vpNum} (${km} KM)`, `AID ${vpNum} (${km} KM)`);
+    const labelW = Math.max(52 * U, Math.ceil(PixelFont.measureText(label, { pixelSize: 2, bold: true }).width) + 32);
+    const labelX = sx - Math.floor(labelW / 2);
+    const signY = pyTop - 27 * U;
+    ctx.fillStyle = '#090e0c';
+    ctx.fillRect(labelX, signY, labelW, 13 * U);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(labelX, signY, labelW, 4);
+    ctx.fillRect(labelX, signY + 13 * U - 3, labelW, 3);
+
+    PixelFont.drawText(ctx, label, sx, signY + Math.floor((13 * U - 20) / 2) + 1, {
         pixelSize: 2,
         bold: true,
         color: '#ffd166',
         align: 'center'
     });
+
+    const vpChatter = [
+        tr('🍲 HEISSE BRÜHE!', '🍲 HOT BROTH!'),
+        tr('🩹 FÜSSE TAPEN!', '🩹 TAPE FEET!'),
+        tr('💧 FLASCHEN VOLL!', '💧 REFILL HERE!'),
+        tr('🔥 WEITER SO!', '🔥 KEEP GOING!')
+    ];
+    const chatIdx = Math.floor(now / 2600) % vpChatter.length;
+    floatingTexts.push({
+        x: sx,
+        y: pyTop - 4 * U,
+        text: vpChatter[chatIdx],
+        color: '#a3d977'
+    });
 }
 
-export function drawStandardKmSign(ctx: CanvasRenderingContext2D, sx: number, y: number, km: number, P: number): void {
-    ctx.fillStyle = '#291d17';
-    ctx.fillRect(sx - P, y - P * 10, P * 2, P * 10);
+/**
+ * Iconic German/Alpine yellow wooden Wanderweg fingerpost sign every 5 km!
+ */
+export function drawStandardKmSign(ctx: CanvasRenderingContext2D, sx: number, y: number, km: number, _P: number): void {
+    // Timber post
+    fillOutlinedPixelRect(ctx, sx - 2 * U, y - 34 * U, 4 * U, 34 * U, '#5c3f2b', '#1a110b', U);
+    ctx.fillStyle = '#7d593e';
+    ctx.fillRect(sx - U, y - 33 * U, U, 32 * U);
+    // Red-white-red hiking blaze band on post
+    ctx.fillStyle = '#d93829';
+    ctx.fillRect(sx - 2 * U, y - 16 * U, 4 * U, U);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(sx - 2 * U, y - 15 * U, 4 * U, U);
+    ctx.fillStyle = '#d93829';
+    ctx.fillRect(sx - 2 * U, y - 14 * U, 4 * U, U);
 
+    // Classic yellow arrow fingerpost board pointing right
     const label = `${km} KM`;
-    const bw = Math.max(P * 12, Math.ceil(PixelFont.measureText(label, { pixelSize: 2, bold: true }).width) + 28);
-    const bx = sx - Math.floor(bw / 2);
-    const by = y - P * 16;
-    const bh = P * 6;
+    const bw = Math.max(32 * U, Math.ceil(PixelFont.measureText(label, { pixelSize: 2, bold: true }).width) + 34);
+    const bx = sx - Math.floor(bw * 0.42);
+    const by = y - 34 * U;
+    const bh = 12 * U;
 
-    ctx.fillStyle = '#090d0b';
-    ctx.fillRect(bx + P, by + P, bw, bh);
-    ctx.fillStyle = '#14110e';
+    // Dark outline + yellow sign + pointed tip
+    ctx.fillStyle = '#14120e';
+    ctx.fillRect(bx - U, by - U, bw + 2 * U, bh + 2 * U);
+    ctx.fillRect(bx + bw + U, by + U, 2 * U, bh - 2 * U);
+    ctx.fillRect(bx + bw + 3 * U, by + 3 * U, 2 * U, bh - 6 * U);
+
+    ctx.fillStyle = '#ebc246';
     ctx.fillRect(bx, by, bw, bh);
+    ctx.fillRect(bx + bw, by + 2 * U, 2 * U, bh - 4 * U);
+    ctx.fillRect(bx + bw + 2 * U, by + 4 * U, U, bh - 8 * U);
+    // Top highlight rim
+    ctx.fillStyle = '#ffe27a';
+    ctx.fillRect(bx, by, bw, U);
 
-    ctx.fillStyle = '#ffd166';
-    ctx.fillRect(bx, by, bw, 3);
-    ctx.fillRect(bx, by + bh - 3, bw, 3);
-    ctx.fillRect(bx, by, 3, bh);
-    ctx.fillRect(bx + bw - 3, by, 3, bh);
-
-    PixelFont.drawText(ctx, label, sx, by + Math.floor((bh - 20) / 2) + 2, {
+    PixelFont.drawText(ctx, label, bx + Math.floor(bw / 2), by + Math.floor((bh - 20) / 2) + 1, {
         pixelSize: 2,
         bold: true,
-        color: '#ffffff',
+        color: '#171410',
+        shadowColor: null,
         align: 'center'
     });
 }
@@ -361,37 +438,51 @@ export function drawSpringFountain(
     ctx: CanvasRenderingContext2D,
     sx: number,
     y: number,
-    P: number,
+    _P: number,
     absDist: number,
     collected: boolean,
     pendingCards: ForegroundCardData[]
 ): void {
-    ctx.fillStyle = '#4a3525';
-    ctx.fillRect(sx - P * 4, y - P * 3, P * 8, P * 3);
-    ctx.fillStyle = '#225d6e';
-    ctx.fillRect(sx - P * 3, y - P * 3, P * 6, P);
+    const anim = Math.floor(Date.now() / 160) % 2;
 
-    ctx.fillStyle = '#5c4028';
-    ctx.fillRect(sx - P * 4, y - P * 9, P * 2, P * 9);
-    ctx.fillStyle = '#3d271d';
-    ctx.fillRect(sx - P * 6, y - P * 10, P * 7, P * 2);
+    // Mossy stone base
+    fillOutlinedPixelRect(ctx, sx - 13 * U, y - 3 * U, 26 * U, 3 * U, '#54636e', '#1a2026', U);
 
-    ctx.fillStyle = '#8fa6b8';
-    ctx.fillRect(sx - P * 2, y - P * 6, P * 2, P);
+    // Carved wooden Brunnen trough filled with clear alpine water
+    fillOutlinedPixelRect(ctx, sx - 11 * U, y - 10 * U, 22 * U, 7 * U, '#63432c', '#1c120b', U);
+    ctx.fillStyle = '#25708a';
+    ctx.fillRect(sx - 9 * U, y - 9 * U, 18 * U, 2 * U);
+    ctx.fillStyle = '#8ee0ff';
+    ctx.fillRect(sx - (7 - anim * 2) * U, y - 9 * U, 6 * U, U);
 
-    ctx.fillStyle = '#7cd1ff';
-    ctx.fillRect(sx - P, y - P * 5, P, P * 3);
+    // Roofed wooden post + iron spout
+    fillOutlinedPixelRect(ctx, sx - 12 * U, y - 26 * U, 5 * U, 24 * U, '#5c3c26', '#1c120b', U);
+    drawGabledPixelRoof(ctx, sx - 16 * U, y - 25 * U, 16, 6, U, '#473020', '#63432d', '#2e1e14');
+
+    ctx.fillStyle = '#7e919e';
+    ctx.fillRect(sx - 7 * U, y - 18 * U, 6 * U, 2 * U);
+
+    // Flowing sparkling water stream + foam splash
+    ctx.fillStyle = '#68c8f5';
+    ctx.fillRect(sx - 2 * U, y - 16 * U, 2 * U, 8 * U);
+    ctx.fillStyle = '#e0f8ff';
+    ctx.fillRect(sx - 2 * U, y - 15 * U + anim * 2 * U, U, 3 * U);
+    ctx.fillRect(sx - 3 * U, y - 10 * U, 4 * U, U);
+
+    if (!collected) {
+        drawSparkleGlint(ctx, sx + 4 * U, y - 14 * U, '#a6ecff');
+    }
 
     if (absDist < 190) {
         pendingCards.push({
             anchorX: sx,
-            anchorY: y - P * 11,
+            anchorY: y - 33 * U,
             distToPlayer: absDist,
             iconType: 'SPRING',
             borderCol: collected ? '#8cb369' : '#7cd1ff',
-            line1Text: collected ? tr('✓ BERGQUELLE GENUTZT!', '✓ SPRING REFRESHED!') : tr('[LEERTASTE] BERGQUELLE', '[SPACE] MOUNTAIN SPRING'),
+            line1Text: collected ? tr('✓ BERGQUELLE GENUTZT', '✓ SPRING REFRESHED') : tr('[SPACE] BERGQUELLE', '[SPACE] MOUNTAIN SPRING'),
             line1Col: '#ffffff',
-            line2Text: tr('+5% KRAFT • +1 WASSER • +10 TP', '+5% STAMINA • +1 WATER • +10 TP'),
+            line2Text: tr('+5% KRAFT · +1 WASSER · +10 TP', '+5% STAMINA · +1 WATER · +10 TP'),
             line2Col: collected ? '#a3d977' : '#7cd1ff'
         });
     }
@@ -401,34 +492,51 @@ export function drawSummitVista(
     ctx: CanvasRenderingContext2D,
     sx: number,
     y: number,
-    P: number,
+    _P: number,
     absDist: number,
     collected: boolean,
     pendingCards: ForegroundCardData[]
 ): void {
-    ctx.fillStyle = '#4a3525';
-    ctx.fillRect(sx - P * 9, y - P * 2, P * 4, P);
-    ctx.fillRect(sx - P * 9, y - P, P, P);
-    ctx.fillRect(sx - P * 6, y - P, P, P);
+    // Cozy wooden panorama bench to the left
+    fillOutlinedPixelRect(ctx, sx - 25 * U, y - 6 * U, 12 * U, 2 * U, '#734d32', '#1c120b', U);
+    ctx.fillStyle = '#472e1d';
+    ctx.fillRect(sx - 24 * U, y - 4 * U, 2 * U, 4 * U);
+    ctx.fillRect(sx - 16 * U, y - 4 * U, 2 * U, 4 * U);
 
-    ctx.fillStyle = '#34444f';
-    ctx.fillRect(sx - P * 3, y - P * 3, P * 6, P * 3);
-    ctx.fillStyle = '#5c4028';
-    ctx.fillRect(sx - P, y - P * 14, P * 2, P * 11);
-    ctx.fillRect(sx - P * 4, y - P * 11, P * 8, P * 2);
+    // Stacked Alpine Stone Plinth
+    drawPixelEllipse(ctx, sx, y - 4 * U, 9, 4, U, '#202a33');
+    drawPixelEllipse(ctx, sx, y - 4 * U, 8, 3, U, '#546673');
+    ctx.fillStyle = '#7e93a3';
+    ctx.fillRect(sx - 5 * U, y - 6 * U, 7 * U, 2 * U);
+
+    // Towering Wooden Gipfelkreuz (~114px tall)
+    fillOutlinedPixelRect(ctx, sx - 2 * U, y - 38 * U, 4 * U, 32 * U, '#69462c', '#1a110b', U);
+    fillOutlinedPixelRect(ctx, sx - 11 * U, y - 31 * U, 22 * U, 4 * U, '#69462c', '#1a110b', U);
+    // Sunlit timber highlight
+    ctx.fillStyle = '#8c603e';
+    ctx.fillRect(sx - U, y - 37 * U, U, 30 * U);
+    ctx.fillRect(sx - 10 * U, y - 31 * U, 20 * U, U);
+    // Golden sunburst hub & summit book box
     ctx.fillStyle = '#ffd166';
-    ctx.fillRect(sx - P, y - P * 11, P * 2, P * 2);
+    ctx.fillRect(sx - 3 * U, y - 32 * U, 6 * U, 6 * U);
+    ctx.fillStyle = '#fff3b0';
+    ctx.fillRect(sx - U, y - 30 * U, 2 * U, 2 * U);
+    fillOutlinedPixelRect(ctx, sx + 2 * U, y - 16 * U, 4 * U, 5 * U, '#8fa2b0', '#1c242b', U);
+
+    if (!collected) {
+        drawSparkleGlint(ctx, sx, y - 41 * U, '#ffe580');
+    }
 
     if (absDist < 190) {
         pendingCards.push({
             anchorX: sx,
-            anchorY: y - P * 15,
+            anchorY: y - 43 * U,
             distToPlayer: absDist,
             iconType: 'SUMMIT',
             borderCol: '#ffd166',
-            line1Text: collected ? tr('★ GIPFEL-FLOW AKTIV!', '★ SUMMIT FLOW ACTIVE!') : tr('[LEERTASTE] GIPFELKREUZ', '[SPACE] SUMMIT CROSS'),
+            line1Text: collected ? tr('★ GIPFEL-FLOW AKTIV', '★ SUMMIT FLOW ACTIVE') : tr('[SPACE] GIPFELKREUZ', '[SPACE] SUMMIT CROSS'),
             line1Col: '#ffd166',
-            line2Text: tr('+4% KRAFT • 600M FLOW • +10 TP', '+4% STAMINA • 600M FLOW • +10 TP'),
+            line2Text: tr('+4% KRAFT · 600M FLOW · +10 TP', '+4% STAMINA · 600M FLOW · +10 TP'),
             line2Col: '#a3d977'
         });
     }
@@ -438,48 +546,74 @@ export function drawMountainLake(
     ctx: CanvasRenderingContext2D,
     sx: number,
     y: number,
-    P: number,
+    _P: number,
     absDist: number,
     collected: boolean,
     pendingCards: ForegroundCardData[]
 ): void {
-    const anim = Math.floor(Date.now() / 350) % 3;
-    const lakeW = P * 32;
-    const startX = sx - P * 16;
+    const anim = Math.floor(Date.now() / 320) % 4;
+    const lakeW = 92 * U;
+    const startX = sx - Math.floor(lakeW / 2);
 
-    ctx.fillStyle = '#2d4f38';
-    for (let rx = startX + P * 2; rx < startX + lakeW - P * 2; rx += P * 3) {
-        const reedH = (3 + (rx % 3)) * P;
-        ctx.fillRect(rx, y - reedH, P, reedH);
+    // Swaying shoreline reeds & cattails behind the lake
+    for (let rx = startX + 4 * U; rx < startX + lakeW - 4 * U; rx += 7 * U) {
+        const reedH = (8 + (Math.abs(rx) % 5)) * U;
+        ctx.fillStyle = '#295236';
+        ctx.fillRect(rx, y - reedH, U, reedH);
+        ctx.fillStyle = '#3f7349';
+        ctx.fillRect(rx + U, y - reedH + 2 * U, U, reedH - 2 * U);
+        if (Math.abs(rx) % 3 === 0) {
+            ctx.fillStyle = '#5c3621';
+            ctx.fillRect(rx, y - reedH - U, 2 * U, 3 * U);
+        }
     }
 
-    ctx.fillStyle = '#153c4d';
-    ctx.fillRect(startX, y, lakeW, P * 6);
-    ctx.fillStyle = '#225d6e';
-    ctx.fillRect(startX + P * 2, y + P, lakeW - P * 4, P * 4);
-
-    ctx.fillStyle = '#7cd1e6';
-    for (let wx = startX + P * (3 + anim); wx < startX + lakeW - P * 4; wx += P * 6) {
-        ctx.fillRect(wx, y + P * 2, P * 3, P);
+    // Deep Alpine Lake Basin + Shimmering Sky/Pine Water Reflections!
+    ctx.fillStyle = '#12384a';
+    ctx.fillRect(startX, y, lakeW, 18 * U);
+    ctx.fillStyle = '#1d5b73';
+    ctx.fillRect(startX + 4 * U, y + 2 * U, lakeW - 8 * U, 13 * U);
+    // Reflected pine silhouettes & soft sky bands shimmering across the surface
+    ctx.fillStyle = '#15434f';
+    ctx.fillRect(startX + 10 * U, y + 4 * U, 18 * U, 6 * U);
+    ctx.fillRect(startX + lakeW - 32 * U, y + 4 * U, 20 * U, 6 * U);
+    ctx.fillStyle = '#5fb8d9';
+    for (let wx = startX + (6 + anim * 3) * U; wx < startX + lakeW - 10 * U; wx += 14 * U) {
+        ctx.fillRect(wx, y + 4 * U, 8 * U, U);
+        ctx.fillRect(wx + 4 * U, y + 9 * U, 6 * U, U);
+    }
+    ctx.fillStyle = '#ccf2ff';
+    for (let wx = startX + (10 + anim * 2) * U; wx < startX + lakeW - 14 * U; wx += 22 * U) {
+        ctx.fillRect(wx, y + 6 * U, 4 * U, U);
     }
 
-    ctx.fillStyle = '#4a3525';
-    ctx.fillRect(startX - P * 2, y - P, lakeW + P * 4, P * 2);
-    ctx.fillStyle = '#291d17';
-    for (let px = startX; px <= startX + lakeW; px += P * 6) {
-        ctx.fillRect(px, y - P * 4, P, P * 6);
+    // Weathered Wooden Boardwalk Pier over the water
+    fillOutlinedPixelRect(ctx, startX - 4 * U, y - 2 * U, lakeW + 8 * U, 4 * U, '#6e4c32', '#1c120b', U);
+    ctx.fillStyle = '#8c6343';
+    for (let px = startX; px < startX + lakeW; px += 6 * U) {
+        ctx.fillRect(px, y - 2 * U, 4 * U, U);
+    }
+    for (let px = startX; px <= startX + lakeW; px += 16 * U) {
+        fillOutlinedPixelRect(ctx, px, y - 11 * U, 2 * U, 15 * U, '#4f3522', '#170f09', U);
+    }
+    // Rope handrail connecting posts
+    ctx.fillStyle = '#bda073';
+    ctx.fillRect(startX, y - 9 * U, lakeW + 2 * U, U);
+
+    if (!collected) {
+        drawSparkleGlint(ctx, sx, y - 14 * U, '#9ce8ff');
     }
 
     if (absDist < 190) {
         pendingCards.push({
             anchorX: sx,
-            anchorY: y - P * 8,
+            anchorY: y - 20 * U,
             distToPlayer: absDist,
             iconType: 'LAKE',
             borderCol: collected ? '#8cb369' : '#7cd1ff',
-            line1Text: collected ? tr('★ SEE-FRISCHE AKTIV!', '★ LAKE BREEZE ACTIVE!') : tr('[LEERTASTE] BERGSEE-RAST', '[SPACE] ALPINE LAKE'),
+            line1Text: collected ? tr('★ SEE-FRISCHE AKTIV', '★ LAKE BREEZE ACTIVE') : tr('[SPACE] BERGSEE-RAST', '[SPACE] ALPINE LAKE'),
             line1Col: '#ffffff',
-            line2Text: tr('+4% KRAFT • 500M FLOW • +10 TP', '+4% STAMINA • 500M FLOW • +10 TP'),
+            line2Text: tr('+4% KRAFT · 500M FLOW · +10 TP', '+4% STAMINA · 500M FLOW · +10 TP'),
             line2Col: collected ? '#a3d977' : '#7cd1ff'
         });
     }
@@ -489,35 +623,43 @@ export function drawBerryPatch(
     ctx: CanvasRenderingContext2D,
     sx: number,
     y: number,
-    P: number,
+    _P: number,
     absDist: number,
     collected: boolean,
     pendingCards: ForegroundCardData[]
 ): void {
-    ctx.fillStyle = '#17331e';
-    ctx.fillRect(sx - P * 3, y - P * 3, P * 7, P * 3);
-    ctx.fillStyle = '#2d5938';
-    ctx.fillRect(sx - P * 2, y - P * 4, P * 5, P * 3);
+    // Lush 3-tone shaded forest bramble bush
+    drawShadedFoliagePuff(ctx, sx - 5 * U, y - 5 * U, 6, 4, U, '#16331e', '#265432', '#3f7d47', '#0c1c11');
+    drawShadedFoliagePuff(ctx, sx + 5 * U, y - 4 * U, 6, 4, U, '#16331e', '#265432', '#3f7d47', '#0c1c11');
+    drawShadedFoliagePuff(ctx, sx, y - 8 * U, 7, 5, U, '#16331e', '#2c6139', '#4a8f4f', '#0c1c11');
 
     if (!collected) {
-        ctx.fillStyle = '#e63946';
-        ctx.fillRect(sx - P * 2, y - P * 3, P, P);
-        ctx.fillRect(sx, y - P * 4, P, P);
-        ctx.fillRect(sx + P * 2, y - P * 2, P, P);
-        ctx.fillStyle = '#ff99ac';
-        ctx.fillRect(sx - P, y - P * 2, P, P);
+        const berries = [
+            { dx: -6, dy: -6, col: '#e63946' },
+            { dx: -2, dy: -10, col: '#e63946' },
+            { dx: 3, dy: -8, col: '#5c4d9e' },
+            { dx: 6, dy: -5, col: '#e63946' },
+            { dx: -1, dy: -5, col: '#5c4d9e' }
+        ];
+        for (const b of berries) {
+            ctx.fillStyle = b.col;
+            ctx.fillRect(sx + b.dx * U, y + b.dy * U, 2 * U, 2 * U);
+            ctx.fillStyle = '#ffccd5';
+            ctx.fillRect(sx + b.dx * U, y + b.dy * U, U, U);
+        }
+        drawSparkleGlint(ctx, sx + 2 * U, y - 14 * U, '#ff9eb5');
     }
 
     if (absDist < 190) {
         pendingCards.push({
             anchorX: sx,
-            anchorY: y - P * 6,
+            anchorY: y - 18 * U,
             distToPlayer: absDist,
             iconType: 'BERRY',
             borderCol: collected ? '#8cb369' : '#ff6b7a',
-            line1Text: collected ? tr('✓ WALDBEEREN GENASCHT!', '✓ BERRIES PICKED!') : tr('[LEERTASTE] WALDBEEREN NASCHEN', '[SPACE] PICK WILD BERRIES'),
+            line1Text: collected ? tr('✓ BEEREN GENASCHT', '✓ BERRIES PICKED') : tr('[SPACE] WALDBEEREN', '[SPACE] WILD BERRIES'),
             line1Col: '#ffffff',
-            line2Text: tr('+4% KRAFT • +5 TP ENTDECKER-BONUS', '+4% STAMINA • +5 TP DISCOVERY'),
+            line2Text: tr('+4% KRAFT · +5 TP', '+4% STAMINA · +5 TP'),
             line2Col: collected ? '#a3d977' : '#ffd166'
         });
     }
@@ -527,99 +669,160 @@ export function drawTrailShrine(
     ctx: CanvasRenderingContext2D,
     sx: number,
     y: number,
-    P: number,
+    _P: number,
     absDist: number,
     collected: boolean,
     pendingCards: ForegroundCardData[]
 ): void {
-    ctx.fillStyle = '#3d271d';
-    ctx.fillRect(sx - Math.floor(P / 2), y - P * 6, P, P * 6);
-    ctx.fillStyle = '#5c4028';
-    ctx.fillRect(sx - P * 2, y - P * 10, P * 4, P * 4);
-    ctx.fillStyle = '#2b1b12';
-    ctx.fillRect(sx - P * 3, y - P * 11, P * 6, P * 2);
+    // Timber post with red-white-red blaze
+    fillOutlinedPixelRect(ctx, sx - 2 * U, y - 18 * U, 4 * U, 18 * U, '#593b26', '#1a110b', U);
+    ctx.fillStyle = '#d93829';
+    ctx.fillRect(sx - 2 * U, y - 10 * U, 4 * U, U);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(sx - 2 * U, y - 9 * U, 4 * U, U);
+    ctx.fillStyle = '#d93829';
+    ctx.fillRect(sx - 2 * U, y - 8 * U, 4 * U, U);
+
+    // Carved Wooden Stempelstelle Box + Pitched Roof
+    fillOutlinedPixelRect(ctx, sx - 6 * U, y - 28 * U, 12 * U, 11 * U, '#734d30', '#1a110b', U);
+    drawGabledPixelRoof(ctx, sx - 9 * U, y - 28 * U, 18, 6, U, '#472e1d', '#63412a', '#2e1d12');
+
+    // Stamp emblem inside shrine niche
+    ctx.fillStyle = '#1b1410';
+    ctx.fillRect(sx - 4 * U, y - 26 * U, 8 * U, 7 * U);
     ctx.fillStyle = collected ? '#a3d977' : '#ffd166';
-    ctx.fillRect(sx - P, y - P * 9, P * 2, P * 2);
+    ctx.fillRect(sx - 2 * U, y - 25 * U, 4 * U, 5 * U);
+    ctx.fillStyle = '#e63946';
+    ctx.fillRect(sx - U, y - 23 * U, 2 * U, 2 * U);
+
+    if (!collected) {
+        drawSparkleGlint(ctx, sx, y - 36 * U, '#ffe580');
+    }
 
     if (absDist < 190) {
         pendingCards.push({
             anchorX: sx,
-            anchorY: y - P * 12,
+            anchorY: y - 36 * U,
             distToPlayer: absDist,
             iconType: 'SHRINE',
             borderCol: collected ? '#8cb369' : '#ffd166',
-            line1Text: collected ? tr('✓ WANDERSTEMPEL IM PASS!', '✓ TRAIL STAMP LOGGED!') : tr('[LEERTASTE] WANDER-STEMPEL', '[SPACE] TRAIL STAMP'),
+            line1Text: collected ? tr('✓ STEMPEL IM PASS', '✓ STAMP LOGGED') : tr('[SPACE] WANDER-STEMPEL', '[SPACE] TRAIL STAMP'),
             line1Col: '#ffd166',
-            line2Text: tr('+5% KRAFT • 400M FLOW • +10 TP', '+5% STAMINA • 400M FLOW • +10 TP'),
+            line2Text: tr('+5% KRAFT · 400M FLOW · +10 TP', '+5% STAMINA · 400M FLOW · +10 TP'),
             line2Col: '#a3d977'
         });
     }
 }
 
-export function drawWideRiver(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, canvasHeight: number): void {
-    const anim = Math.floor(Date.now() / 140) % 4;
-    const riverW = P * 14;
-    const rx = sx - P * 7;
+export function drawWideRiver(ctx: CanvasRenderingContext2D, sx: number, y: number, _P: number, canvasHeight: number): void {
+    const anim = Math.floor(Date.now() / 130) % 4;
+    const riverW = 42 * U;
+    const rx = sx - Math.floor(riverW / 2);
 
-    ctx.fillStyle = '#173752';
+    // Stone embankments
+    ctx.fillStyle = '#33404a';
+    ctx.fillRect(rx - 4 * U, y, 4 * U, canvasHeight - y);
+    ctx.fillRect(rx + riverW, y, 4 * U, canvasHeight - y);
+
+    // Deep flowing mountain river
+    ctx.fillStyle = '#143c59';
     ctx.fillRect(rx, y, riverW, canvasHeight - y);
+    ctx.fillStyle = '#1f5e85';
+    ctx.fillRect(rx + 4 * U, y, riverW - 8 * U, canvasHeight - y);
 
-    ctx.fillStyle = '#68b5e8';
-    for (let wy = y + P * (1 + anim); wy < canvasHeight; wy += P * 5) {
-        ctx.fillRect(sx - P * 4, wy, P * 2, P * 2);
-        ctx.fillRect(sx + P * 2, wy + P * 2, P * 2, P * 2);
+    // Animated rapids & foam streaks
+    ctx.fillStyle = '#8ad8ff';
+    for (let wy = y + (2 + anim * 2) * U; wy < canvasHeight; wy += 12 * U) {
+        ctx.fillRect(sx - 12 * U, wy, 5 * U, 3 * U);
+        ctx.fillRect(sx + 6 * U, wy + 5 * U, 5 * U, 3 * U);
     }
 
-    ctx.fillStyle = '#4a3525';
-    ctx.fillRect(rx - P * 2, y - P, riverW + P * 4, P * 2);
-    ctx.fillStyle = '#6b4c30';
-    ctx.fillRect(rx - P, y - P * 5, riverW + P * 2, P);
-    for (let px = rx; px <= rx + riverW; px += P * 4) {
-        ctx.fillStyle = '#291d17';
-        ctx.fillRect(px, y - P * 5, P, P * 5);
+    // Timber Truss Bridge Deck & Railing
+    fillOutlinedPixelRect(ctx, rx - 6 * U, y - 2 * U, riverW + 12 * U, 4 * U, '#6e4c30', '#1a110b', U);
+    fillOutlinedPixelRect(ctx, rx - 4 * U, y - 14 * U, riverW + 8 * U, 2 * U, '#855c3c', '#1a110b', U);
+    for (let px = rx - 2 * U; px <= rx + riverW + 2 * U; px += 10 * U) {
+        fillOutlinedPixelRect(ctx, px, y - 14 * U, 2 * U, 14 * U, '#543823', '#1a110b', U);
     }
 }
 
-export function drawStreamWithBridge(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, canvasHeight: number): void {
-    const anim = Math.floor(Date.now() / 180) % 3;
+export function drawStreamWithBridge(ctx: CanvasRenderingContext2D, sx: number, y: number, _P: number, canvasHeight: number): void {
+    const anim = Math.floor(Date.now() / 170) % 3;
 
-    ctx.fillStyle = '#18242b';
-    ctx.fillRect(sx - P * 5, y, P * 10, P * 5);
-    ctx.fillStyle = '#1f4e70';
-    ctx.fillRect(sx - P * 3, y + P, P * 6, canvasHeight - y);
+    // Rocky streambed
+    ctx.fillStyle = '#25333d';
+    ctx.fillRect(sx - 14 * U, y, 28 * U, canvasHeight - y);
+    ctx.fillStyle = '#1f587d';
+    ctx.fillRect(sx - 9 * U, y + U, 18 * U, canvasHeight - y);
 
-    ctx.fillStyle = '#68b5e8';
-    for (let wy = y + P * (1 + anim); wy < canvasHeight; wy += P * 4) {
-        ctx.fillRect(sx - P * 2, wy, P * 2, P);
+    ctx.fillStyle = '#92dcff';
+    for (let wy = y + (2 + anim * 2) * U; wy < canvasHeight; wy += 9 * U) {
+        ctx.fillRect(sx - 5 * U, wy, 4 * U, 2 * U);
+        ctx.fillRect(sx + 2 * U, wy + 4 * U, 3 * U, 2 * U);
     }
 
-    ctx.fillStyle = '#4a3525';
-    ctx.fillRect(sx - P * 6, y - P, P * 12, P * 2);
-    ctx.fillStyle = '#291d17';
-    ctx.fillRect(sx - P * 5, y - P * 5, P, P * 5);
-    ctx.fillRect(sx + P * 4, y - P * 5, P, P * 5);
-    ctx.fillStyle = '#6b4c30';
-    ctx.fillRect(sx - P * 5, y - P * 5, P * 10, P);
+    // Rustic arched wooden footbridge
+    fillOutlinedPixelRect(ctx, sx - 16 * U, y - 2 * U, 32 * U, 4 * U, '#6e4c30', '#1a110b', U);
+    fillOutlinedPixelRect(ctx, sx - 13 * U, y - 13 * U, 2 * U, 13 * U, '#543823', '#1a110b', U);
+    fillOutlinedPixelRect(ctx, sx + 11 * U, y - 13 * U, 2 * U, 13 * U, '#543823', '#1a110b', U);
+    fillOutlinedPixelRect(ctx, sx - 13 * U, y - 13 * U, 26 * U, 2 * U, '#855c3c', '#1a110b', U);
 }
 
-export function drawCliffWaterfall(ctx: CanvasRenderingContext2D, sx: number, y: number, P: number, canvasHeight: number): void {
-    const anim = Math.floor(Date.now() / 120) % 4;
+export function drawCliffWaterfall(
+    ctx: CanvasRenderingContext2D,
+    sx: number,
+    y: number,
+    _P: number,
+    canvasHeight: number,
+    worldX?: number,
+    particles?: ParticleSystem
+): void {
+    const anim = Math.floor(Date.now() / 110) % 4;
 
-    ctx.fillStyle = '#141c24';
-    ctx.fillRect(sx - P * 8, y - P * 18, P * 16, P * 18);
-    ctx.fillStyle = '#1f2b36';
-    ctx.fillRect(sx - P * 6, y - P * 22, P * 12, P * 22);
-
-    ctx.fillStyle = '#1c4966';
-    ctx.fillRect(sx - P * 2, y - P * 21, P * 5, canvasHeight - (y - P * 21));
-
-    ctx.fillStyle = '#7cd1ff';
-    for (let wy = y - P * 20 + (anim * P); wy < canvasHeight; wy += P * 4) {
-        ctx.fillRect(sx - P, wy, P * 2, P * 2);
+    if (particles && worldX !== undefined && sx > -120 && sx < 2000) {
+        particles.spawnWaterfallMist(worldX, y - 2 * U);
     }
 
-    ctx.fillStyle = '#dcf2ff';
-    ctx.fillRect(sx - P * 3, y - P * 2, P * 7, P * 2);
-    ctx.fillStyle = '#4a3525';
-    ctx.fillRect(sx - P * 6, y - P, P * 13, P * 2);
+    // Sculpted stepped alpine granite cliff crags (organic jagged silhouette, never a flat box!)
+    const cliffTiers = [
+        { dx: -26, w: 52, h: 16, col: '#222d36' },
+        { dx: -23, w: 46, h: 32, col: '#2b3842' },
+        { dx: -19, w: 38, h: 48, col: '#364652' },
+        { dx: -15, w: 30, h: 60, col: '#425563' },
+        { dx: -11, w: 22, h: 66, col: '#4e6373' }
+    ];
+    for (const tier of cliffTiers) {
+        fillOutlinedPixelRect(ctx, sx + tier.dx * U, y - tier.h * U, tier.w * U, tier.h * U, tier.col, '#11181f', U);
+    }
+    // Sunlit left rock bevel highlights + mossy upper ledges
+    ctx.fillStyle = '#687f91';
+    ctx.fillRect(sx - 18 * U, y - 47 * U, 4 * U, 14 * U);
+    ctx.fillRect(sx - 14 * U, y - 59 * U, 4 * U, 12 * U);
+    ctx.fillStyle = '#2d5c3b';
+    ctx.fillRect(sx - 15 * U, y - 61 * U, 8 * U, 3 * U);
+    ctx.fillRect(sx + 7 * U, y - 61 * U, 8 * U, 3 * U);
+    ctx.fillRect(sx - 23 * U, y - 33 * U, 6 * U, 3 * U);
+    ctx.fillRect(sx + 17 * U, y - 33 * U, 6 * U, 3 * U);
+    ctx.fillStyle = '#4c8553';
+    ctx.fillRect(sx - 15 * U, y - 61 * U, 6 * U, U);
+    ctx.fillRect(sx + 7 * U, y - 61 * U, 6 * U, U);
+
+    // Plunging Alpine Waterfall Column
+    ctx.fillStyle = '#1e5e85';
+    ctx.fillRect(sx - 6 * U, y - 64 * U, 12 * U, canvasHeight - (y - 64 * U));
+    ctx.fillStyle = '#5ebae6';
+    ctx.fillRect(sx - 4 * U, y - 64 * U, 8 * U, canvasHeight - (y - 64 * U));
+
+    // Cascading whitewater foam ribbons
+    ctx.fillStyle = '#dcf5ff';
+    for (let wy = y - 62 * U + anim * 3 * U; wy < canvasHeight; wy += 12 * U) {
+        ctx.fillRect(sx - 3 * U, wy, 3 * U, 5 * U);
+        ctx.fillRect(sx + U, wy + 4 * U, 2 * U, 5 * U);
+    }
+
+    // Churning white foam pool at trail splash zone
+    drawPixelEllipse(ctx, sx, y - 2 * U, 10, 3, U, '#b5e8ff');
+    drawPixelEllipse(ctx, sx + (anim - 1.5) * U, y - 3 * U, 6, 2, U, '#eefaff');
+
+    // Timber Trail Bridge spanning waterfall spray
+    fillOutlinedPixelRect(ctx, sx - 18 * U, y - 2 * U, 36 * U, 4 * U, '#69472e', '#1a110b', U);
 }

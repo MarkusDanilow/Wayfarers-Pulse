@@ -119,29 +119,34 @@ stateDiagram-v2
     StageSummaryModal --> MainMenuView: Zur Wanderkarte
 ```
 
-### 4.2 60-FPS Frame-Pipeline (`Game.loop`)
+### 4.2 60-FPS High-Fidelity Frame-Pipeline (`Game.loop`)
 
-Jeder gerenderte Frame durchläuft eine streng geordnete 7-Schichten-Compositing-Pipeline auf dem 2D-Canvas, damit der Foto-Modus (`[F]`) exakt eine **HUD-freie Pixel-Postkarte** erfassen kann:
+Jeder gerenderte Frame durchläuft eine streng geordnete **10-Schichten-Compositing-Pipeline** auf dem 2D-Canvas (einheitliches `P = 3` 16-Bit-Pixelraster, vorgerenderter Offscreen-Sprite-Atlas, Tiefennebel-Schleier und additives Post-Lighting), damit Figuren, Hintergrund und Architektur optisch glasklar getrennt bleiben und der Foto-Modus (`[F]`) exakt eine **HUD-freie Pixel-Postkarte** erfasst:
 
 ```mermaid
 sequenceDiagram
     participant Loop as Game.loop (rAF)
     participant Sim as Simulation (Atmosphere, Player, Terrain, Nav, Coach)
     participant Canvas as 2D Canvas Pipeline
+    participant FX as ParticleSystem & LightingPostFx
     participant Photo as PhotoCaptureService
     participant HUD as Canvas HUD
 
     Loop->>Sim: update(dt) [clamped <= 0.1s]
-    Note over Sim: Wetter, Herzfrequenz, Stamina, NPCs, Splits, VP/Fork/Coach-Checks
-    Loop->>Canvas: 1. Atmosphere.draw (Himmel, Sterne, Sonne/Mond, Wolken, Vögel, Blätter)
-    Loop->>Canvas: 2. Terrain.draw (Parallax, Props, Boden, Highlights, Schilder, NPCs, Vordergrundgras)
-    Loop->>Canvas: 3. Atmosphere.drawWeatherOverlay (Nebel, Regen, Tunnelblick/Herzschlag-Vignette)
-    Loop->>Canvas: 4. Player.draw (Flow-Aura, Figur, Atemwölkchen, Stirnlampe)
-    Loop->>Canvas: 5. Terrain.drawForegroundPrompts (überlappungsfreie Karten & Meldungen)
+    Note over Sim: Wetter, Herzfrequenz, Stamina, NPCs, Partikel, Splits, VP/Fork/Coach-Checks
+    Loop->>Canvas: 1. Atmosphere.draw (18-Band-Bayer-Himmel, Sonne/Mond, 3-Ton-Wolken, Adler/Heißluftballon)
+    Loop->>Canvas: 2. ParallaxRenderer (3 Ebenen + Horizon-Color-Blending + Tiefennebel-Schleier)
+    Loop->>Canvas: 3. SceneryRenderer (SpriteAtlasCache Bäume/Fachwerk/Stadthäuser, Kühe, Wegmarken, 4px-Pfad)
+    Loop->>Canvas: 4. Landmarks, Wildlife & NPCs (Start/Ziel, VP, Wanderwegweiser, Tiere, Mitwanderer)
+    Loop->>FX: 5. ParticleSystem.draw + Foreground-Silhouetten (Schritte, Rauch, Gischt, Konfetti)
+    Loop->>Canvas: 6. Player.draw (P=3 Outlined Hiker, Flow-Aura, Atemwölkchen, Stirnlampe)
+    Loop->>FX: 7. LightingPostFx.renderLightingPass (Golden-Hour/Nacht-Grade + additive Lichtkegel)
+    Loop->>Canvas: 8. Atmosphere.drawWeatherOverlay (Nebel, Regen, Herzschlag-/Tunnelblick-Vignette)
+    Loop->>Canvas: 9. PromptStackRenderer (Fokus-Aktionskarte mit [SPACE]-Keycap, max. 2 Micro-Toasts)
     opt pendingPhotoCapture == true
-        Loop->>Photo: 6. captureTrailPostcard() [Crop vor HUD!]
+        Loop->>Photo: captureTrailPostcard() [Crop vor HUD!]
     end
-    Loop->>HUD: 7. HUD.draw (Control Center, Dashboard/ETA, Bottom Bar, Kamera-Blitz)
+    Loop->>HUD: 10. HUD.draw (Control Center, Top-Center Action Alert, Dashboard + 2km-Höhenprofil, Bottom Bar)
 ```
 
 ---
@@ -149,17 +154,18 @@ sequenceDiagram
 ## 5. Querschnittsthemen (Cross-Cutting Concerns)
 
 ### 5.1 Performance & Caching
+- **Offscreen-Sprite-Atlas (`SpriteAtlasCache`):** Hochdetaillierte `P = 3`-Mittelgrund-Props (190–290 px Nadel-/Laub-/Birkenbäume, 204 px Fachwerkhäuser, 250–306 px Altbau-Stadthäuser, Steinmännchen, Weidezäune) werden einmalig pro Variante auf Offscreen-Canvases vorgebacken und zur Laufzeit mit einem einzigen `ctx.drawImage()` gezeichnet — konstante 60 FPS trotz hoher Pixeldichte.
+- **Welt-Partikel-Pool (`ParticleSystem`):** Begrenzter Ring-Pool (max. 240 aktive Weltpartikel) für Schrittstaub/Regenspritzer, Schornsteinrauch, Wasserfall-Gischt, Specht-Holzspäne, Entdeckungs-Funken und Ziel-Konfetti.
 - **Canvas-Text-Cache (`PixelFont.textCache`):** Vorgerenderte Text-Bitmaps werden in einer begrenzten `Map` (Limit 450 Einträge) gecacht; im Spielverlauf werden Texte per `ctx.drawImage` statt teurer Pixel-Schleifen gezeichnet.
 - **HUD-Primitive-Cache (`HudPrimitives`):** Moosige Holzrahmen (`boxCache`) und 5×7-HUD-Texte (`textCache`, Limit 350) werden einmalig auf Offscreen-Canvases gerastert.
 - **Höhenmeter-Cache (`TerrainMath`):** `calculateStageElevationHm` integriert das Höhenprofil pro `(level, distanceKm, startX)` einmalig und cacht das Ergebnis in `stageElevationHmCache`.
 - **Sektor-Highlight-Cache (`HighlightSpawner`):** Sektor-Abfragen (`getSectorHighlight`) werden pro Lauf gecacht, damit Peak-/Valley-Scans nur einmal pro betretenem 820-m-Sektor laufen.
 - **HUD-Telemetrie-Throttling:** Distanz-, Tempo-, Steigungs- und Zeitanzeigen werden in `HUD` mit 250 ms Takt aktualisiert; die ETA-Prognose glättet die reine Marschgeschwindigkeit im 2-Sekunden-Intervall.
 
-### 5.2 Kollisionsfreies Vordergrund-Layout (`PromptStackRenderer`)
-Interaktionskarten (Quellen, Gipfel, Seen, Beeren, Stempel, hilfesuchende NPCs), Spieler-Benachrichtigungen und schwebende Welt-Zurufe sammeln sich pro Frame in `pendingCards` und `pendingFloatingTexts`. `drawForegroundPrompts` platziert sie deterministisch in 3 Prioritätsstufen:
-1. Hält die obere linke/rechte HUD-Zone frei, wenn mittig Platz ist.
-2. Löst Rechteck-Kollisionen durch schrittweises **Aufwärts-Stacking** auf.
-3. Weicht bei extremem Stacking am oberen Bildrand kontrolliert nach rechts/links aus.
+### 5.2 Ruhiges, kollisionsfreies Vordergrund- & Alert-Layout (`PromptStackRenderer` & `HUD`)
+- **Top-Center Action Alert (`HUD.drawTopActionAlert`):** Priorisiert akute Situationen (Verlaufen → Abzweigung → Blase → Unterkühlung/Hitzestau → Mental-Tief → Regen-Empfehlung) auf **ein einzelnes** zentriertes Banner mit klarer Tastenkappe (`[N]`, `[4]`, `[3]`, `[2]`), statt die linke Bildschirmhälfte zuzustapeln.
+- **Fokus-Aktionskarte (`PromptStackRenderer`):** Zeigt immer nur die nächste interaktive Quelle/Quest mit pulsierender `[SPACE]`-Keycap, Pixel-Icon und kompakter `Gib ➔ Bekomme`- bzw. Bonus-Zeile.
+- **Micro-Toasts & Welt-Zurufe:** Maximal 2 gleichzeitig sichtbare, nach oben weggleitende Micro-Toasts und maximal 2 dezente Welt-Sprechblasen mit 2D-Aufwärts-Stacking rund um die HUD-Zonen.
 
 ### 5.3 Robustheit & Fehlerbehandlung
 - **Web Audio Autoplay-Richtlinien:** `AudioContextManager` erzeugt den `AudioContext` erst nach echter Nutzerinteraktion (`pointerdown`/`click`/`keydown`/`wheel`). Die Menümusik prüft explizit `ctx.state === 'running'`, sodass keinerlei Browser-Autoplay-Warnungen entstehen.

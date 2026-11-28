@@ -1,16 +1,28 @@
 import type { WorldAudioPort } from '../../audio/SoundManager';
 import type { Player } from '../../entities/Player';
 import { tr } from '../../i18n/i18n';
+import type { ParticleSystem } from '../../rendering/ParticleSystem';
+import { drawShadedFoliagePuff } from '../../rendering/PixelArtPrimitives';
+import type { SpriteAtlasCache } from '../../rendering/SpriteAtlasCache';
 import { deterministicHash } from '../../utils/math';
 import type { FloatingTextItem, WildlifeState } from '../types';
 import type { GroundHeightLookup } from './LandmarkRenderer';
 
+const P = 3;
+const OUTLINE = '#111613';
+
+/**
+ * High-fidelity P=3 16-bit wildlife sprites:
+ * leaping rabbits, antlered deer, curved-horn alpine ibex, blinking tawny owls,
+ * bushy-tailed squirrels, woodpeckers with woodchip particles, plus rustling-bush Easter eggs
+ * (field mouse, waddling hedgehog, or peeking red fox!).
+ */
 export function drawFleeingWildlife(
     ctx: CanvasRenderingContext2D,
     baseWorldX: number,
     offset: number,
     level: number,
-    P: number,
+    _legacyP: number,
     signedDx: number,
     sector: number,
     dtScale: number,
@@ -37,11 +49,8 @@ export function drawFleeingWildlife(
         if (soundManager) {
             const pan = Math.max(-0.8, Math.min(0.8, signedDx / 250));
             soundManager.playLeafRustle(pan);
-            if (state.species === 'RABBIT') {
-                soundManager.playRabbitHop(pan);
-            } else {
-                soundManager.playDeerAlert(pan, state.species === 'IBEX');
-            }
+            if (state.species === 'RABBIT') soundManager.playRabbitHop(pan);
+            else soundManager.playDeerAlert(pan, state.species === 'IBEX');
         }
     }
 
@@ -54,67 +63,107 @@ export function drawFleeingWildlife(
     const sx = Math.round(currentAnimalWorldX - offset);
     const groundY = getPixelHeightAt(currentAnimalWorldX);
 
-    const jumpArc = state.isFleeing ? Math.floor(Math.abs(Math.sin(state.fleeOffset * 0.055)) * P * 2.2) : 0;
+    const jumpArc = state.isFleeing ? Math.floor(Math.abs(Math.sin(state.fleeOffset * 0.055)) * 18) : 0;
     const y = groundY - jumpArc;
-    const legAnim = state.isFleeing ? (Math.sin(state.fleeOffset * 0.12) > 0 ? P : -P) : 0;
+    const legAnim = state.isFleeing ? Math.round(Math.sin(state.fleeOffset * 0.14) * 2) * P : 0;
     const isAlert = !state.isFleeing && signedDx < 270;
 
+    // Ground shadow
+    ctx.fillStyle = 'rgba(5, 8, 7, 0.38)';
+    ctx.fillRect(sx - 5 * P, groundY - P, 10 * P, 2 * P);
+
     if (state.species === 'RABBIT') {
-        const furCol = level >= 35 ? '#dceef2' : '#9c7350';
-        const earCol = level >= 35 ? '#9cb0c2' : '#5c3d28';
+        const fur = level >= 35 ? '#e4f0f5' : '#a67b54';
+        const furLight = level >= 35 ? '#ffffff' : '#c79b6f';
+        const earCol = level >= 35 ? '#a8bac7' : '#6b4930';
 
-        ctx.fillStyle = earCol;
-        ctx.fillRect(sx - P + legAnim, y - P, P, P);
-        ctx.fillRect(sx + P - legAnim, y - P, P, P);
-
-        ctx.fillStyle = furCol;
-        ctx.fillRect(sx - P, y - P * 2, P * 3, P);
+        // Outlined plump rabbit body
+        ctx.fillStyle = OUTLINE;
+        ctx.fillRect(sx - 4 * P, y - 5 * P, 8 * P, 5 * P);
+        ctx.fillStyle = fur;
+        ctx.fillRect(sx - 3 * P, y - 4 * P, 6 * P, 3 * P);
+        ctx.fillStyle = furLight;
+        ctx.fillRect(sx - 2 * P, y - 4 * P, 4 * P, P);
+        // Fluffy cotton tail
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(state.isFleeing ? sx - P * 2 : sx + P * 2, y - P * 2, P, P);
-
-        const headX = state.isFleeing ? sx + P * 2 : (isAlert ? sx - P : sx - P * 2);
-        const headY = (state.isFleeing || isAlert) ? y - P * 3 : y - P * 2;
-        ctx.fillStyle = furCol;
-        ctx.fillRect(headX, headY, P, P);
+        const tailX = state.isFleeing ? sx - 5 * P : sx + 3 * P;
+        ctx.fillRect(tailX, y - 4 * P, 2 * P, 2 * P);
+        // Legs
         ctx.fillStyle = earCol;
-        ctx.fillRect(headX, headY - P * 2, P, P * 2);
+        ctx.fillRect(sx - 3 * P + legAnim, y - P, 2 * P, P);
+        ctx.fillRect(sx + P - legAnim, y - P, 2 * P, P);
+        // Head & long ears
+        const hx = state.isFleeing ? sx + 2 * P : (isAlert ? sx - 4 * P : sx - 5 * P);
+        const hy = (state.isFleeing || isAlert) ? y - 7 * P : y - 5 * P;
+        ctx.fillStyle = OUTLINE;
+        ctx.fillRect(hx - P, hy - P, 5 * P, 5 * P);
+        ctx.fillStyle = fur;
+        ctx.fillRect(hx, hy, 3 * P, 3 * P);
+        ctx.fillStyle = '#141210';
+        ctx.fillRect(state.isFleeing ? hx + 2 * P : hx, hy + P, P, P);
+        // Twin long ears
+        ctx.fillStyle = OUTLINE;
+        ctx.fillRect(hx, hy - 5 * P, 3 * P, 4 * P);
+        ctx.fillStyle = earCol;
+        ctx.fillRect(hx, hy - 4 * P, P, 3 * P);
+        ctx.fillRect(hx + 2 * P, hy - 4 * P, P, 3 * P);
     } else {
-        const bodyCol = state.species === 'IBEX' ? '#6e655f' : '#8c583a';
+        const isIbex = state.species === 'IBEX';
+        const body = isIbex ? '#786e65' : '#9c623d';
+        const belly = isIbex ? '#9e958b' : '#cfa074';
+        const hoof = '#261b15';
 
-        ctx.fillStyle = '#3d271d';
-        ctx.fillRect(sx - P * 2 - legAnim, y - P * 3, P, P * 3);
-        ctx.fillRect(sx + P + legAnim, y - P * 3, P, P * 3);
+        // Slender articulated legs
+        ctx.fillStyle = hoof;
+        ctx.fillRect(sx - 4 * P - legAnim, y - 7 * P, 2 * P, 7 * P);
+        ctx.fillRect(sx - 2 * P + legAnim, y - 6 * P, P, 6 * P);
+        ctx.fillRect(sx + 3 * P + legAnim, y - 7 * P, 2 * P, 7 * P);
+        ctx.fillRect(sx + 5 * P - legAnim, y - 6 * P, P, 6 * P);
 
-        ctx.fillStyle = bodyCol;
-        ctx.fillRect(sx - P * 2, y - P * 5, P * 4, P * 2);
+        // Outlined torso
+        ctx.fillStyle = OUTLINE;
+        ctx.fillRect(sx - 6 * P, y - 12 * P, 13 * P, 7 * P);
+        ctx.fillStyle = body;
+        ctx.fillRect(sx - 5 * P, y - 11 * P, 11 * P, 5 * P);
+        ctx.fillStyle = belly;
+        ctx.fillRect(sx - 3 * P, y - 7 * P, 7 * P, P);
+        // White rump patch
         ctx.fillStyle = '#f2e8cf';
-        ctx.fillRect(state.isFleeing ? sx - P * 3 : sx + P * 2, y - P * 5, P, P);
+        ctx.fillRect(state.isFleeing ? sx - 6 * P : sx + 5 * P, y - 11 * P, 2 * P, 3 * P);
 
-        if (state.isFleeing) {
-            ctx.fillStyle = bodyCol;
-            ctx.fillRect(sx + P * 2, y - P * 7, P, P * 3);
-            ctx.fillRect(sx + P * 2, y - P * 8, P * 2, P * 2);
-            if (state.species === 'IBEX') {
-                ctx.fillStyle = '#cbd9de';
-                ctx.fillRect(sx, y - P * 10, P * 2, P * 2);
-            } else {
-                ctx.fillStyle = '#5c3824';
-                ctx.fillRect(sx + P * 2, y - P * 9, P, P);
-            }
-        } else if (isAlert) {
-            ctx.fillStyle = bodyCol;
-            ctx.fillRect(sx - P * 2, y - P * 8, P, P * 3);
-            ctx.fillRect(sx - P * 3, y - P * 9, P * 2, P * 2);
-            if (state.species === 'IBEX') {
-                ctx.fillStyle = '#cbd9de';
-                ctx.fillRect(sx - P, y - P * 11, P * 2, P * 2);
-            } else {
-                ctx.fillStyle = '#5c3824';
-                ctx.fillRect(sx - P * 2, y - P * 10, P, P);
-            }
+        // Neck, head & antlers/horns
+        const facingRight = state.isFleeing;
+        const neckX = facingRight ? sx + 4 * P : sx - 6 * P;
+        const headLift = (state.isFleeing || isAlert) ? 0 : 5 * P;
+        const headY = y - 17 * P + headLift;
+
+        ctx.fillStyle = OUTLINE;
+        ctx.fillRect(neckX - P, headY + 2 * P, 4 * P, 7 * P - Math.min(4 * P, headLift));
+        ctx.fillStyle = body;
+        ctx.fillRect(neckX, headY + 2 * P, 2 * P, 6 * P - Math.min(4 * P, headLift));
+
+        const headX = facingRight ? neckX : neckX - 2 * P;
+        ctx.fillStyle = OUTLINE;
+        ctx.fillRect(headX - P, headY - P, 6 * P, 5 * P);
+        ctx.fillStyle = body;
+        ctx.fillRect(headX, headY, 4 * P, 3 * P);
+        ctx.fillStyle = '#141210';
+        ctx.fillRect(facingRight ? headX + 3 * P : headX, headY + P, P, P);
+
+        if (isIbex) {
+            // Sweeping ribbed alpine ibex horns
+            ctx.fillStyle = '#38322e';
+            ctx.fillRect(headX - P, headY - 5 * P, 4 * P, 2 * P);
+            ctx.fillRect(headX - 3 * P, headY - 4 * P, 3 * P, 3 * P);
+            ctx.fillStyle = '#c4bab0';
+            ctx.fillRect(headX, headY - 4 * P, 2 * P, P);
+            ctx.fillRect(headX - 2 * P, headY - 3 * P, P, 2 * P);
         } else {
-            ctx.fillStyle = bodyCol;
-            ctx.fillRect(sx - P * 4, y - P * 4, P * 2, P * 2);
+            // Branching deer antlers
+            ctx.fillStyle = '#6b4c30';
+            ctx.fillRect(headX + P, headY - 4 * P, P, 3 * P);
+            ctx.fillRect(headX, headY - 5 * P, 3 * P, P);
+            ctx.fillRect(headX + 2 * P, headY - 6 * P, P, 2 * P);
         }
     }
 }
@@ -123,42 +172,56 @@ export function drawOwlTree(
     ctx: CanvasRenderingContext2D,
     sx: number,
     y: number,
-    P: number,
+    _legacyP: number,
     signedDx: number,
     sector: number,
     nightFactor: number,
     triggeredSpots: Set<number>,
     floatingTexts: FloatingTextItem[],
+    atlas?: SpriteAtlasCache,
     soundManager?: WorldAudioPort,
     player?: Player
 ): void {
-    const treeH = P * 14;
-    ctx.fillStyle = '#291c15';
-    ctx.fillRect(sx - P, y - treeH, P * 3, treeH);
-    ctx.fillStyle = '#163020';
-    ctx.fillRect(sx - P * 5, y - treeH - P * 4, P * 11, P * 6);
-    ctx.fillStyle = '#24472c';
-    ctx.fillRect(sx - P * 3, y - treeH - P * 8, P * 7, P * 5);
+    if (atlas) {
+        const tree = atlas.getDeciduousTree(sector % 3);
+        ctx.drawImage(tree.canvas, Math.round(sx - tree.anchorX), Math.round(y - tree.anchorY));
+    }
 
-    const owlX = sx + P * 2;
-    const owlY = y - treeH + P * 2;
-    ctx.fillStyle = '#6b4c30';
-    ctx.fillRect(owlX, owlY - P * 3, P * 2, P * 3);
-    ctx.fillStyle = '#9c7350';
-    ctx.fillRect(owlX, owlY - P * 2, P * 2, P);
-    ctx.fillStyle = nightFactor > 0.25 ? '#ffd166' : '#f2e8cf';
-    ctx.fillRect(owlX, owlY - P * 3, Math.max(2, Math.floor(P * 0.45)), Math.max(2, Math.floor(P * 0.45)));
-    ctx.fillRect(owlX + P, owlY - P * 3, Math.max(2, Math.floor(P * 0.45)), Math.max(2, Math.floor(P * 0.45)));
+    // Hollow knot + perched tawny owl on branch
+    const owlX = sx + 7 * P;
+    const owlY = y - 34 * P;
+    ctx.fillStyle = '#291c15';
+    ctx.fillRect(sx - 2 * P, owlY + 2 * P, 12 * P, 2 * P);
+
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(owlX - P, owlY - 6 * P, 7 * P, 8 * P);
+    ctx.fillStyle = '#735036';
+    ctx.fillRect(owlX, owlY - 5 * P, 5 * P, 6 * P);
+    ctx.fillStyle = '#b58d63';
+    ctx.fillRect(owlX + P, owlY - 2 * P, 3 * P, 3 * P);
+    // Ear tufts
+    ctx.fillStyle = '#573b27';
+    ctx.fillRect(owlX, owlY - 6 * P, P, P);
+    ctx.fillRect(owlX + 4 * P, owlY - 6 * P, P, P);
+    // Blinking glowing golden eyes
+    const blinking = Math.floor(Date.now() / 180) % 19 === 0;
+    if (!blinking) {
+        ctx.fillStyle = nightFactor > 0.2 ? '#ffe066' : '#f7edd4';
+        ctx.fillRect(owlX + P, owlY - 4 * P, P, P);
+        ctx.fillRect(owlX + 3 * P, owlY - 4 * P, P, P);
+    }
+    ctx.fillStyle = '#e09f3e';
+    ctx.fillRect(owlX + 2 * P, owlY - 3 * P, P, P);
 
     if (Math.abs(signedDx) < 220 && !triggeredSpots.has(sector)) {
         triggeredSpots.add(sector);
         player?.recordWildlifeSpot();
         soundManager?.playOwlHoot(Math.max(-0.8, Math.min(0.8, signedDx / 250)));
     }
-    if (Math.abs(signedDx) < 200) {
+    if (Math.abs(signedDx) < 190) {
         floatingTexts.push({
-            x: owlX + P,
-            y: owlY - P * 4,
+            x: owlX + 2 * P,
+            y: owlY - 10 * P,
             text: tr('🦉 Huhu!', '🦉 Hoot!'),
             color: '#ffd166'
         });
@@ -169,19 +232,19 @@ export function drawSquirrelTree(
     ctx: CanvasRenderingContext2D,
     sx: number,
     y: number,
-    P: number,
+    _legacyP: number,
     signedDx: number,
     sector: number,
     triggeredSpots: Set<number>,
     floatingTexts: FloatingTextItem[],
+    atlas?: SpriteAtlasCache,
     soundManager?: WorldAudioPort,
     player?: Player
 ): void {
-    const treeH = P * 12;
-    ctx.fillStyle = '#332218';
-    ctx.fillRect(sx - P, y - treeH, P * 2, treeH);
-    ctx.fillStyle = '#1b3b28';
-    ctx.fillRect(sx - P * 4, y - treeH - P * 3, P * 8, P * 5);
+    if (atlas) {
+        const tree = atlas.getDeciduousTree((sector + 2) % 4);
+        ctx.drawImage(tree.canvas, Math.round(sx - tree.anchorX), Math.round(y - tree.anchorY));
+    }
 
     const near = signedDx < 200 && signedDx > -120;
     if (near && !triggeredSpots.has(sector)) {
@@ -194,17 +257,25 @@ export function drawSquirrelTree(
         }
     }
 
-    const climb = near ? Math.min(P * 7, Math.max(0, Math.floor((200 - signedDx) * 0.35))) : 0;
-    const sqY = y - P * 2 - climb;
-    ctx.fillStyle = '#c45b28';
-    ctx.fillRect(sx + P, sqY - P * 2, P, P * 2);
-    ctx.fillStyle = '#d97a41';
-    ctx.fillRect(sx + P * 2, sqY - P * 2, P, P);
+    const climb = near ? Math.min(28 * P, Math.max(0, Math.floor((200 - signedDx) * 0.4))) : 0;
+    const sqX = sx + 2 * P;
+    const sqY = y - 6 * P - climb;
 
-    if (near && climb > P * 2) {
+    // Bushy curled squirrel S-tail + reddish body climbing trunk
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(sqX - P, sqY - 6 * P, 6 * P, 7 * P);
+    ctx.fillStyle = '#c45b28';
+    ctx.fillRect(sqX, sqY - 5 * P, 2 * P, 4 * P);
+    ctx.fillStyle = '#e07a3d';
+    ctx.fillRect(sqX + 2 * P, sqY - 4 * P, 2 * P, 3 * P);
+    ctx.fillRect(sqX + 3 * P, sqY - 6 * P, 2 * P, 2 * P);
+    ctx.fillStyle = '#f2d9b8';
+    ctx.fillRect(sqX, sqY - 3 * P, P, 2 * P);
+
+    if (near && climb > 6 * P) {
         floatingTexts.push({
-            x: sx + P,
-            y: sqY - P * 3,
+            x: sqX + 2 * P,
+            y: sqY - 9 * P,
             text: tr('🐿️ Husch!', '🐿️ Zip!'),
             color: '#f4a261'
         });
@@ -215,37 +286,44 @@ export function drawWoodpeckerTree(
     ctx: CanvasRenderingContext2D,
     sx: number,
     y: number,
-    P: number,
+    _legacyP: number,
     signedDx: number,
     sector: number,
+    worldX: number,
     triggeredSpots: Set<number>,
     floatingTexts: FloatingTextItem[],
+    atlas?: SpriteAtlasCache,
+    particles?: ParticleSystem,
     soundManager?: WorldAudioPort,
     player?: Player
 ): void {
-    const treeH = P * 14;
-    ctx.fillStyle = '#2d1e17';
-    ctx.fillRect(sx - P, y - treeH, P * 3, treeH);
-    ctx.fillStyle = '#183824';
-    ctx.fillRect(sx - P * 5, y - treeH - P * 4, P * 11, P * 6);
-    ctx.fillStyle = '#244d30';
-    ctx.fillRect(sx - P * 3, y - treeH - P * 8, P * 7, P * 5);
+    if (atlas) {
+        const tree = atlas.getConifer(sector % 5, false);
+        ctx.drawImage(tree.canvas, Math.round(sx - tree.anchorX), Math.round(y - tree.anchorY));
+    }
 
-    const peckPhase = Math.floor(Date.now() / 85) % 4;
-    const peckTilt = peckPhase === 0 ? Math.floor(P * 0.45) : 0;
-    const birdX = sx - P * 3 + peckTilt;
-    const birdY = y - P * 8;
+    const peckPhase = Math.floor(Date.now() / 80) % 4;
+    const peckTilt = peckPhase === 0 ? P : 0;
+    const birdX = sx - 7 * P + peckTilt;
+    const birdY = y - 24 * P;
 
-    ctx.fillStyle = '#161b1e';
-    ctx.fillRect(birdX, birdY - P * 2, P * 2, P * 2);
-    ctx.fillStyle = '#f2f5f7';
-    ctx.fillRect(birdX, birdY - P, P, P);
+    // Great Spotted Woodpecker (black/white plumage + crimson crown + yellow beak)
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(birdX - P, birdY - 6 * P, 6 * P, 7 * P);
+    ctx.fillStyle = '#181e22';
+    ctx.fillRect(birdX, birdY - 4 * P, 4 * P, 4 * P);
+    ctx.fillStyle = '#f2f6f8';
+    ctx.fillRect(birdX + P, birdY - 3 * P, 2 * P, 3 * P);
     ctx.fillStyle = '#d93829';
-    ctx.fillRect(birdX + P, birdY - P * 3, P, P);
+    ctx.fillRect(birdX + 2 * P, birdY - 5 * P, 2 * P, P);
     ctx.fillStyle = '#ffd166';
-    ctx.fillRect(birdX + P * 2, birdY - P * 2, Math.max(2, Math.floor(P * 0.6)), Math.max(2, Math.floor(P * 0.35)));
+    ctx.fillRect(birdX + 4 * P, birdY - 4 * P, 2 * P, P);
 
     const near = Math.abs(signedDx) < 250;
+    if (near && peckPhase === 0) {
+        particles?.spawnWoodchip(worldX - 3 * P, birdY - 3 * P);
+    }
+
     if (near && !triggeredSpots.has(sector)) {
         triggeredSpots.add(sector);
         player?.recordWildlifeSpot();
@@ -255,7 +333,7 @@ export function drawWoodpeckerTree(
     if (near && Math.abs(signedDx) < 190) {
         floatingTexts.push({
             x: sx,
-            y: birdY - P * 4,
+            y: birdY - 10 * P,
             text: tr('🐦 Tock-tock!', '🐦 Tap-tap!'),
             color: '#f4a261'
         });
@@ -266,34 +344,82 @@ export function drawRustlingBush(
     ctx: CanvasRenderingContext2D,
     sx: number,
     y: number,
-    P: number,
+    _legacyP: number,
     signedDx: number,
     sector: number,
     triggeredSpots: Set<number>,
+    floatingTexts: FloatingTextItem[],
     soundManager?: WorldAudioPort
 ): void {
-    const isNear = Math.abs(signedDx) < 170;
+    const isNear = Math.abs(signedDx) < 185;
+    const shake = isNear ? Math.round(Math.sin(Date.now() / 55) * 2) : 0;
 
     if (isNear && !triggeredSpots.has(sector)) {
         triggeredSpots.add(sector);
         soundManager?.playLeafRustle(Math.max(-0.9, Math.min(0.9, signedDx / 250)));
     }
 
-    ctx.fillStyle = '#15291c';
-    ctx.fillRect(sx - P * 3, y - P * 3, P * 7, P * 3);
-    ctx.fillStyle = '#284731';
-    ctx.fillRect(sx - P * 2, y - P * 5, P * 5, P * 3);
-    ctx.fillStyle = '#b3423b';
-    ctx.fillRect(sx - P, y - P * 4, P, P);
-    ctx.fillRect(sx + P * 2, y - P * 2, P, P);
+    // Lush shaded pixel bush with tiny berries
+    drawShadedFoliagePuff(ctx, sx + shake, y - 5 * P, 9, 5, P, '#16301f', '#285233', '#437846', '#0d1c12');
+    drawShadedFoliagePuff(ctx, sx - 6 * P + shake, y - 3 * P, 5, 4, P, '#16301f', '#254a2e', '#3b6b3e');
+    drawShadedFoliagePuff(ctx, sx + 6 * P + shake, y - 3 * P, 5, 4, P, '#16301f', '#254a2e', '#3b6b3e');
+    ctx.fillStyle = '#d94848';
+    ctx.fillRect(sx - 3 * P + shake, y - 6 * P, P, P);
+    ctx.fillRect(sx + 4 * P + shake, y - 4 * P, P, P);
 
+    // Charming Easter Egg critters emerging from the bush: Fox / Hedgehog / Field Mouse!
     if (isNear) {
-        const mouseOffset = Math.floor((170 - signedDx) * 0.35);
-        if (mouseOffset > 0 && mouseOffset < 180) {
-            ctx.fillStyle = '#6b4c30';
-            ctx.fillRect(sx + P * 3 + mouseOffset, y - P, P * 2, P);
-            ctx.fillStyle = '#3d2b22';
-            ctx.fillRect(sx + P * 2 + mouseOffset, y - P, P, P);
+        const critterKind = sector % 3;
+        const progress = Math.max(0, Math.min(180, Math.floor((185 - signedDx) * 0.4)));
+        if (progress > 8) {
+            const cx = sx + 8 * P + progress;
+            if (critterKind === 0) {
+                // Red Fox trotting with bushy white-tipped tail!
+                const trot = Math.round(Math.sin(progress * 0.25) * P);
+                ctx.fillStyle = OUTLINE;
+                ctx.fillRect(cx - 5 * P, y - 7 * P, 10 * P, 6 * P);
+                ctx.fillStyle = '#cf5c28';
+                ctx.fillRect(cx - 4 * P, y - 6 * P, 8 * P, 4 * P);
+                // Bushy tail + white tip
+                ctx.fillStyle = '#cf5c28';
+                ctx.fillRect(cx - 8 * P, y - 6 * P, 4 * P, 2 * P);
+                ctx.fillStyle = '#f5f5f5';
+                ctx.fillRect(cx - 9 * P, y - 6 * P, 2 * P, 2 * P);
+                // Fox ears + snout + dark paws
+                ctx.fillStyle = '#cf5c28';
+                ctx.fillRect(cx + 3 * P, y - 8 * P, 3 * P, 3 * P);
+                ctx.fillStyle = '#181412';
+                ctx.fillRect(cx + 6 * P, y - 6 * P, P, P);
+                ctx.fillRect(cx - 3 * P + trot, y - 2 * P, P, 2 * P);
+                ctx.fillRect(cx + 2 * P - trot, y - 2 * P, P, 2 * P);
+                if (progress < 90) {
+                    floatingTexts.push({ x: cx, y: y - 12 * P, text: tr('🦊 Fuchs!', '🦊 Fox!'), color: '#f4a261' });
+                }
+            } else if (critterKind === 1) {
+                // Cute waddling pixel Hedgehog!
+                ctx.fillStyle = OUTLINE;
+                ctx.fillRect(cx - 3 * P, y - 5 * P, 7 * P, 5 * P);
+                ctx.fillStyle = '#5c4636';
+                ctx.fillRect(cx - 2 * P, y - 4 * P, 4 * P, 3 * P);
+                ctx.fillStyle = '#8c725c';
+                ctx.fillRect(cx - 2 * P, y - 4 * P, P, P);
+                ctx.fillRect(cx, y - 4 * P, P, P);
+                ctx.fillStyle = '#d9bfa3';
+                ctx.fillRect(cx + 2 * P, y - 3 * P, 2 * P, 2 * P);
+                ctx.fillStyle = '#141210';
+                ctx.fillRect(cx + 3 * P, y - 3 * P, P, P);
+                if (progress < 90) {
+                    floatingTexts.push({ x: cx, y: y - 9 * P, text: tr('🦔 Igel!', '🦔 Hedgehog!'), color: '#d4b86a' });
+                }
+            } else {
+                // Quick field mouse
+                ctx.fillStyle = '#7a5a40';
+                ctx.fillRect(cx, y - 2 * P, 3 * P, 2 * P);
+                ctx.fillStyle = '#d9a7a7';
+                ctx.fillRect(cx - 2 * P, y - P, 2 * P, P);
+                ctx.fillStyle = '#141210';
+                ctx.fillRect(cx + 2 * P, y - 2 * P, P, P);
+            }
         }
     }
 }

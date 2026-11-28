@@ -131,7 +131,7 @@ export class HighlightSpawner {
         let type: HighlightType = 'WILDLIFE';
         if (typeRoll < 0.14) type = 'STREAM_BRIDGE';
         else if (typeRoll < 0.24) type = 'WIDE_RIVER';
-        else if (typeRoll < 0.33) type = 'WATERFALL_CLIFF';
+        else if (typeRoll < 0.33) type = biome.theme === 'CITY' ? 'STREAM_BRIDGE' : 'WATERFALL_CLIFF';
         else if (typeRoll < 0.43) type = 'SPRING_FOUNTAIN';
         else if (typeRoll < 0.62) type = 'WILDLIFE';
         else if (typeRoll < 0.74) type = 'SQUIRREL_TREE';

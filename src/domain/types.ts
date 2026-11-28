@@ -83,6 +83,8 @@ export interface PauseSnapshot {
     walkedKm: number;
     bonusTp: number;
     earnedNowTp: number;
+    targetDistanceKm?: number;
+    vpKmList: number[];
 }
 
 export interface NavStatus {

@@ -60,6 +60,8 @@ export class Game {
 
     private activeVpKmList: number[] = [];
     private hasVisitedVPAtKm = -1;
+    private announcedVpFar = new Set<number>();
+    private announcedVpNear = new Set<number>();
     private nextForkKm = 6;
     private hasVisitedForkAtKm = -1;
 
@@ -131,6 +133,8 @@ export class Game {
         this.terrain.targetDistanceKm = distanceKm;
 
         this.activeVpKmList = [];
+        this.announcedVpFar.clear();
+        this.announcedVpNear.clear();
         let currentVp = 6 + Math.floor(Math.random() * 4);
         while (currentVp < distanceKm - 3) {
             this.activeVpKmList.push(currentVp);
@@ -154,7 +158,13 @@ export class Game {
         const walkedKm = this.terrain.getOffset() / 1000;
         const bonusTp = this.player.karmaBonusTp + this.player.discoveryBonusTp + this.player.photoBonusTp;
         const earnedNowTp = Math.round(walkedKm * BALANCE_CONFIG.stage.tpPerKm) + bonusTp;
-        return { walkedKm, bonusTp, earnedNowTp };
+        return {
+            walkedKm,
+            bonusTp,
+            earnedNowTp,
+            targetDistanceKm: this.targetDistanceKm,
+            vpKmList: [...this.activeVpKmList]
+        };
     }
 
     public pause(): void {
@@ -207,6 +217,7 @@ export class Game {
     private handleWorldInteract(): void {
         const hit = this.terrain.tryInteractAtPlayer(this.player.x, this.player);
         if (hit === 'NPC_HELPED') {
+            this.terrain.spawnDiscoveryParticles(this.player.x, this.canvas.height, ['#ffd166', '#a3d977', '#ffffff']);
             this.soundManager.playKarmaBoostSound();
         } else if (hit === 'NPC_NO_ITEM') {
             this.soundManager.playNegativeEventSound();
@@ -214,24 +225,29 @@ export class Game {
             this.player.waterCharges = Math.min(this.player.maxWaterCharges, this.player.waterCharges + 1);
             this.player.addStamina(5);
             this.player.recordDiscovery(10);
-            this.player.notifySimple(tr('💧 QUELLE: +5% KRAFT, +1 WASSER & +10 TP!', '💧 SPRING: +5% STAMINA, +1 WATER & +10 TP!'), '#7cd1ff', 2.8);
+            this.terrain.spawnDiscoveryParticles(this.player.x, this.canvas.height, ['#7cd1ff', '#ccf2ff', '#ffffff']);
+            this.player.notifySimple(tr('💧 QUELLE · +5% · +1 💧 · +10 TP', '💧 SPRING · +5% · +1 💧 · +10 TP'), '#7cd1ff', 2.5);
             this.soundManager.playDrinkSound();
         } else if (hit === 'SUMMIT_VISTA') {
             this.player.recordDiscovery(10);
-            this.player.triggerFlowBoost(600, 4, tr('+4% GIPFEL-FLOW & +10 TP!', '+4% SUMMIT FLOW & +10 TP!'));
+            this.terrain.spawnDiscoveryParticles(this.player.x, this.canvas.height, ['#ffd166', '#fff5b8', '#a3d977']);
+            this.player.triggerFlowBoost(600, 4, tr('🏔️ GIPFEL-FLOW · +4% · +10 TP', '🏔️ SUMMIT FLOW · +4% · +10 TP'));
             this.soundManager.playBoostFanfare();
         } else if (hit === 'MOUNTAIN_LAKE') {
             this.player.recordDiscovery(10);
-            this.player.triggerFlowBoost(500, 4, tr('+4% SEE-FRISCHE & +10 TP!', '+4% LAKE BREEZE & +10 TP!'));
+            this.terrain.spawnDiscoveryParticles(this.player.x, this.canvas.height, ['#7cd1ff', '#a3d977', '#ffffff']);
+            this.player.triggerFlowBoost(500, 4, tr('🌊 SEE-FRISCHE · +4% · +10 TP', '🌊 LAKE BREEZE · +4% · +10 TP'));
             this.soundManager.playBoostFanfare();
         } else if (hit === 'BERRY_PATCH') {
             this.player.recordDiscovery(5);
             this.player.addStamina(4);
-            this.player.notifySimple(tr('🍓 WALDBEEREN: +4% KRAFT & +5 TP!', '🍓 WILD BERRIES: +4% STAMINA & +5 TP!'), '#ff8fa3', 2.8);
+            this.terrain.spawnDiscoveryParticles(this.player.x, this.canvas.height, ['#ff6b7a', '#ffd166', '#8cb369']);
+            this.player.notifySimple(tr('🍓 BEEREN · +4% · +5 TP', '🍓 BERRIES · +4% · +5 TP'), '#ff8fa3', 2.4);
             this.soundManager.playDiscoveryChime();
         } else if (hit === 'TRAIL_SHRINE') {
             this.player.recordDiscovery(10);
-            this.player.triggerFlowBoost(400, 5, tr('📖 WANDERSTEMPEL: +5% & +10 TP!', '📖 TRAIL STAMP: +5% & +10 TP!'));
+            this.terrain.spawnDiscoveryParticles(this.player.x, this.canvas.height, ['#ffd166', '#e63946', '#ffffff']);
+            this.player.triggerFlowBoost(400, 5, tr('📖 STEMPEL · +5% · +10 TP', '📖 TRAIL STAMP · +5% · +10 TP'));
             this.soundManager.playDiscoveryChime();
         }
     }
@@ -305,9 +321,9 @@ export class Game {
         }
 
         this.player.notifySimple(
-            tr(`📱 HANDY-NAVI (${Math.round(this.player.phoneBattery)}%): GENAU AUF GPX-KURS!`, `📱 PHONE NAVI (${Math.round(this.player.phoneBattery)}%): ON GPX TRACK!`),
+            tr(`📱 GPX-KURS OK (${Math.round(this.player.phoneBattery)}%)`, `📱 ON GPX TRACK (${Math.round(this.player.phoneBattery)}%)`),
             '#a3d977',
-            2.2
+            2.1
         );
         this.soundManager.playPhonePing();
     }
@@ -500,6 +516,7 @@ export class Game {
         if (this.stepAccumulator >= 0.56) {
             this.stepAccumulator = 0;
             this.soundManager.playStepSound(this.player.targetEffort);
+            this.terrain.spawnFootstepParticle(this.player.x, this.canvas.height, currentWeather);
         }
 
         // 5-km split notifications
@@ -519,12 +536,34 @@ export class Game {
             }
         }
 
-        // Aid station trigger
+        // Proactive Aid Station (VP) approach announcements (at 1.0 km & 350 m before each VP)
         const nextVpKm = this.activeVpKmList.find(vp => vp > this.hasVisitedVPAtKm);
-        if (nextVpKm !== undefined && currentDist >= nextVpKm) {
-            this.hasVisitedVPAtKm = nextVpKm;
-            this.openAidStationModal(nextVpKm);
-            return;
+        if (nextVpKm !== undefined) {
+            const distToVpKm = nextVpKm - currentDist;
+            const vpNum = this.terrain.getVpNumber(nextVpKm);
+            if (distToVpKm <= 1.0 && distToVpKm > 0.36 && !this.announcedVpFar.has(nextVpKm)) {
+                this.announcedVpFar.add(nextVpKm);
+                this.player.notifySimple(
+                    tr(`🏕️ VP ${vpNum} IN 1,0 KM (KM ${nextVpKm})`, `🏕️ AID ${vpNum} IN 1.0 KM (KM ${nextVpKm})`),
+                    '#7cd1ff',
+                    3.0
+                );
+                this.soundManager.playSpotAvailableCue(0);
+            } else if (distToVpKm <= 0.35 && distToVpKm > 0.02 && !this.announcedVpNear.has(nextVpKm)) {
+                this.announcedVpNear.add(nextVpKm);
+                const meters = Math.max(50, Math.round(distToVpKm * 1000));
+                this.player.notifySimple(
+                    tr(`🍲 VP ${vpNum} GLEICH VORAUS (${meters}M)!`, `🍲 AID ${vpNum} RIGHT AHEAD (${meters}M)!`),
+                    '#ffd166',
+                    3.0
+                );
+                this.soundManager.playChime();
+            }
+            if (currentDist >= nextVpKm) {
+                this.hasVisitedVPAtKm = nextVpKm;
+                this.openAidStationModal(nextVpKm);
+                return;
+            }
         }
 
         // Trail fork trigger
@@ -575,7 +614,11 @@ export class Game {
         this.atmosphere.draw(this.ctx, this.canvas.width, this.canvas.height, this.player, dtScale);
 
         const timeOfDay = this.atmosphere.getTimeOfDay();
+        const sunElevation = this.atmosphere.getSunElevation();
         const nightFactor = this.atmosphere.getNightFactor();
+        const rainIntensity = this.atmosphere.getRainIntensity();
+        const windStrength = this.atmosphere.getWindStrength();
+
         this.terrain.draw(
             this.ctx,
             this.canvas.width,
@@ -585,7 +628,22 @@ export class Game {
             this.player.x,
             dtScale,
             nightFactor,
-            this.player
+            this.player,
+            sunElevation,
+            rainIntensity,
+            windStrength
+        );
+
+        if (!this.isDemoMode) {
+            this.player.draw(this.ctx, this.terrain, this.canvas.height, nightFactor);
+        }
+
+        this.terrain.renderLightingPass(
+            this.ctx,
+            this.canvas.width,
+            this.canvas.height,
+            sunElevation,
+            nightFactor
         );
 
         this.atmosphere.drawWeatherOverlay(
@@ -597,7 +655,6 @@ export class Game {
         );
 
         if (!this.isDemoMode) {
-            this.player.draw(this.ctx, this.terrain, this.canvas.height, nightFactor);
             this.terrain.drawForegroundPrompts(this.ctx, this.canvas.width, this.canvas.height, this.player);
             if (this.pendingPhotoCapture) {
                 this.pendingPhotoCapture = false;

@@ -2,6 +2,7 @@ import { PIXEL_UI_FONT } from '../../config/gameConfig';
 import type { PlayerAppearance } from '../../domain/types';
 import { drawCharacterSprite } from '../../entities/PlayerSpriteRenderer';
 import { getLanguage, setLanguage, tr, type Language } from '../../i18n/i18n';
+import { drawPixelGlow } from '../../rendering/PixelArtPrimitives';
 
 export interface WelcomeViewCallbacks {
     onLanguageChange: (lang: Language) => void;
@@ -111,38 +112,64 @@ export function renderWelcomeView(
             step += 0.08;
             wCtx.imageSmoothingEnabled = false;
 
-            wCtx.fillStyle = '#101f33';
-            wCtx.fillRect(0, 0, 560, 60);
-            wCtx.fillStyle = '#243c52';
-            wCtx.fillRect(0, 60, 560, 45);
-            wCtx.fillStyle = '#8c583a';
-            wCtx.fillRect(0, 105, 560, 30);
-
-            wCtx.fillStyle = '#182b24';
-            wCtx.fillRect(0, 118, 560, 20);
-            wCtx.fillStyle = '#305c3b';
-            wCtx.fillRect(0, 134, 560, 36);
-            wCtx.fillStyle = '#b8924a';
-            wCtx.fillRect(0, 142, 560, 12);
-
-            [60, 120, 430, 495].forEach(tx => {
-                wCtx.fillStyle = '#2b1d16';
-                wCtx.fillRect(tx, 118, 8, 18);
-                wCtx.fillStyle = '#142b1d';
-                wCtx.fillRect(tx - 12, 96, 32, 24);
-                wCtx.fillStyle = '#24472c';
-                wCtx.fillRect(tx - 8, 78, 24, 20);
+            // Layered alpine twilight sky + stars
+            const skyCols = ['#0b1526', '#13243b', '#1f3752', '#3b4a5e', '#755952', '#b8764b'];
+            for (let b = 0; b < skyCols.length; b++) {
+                wCtx.fillStyle = skyCols[b];
+                wCtx.fillRect(0, b * 20, 560, 21);
+            }
+            wCtx.fillStyle = '#edf5f0';
+            [42, 96, 174, 248, 316, 405, 488, 526].forEach((sx, i) => {
+                if (Math.sin(Date.now() / 500 + i * 2) > -0.3) {
+                    wCtx.fillRect(sx, 12 + (i % 3) * 14, 3, 3);
+                }
             });
 
-            const flicker = (Math.floor(Date.now() / 140) % 2) * 4;
-            wCtx.fillStyle = '#4a3222';
-            wCtx.fillRect(350, 134, 24, 6);
-            wCtx.fillStyle = '#e05a47';
-            wCtx.fillRect(354, 118 - flicker, 16, 16 + flicker);
-            wCtx.fillStyle = '#ffd166';
-            wCtx.fillRect(358, 124, 8, 10);
+            // Distant misty alpine ridge
+            wCtx.fillStyle = '#1b2e3b';
+            for (let x = 0; x < 560; x += 6) {
+                const mh = Math.floor(Math.abs(Math.sin(x * 0.011)) * 34 + Math.cos(x * 0.023) * 10);
+                wCtx.fillRect(x, 114 - mh, 6, 40 + mh);
+            }
+            wCtx.fillStyle = '#152920';
+            wCtx.fillRect(0, 120, 560, 18);
+            wCtx.fillStyle = '#2d5738';
+            wCtx.fillRect(0, 134, 560, 36);
+            wCtx.fillStyle = '#9c835e';
+            wCtx.fillRect(0, 142, 560, 7);
+            wCtx.fillStyle = '#635037';
+            wCtx.fillRect(0, 149, 560, 3);
 
-            drawCharacterSprite(wCtx, 230, 142, 7, appearance, step, { showPlayerArrow: true });
+            // Crisp layered evergreen conifers
+            [52, 114, 434, 498].forEach((tx, idx) => {
+                const hOff = (idx % 2) * 10;
+                wCtx.fillStyle = '#261a14';
+                wCtx.fillRect(tx - 3, 118, 9, 20);
+                for (let t = 0; t < 4; t++) {
+                    const rw = 24 - t * 5;
+                    wCtx.fillStyle = t % 2 === 0 ? '#11261b' : '#1b3d2a';
+                    wCtx.fillRect(tx - rw, 116 - t * 14 - hOff, rw * 2 + 3, 15);
+                    wCtx.fillStyle = '#2d5c3e';
+                    wCtx.fillRect(tx - rw, 116 - t * 14 - hOff, rw, 9);
+                }
+            });
+
+            // Cozy flickering alpine campfire + warm radial glow
+            const flicker = (Math.floor(Date.now() / 130) % 2) * 3;
+            drawPixelGlow(wCtx, 366, 128, 56, '255, 178, 72', 0.42);
+            wCtx.fillStyle = '#4a3222';
+            wCtx.fillRect(352, 138, 28, 5);
+            wCtx.fillStyle = '#54636e';
+            wCtx.fillRect(348, 140, 6, 4);
+            wCtx.fillRect(378, 140, 6, 4);
+            wCtx.fillStyle = '#e05a47';
+            wCtx.fillRect(358, 123 - flicker, 16, 16 + flicker);
+            wCtx.fillStyle = '#ffd166';
+            wCtx.fillRect(362, 129, 8, 10);
+            wCtx.fillStyle = '#fff8cc';
+            wCtx.fillRect(365, 133, 3, 5);
+
+            drawCharacterSprite(wCtx, 232, 144, 3, appearance, step, { showPlayerArrow: true });
 
             welcomeAnimId = requestAnimationFrame(drawWelcomeAnim);
         };

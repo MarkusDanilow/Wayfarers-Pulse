@@ -146,7 +146,7 @@ export function renderCharacterCreatorModal(
                                 ${isFirstTimeOnboarding ? tr('🥾 ERSTELLE DEINE WANDER-FIGUR', '🥾 CREATE YOUR HIKER') : tr('👕 CHARAKTER ANPASSEN', '👕 CUSTOMIZE HIKER')}
                             </div>
                             <div style="font-size: 15px; font-weight: 800; color: #a3d977;">
-                                ${tr('Wähle Körperform, Frisur und mische jede Farbe stufenlos per Regler!', 'Choose body shape, hairstyle & blend every color smoothly via sliders!')}
+                                ${tr('Wähle Stil, Frisur und mische jede Farbe stufenlos per Regler!', 'Choose style, hairstyle & blend every color smoothly via sliders!')}
                             </div>
                         </div>
                         <button id="btn-random-char" style="
@@ -182,9 +182,6 @@ export function renderCharacterCreatorModal(
                             </div>
 
                             <div style="margin-top: 12px;">
-                                <div style="font-size: 14px; color: #ffd166; font-weight: 900; margin-bottom: 6px; text-align: center;">
-                                    ${tr('KÖRPERFORM', 'BODY TYPE')}
-                                </div>
                                 <div style="display: flex; gap: 6px;">${bodyBtns}</div>
                             </div>
 
@@ -241,12 +238,14 @@ export function renderCharacterCreatorModal(
                 pCtx.clearRect(0, 0, prevCanvas.width, prevCanvas.height);
                 pCtx.imageSmoothingEnabled = false;
 
-                pCtx.fillStyle = '#58875a';
-                pCtx.fillRect(15, 158, 160, 10);
+                pCtx.fillStyle = '#9c8562';
+                pCtx.fillRect(15, 160, 160, 6);
+                pCtx.fillStyle = '#4f7d4d';
+                pCtx.fillRect(15, 166, 160, 6);
                 pCtx.fillStyle = '#3d2b22';
-                pCtx.fillRect(15, 168, 160, 22);
+                pCtx.fillRect(15, 172, 160, 18);
 
-                drawCharacterSprite(pCtx, 95, 158, 10, appearance, previewStep, {
+                drawCharacterSprite(pCtx, 95, 161, 5, appearance, previewStep, {
                     showPlayerArrow: false
                 });
 

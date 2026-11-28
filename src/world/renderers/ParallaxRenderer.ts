@@ -1,9 +1,12 @@
 import type { BiomeConfig } from '../../config/landscapeThemes';
+import { LightingPostFx } from '../../rendering/LightingPostFx';
+import { blendHex, shadeHex } from '../../rendering/PixelArtPrimitives';
 import { deterministicHash } from '../../utils/math';
 
 /**
- * Renders the 3 background parallax layers (far mountain/city skyline, mid hills/huts, near meadow)
- * and the dark foreground grass silhouette at the bottom edge of the viewport.
+ * High-fidelity 3-plane parallax backdrop with true atmospheric perspective:
+ * each background plane blends progressively toward the sky horizon color and is separated
+ * by subtle depth-haze mist veils so the active trail & characters stand out effortlessly.
  */
 export function drawParallaxLayers(
     ctx: CanvasRenderingContext2D,
@@ -12,116 +15,197 @@ export function drawParallaxLayers(
     offset: number,
     bgOffset: number,
     biome: BiomeConfig,
-    pixelSize: number,
-    nightFactor: number
+    _pixelSize: number,
+    nightFactor: number,
+    sunElevation = 0.5,
+    rainIntensity = 0
 ): void {
-    const P = pixelSize;
+    const P = 3;
+    const stepBg = P * 2; // 6px crisp horizon stepping
     const loweredRefY = Math.floor((height * 0.71) / P) * P;
-    const stepBg = P * 2;
+    const horizonHex = LightingPostFx.getHorizonHazeColor(sunElevation, rainIntensity);
 
-    // 1. Far mountain peaks / city skyline
-    const farScroll = bgOffset * 0.5;
+    // -------------------------------------------------------------------------
+    // LAYER 1: Far Mountain Peaks / European City Skyline (heavy atmospheric perspective)
+    // -------------------------------------------------------------------------
+    const farPeakFill = blendHex(biome.farPeakCol, horizonHex, 0.46);
+    const farPeakLit = blendHex(shadeHex(biome.farPeakCol, 0.12), horizonHex, 0.38);
+    const farSnowFill = blendHex(biome.farSnowCol, horizonHex, 0.25);
+
+    const farScroll = bgOffset * 0.45;
     const startFarWx = Math.floor(farScroll / stepBg) * stepBg;
+    let prevFarY = loweredRefY - 220;
+
     for (let wx = startFarWx - stepBg; wx <= startFarWx + width + stepBg * 2; wx += stepBg) {
         const sx = Math.floor(wx - farScroll);
         if (biome.theme === 'CITY') {
-            const blockIdx = Math.floor(wx / (stepBg * 3));
-            const bH = 85 + Math.floor(deterministicHash(blockIdx * 9.3) * 190);
-            const py = Math.floor((loweredRefY - 170 - bH) / P) * P;
-            ctx.fillStyle = blockIdx % 3 === 0 ? '#1b2430' : biome.farPeakCol;
+            const blockIdx = Math.floor(wx / (stepBg * 4));
+            const bH = 90 + Math.floor(deterministicHash(blockIdx * 9.3) * 185);
+            const py = Math.floor((loweredRefY - 165 - bH) / P) * P;
+            const isChurchSpire = blockIdx % 11 === 0 && (wx % (stepBg * 4) === stepBg * 2);
+
+            ctx.fillStyle = blockIdx % 3 === 0 ? shadeHex(farPeakFill, -0.06) : farPeakFill;
             ctx.fillRect(sx, py, stepBg, height - py);
-            if (nightFactor > 0.12 && deterministicHash(blockIdx * 4.1) > 0.45 && (wx % (stepBg * 2) === 0)) {
+
+            // Distant European gothic spire / clocktower silhouette
+            if (isChurchSpire) {
+                ctx.fillStyle = shadeHex(farPeakFill, -0.08);
+                ctx.fillRect(sx, py - 54, stepBg, 54);
+                ctx.fillRect(sx + 1, py - 72, P, 18);
+                if (nightFactor > 0.15) {
+                    ctx.fillStyle = '#ffd97d';
+                    ctx.fillRect(sx + 1, py - 34, P, P);
+                }
+            } else if (nightFactor > 0.12 && deterministicHash(blockIdx * 4.1) > 0.42 && (wx % (stepBg * 2) === 0)) {
                 ctx.fillStyle = '#ffd166';
-                ctx.fillRect(sx + Math.floor(P * 0.5), py + P * 3, P, P);
+                ctx.fillRect(sx + 1, py + P * 4, P, P);
+                ctx.fillRect(sx + 1, py + P * 8, P, P);
             }
         } else {
-            const mountainScale = biome.hasSnowCaps ? 280 : (biome.theme === 'MEADOW' ? 140 : 190);
-            const sharpPeak = Math.pow(Math.abs(Math.sin(wx * 0.00032)), 0.75) * mountainScale;
-            const rawY = loweredRefY - 195 - sharpPeak + (Math.sin(wx * 0.0011) * 35);
+            const mountainScale = biome.hasSnowCaps ? 290 : (biome.theme === 'MEADOW' ? 145 : 195);
+            const sharpPeak = Math.pow(Math.abs(Math.sin(wx * 0.00032)), 0.72) * mountainScale;
+            const cragDetail = Math.sin(wx * 0.0011) * 32 + Math.cos(wx * 0.0029) * 10;
+            const rawY = loweredRefY - 195 - sharpPeak + cragDetail;
             const py = Math.floor(rawY / P) * P;
 
-            ctx.fillStyle = biome.farPeakCol;
+            // Sunlit left ridge face vs shaded right face
+            const isSunlitFace = py <= prevFarY;
+            ctx.fillStyle = isSunlitFace ? farPeakLit : farPeakFill;
             ctx.fillRect(sx, py, stepBg, height - py);
 
-            if (biome.hasSnowCaps && sharpPeak > 140) {
-                const snowDepth = Math.floor(((sharpPeak - 140) * 0.45) / P) * P;
-                ctx.fillStyle = biome.farSnowCol;
-                ctx.fillRect(sx, py, stepBg, Math.max(P, snowDepth));
+            if (biome.hasSnowCaps && sharpPeak > 132) {
+                const snowDepth = Math.floor(((sharpPeak - 132) * 0.48) / P) * P;
+                ctx.fillStyle = isSunlitFace ? farSnowFill : blendHex(farSnowFill, farPeakFill, 0.35);
+                ctx.fillRect(sx, py, stepBg, Math.max(P * 2, snowDepth));
             }
+            prevFarY = py;
         }
     }
 
-    // 2. Mid hills & distant village/alpine huts
+    // Mist separator between Layer 1 and Layer 2
+    LightingPostFx.drawDepthHazeVeil(ctx, width, height, horizonHex, 0.34, 0.22, 0.78);
+
+    // -------------------------------------------------------------------------
+    // LAYER 2: Mid Forested Hills & Tiny Distant Villages (medium atmospheric haze)
+    // -------------------------------------------------------------------------
+    const midHillFill = blendHex(biome.midHillCol, horizonHex, 0.28);
+    const midHillCrest = blendHex(shadeHex(biome.midHillCol, 0.08), horizonHex, 0.22);
+
     const midScroll = bgOffset;
     const startMidWx = Math.floor(midScroll / stepBg) * stepBg;
     for (let wx = startMidWx - stepBg; wx <= startMidWx + width + stepBg * 2; wx += stepBg) {
         const sx = Math.floor(wx - midScroll);
-        const hillWave = Math.sin(wx * 0.0008) * 75 + Math.cos(wx * 0.0019) * 35;
-        const treeTops = (biome.theme === 'MEADOW' || biome.theme === 'CITY')
-            ? P
-            : ((Math.floor(wx / stepBg) % 2 === 0) ? P * 3 : P);
-        const py = Math.floor((loweredRefY - 140 - hillWave - treeTops) / P) * P;
+        const hillWave = Math.sin(wx * 0.0008) * 72 + Math.cos(wx * 0.0019) * 34;
+        const pineJagged = (biome.theme === 'MEADOW' || biome.theme === 'CITY')
+            ? 0
+            : Math.floor(deterministicHash(Math.floor(wx / stepBg) * 3.7) * 4) * P;
+        const py = Math.floor((loweredRefY - 138 - hillWave - pineJagged) / P) * P;
 
-        ctx.fillStyle = biome.midHillCol;
+        ctx.fillStyle = midHillFill;
         ctx.fillRect(sx, py, stepBg, height - py);
+        ctx.fillStyle = midHillCrest;
+        ctx.fillRect(sx, py, stepBg, P * 2);
 
-        const hutSlot = Math.floor(wx / (stepBg * 14));
+        // Distant valley village cottages / alpine chapel silhouettes
+        const hutSlot = Math.floor(wx / (stepBg * 22));
         if (
-            wx % (stepBg * 14) === 0 &&
-            (biome.theme === 'VILLAGE' || biome.theme === 'CITY' || deterministicHash(hutSlot * 7.3) > 0.65)
+            wx % (stepBg * 22) === 0 &&
+            (biome.theme === 'VILLAGE' || biome.theme === 'CITY' || deterministicHash(hutSlot * 7.3) > 0.62)
         ) {
-            const roofCol = biome.theme === 'CITY' ? '#2c3947' : '#5e2b22';
-            ctx.fillStyle = '#182124';
-            ctx.fillRect(sx, py - P * 3, P * 4, P * 3);
+            const roofCol = blendHex(biome.theme === 'CITY' ? '#364654' : '#73382c', horizonHex, 0.30);
+            const wallCol = blendHex('#263238', horizonHex, 0.25);
+            ctx.fillStyle = wallCol;
+            ctx.fillRect(sx, py - P * 4, P * 6, P * 4);
             ctx.fillStyle = roofCol;
-            ctx.fillRect(sx - P, py - P * 4, P * 6, P);
-            if (nightFactor > 0.15) {
-                ctx.fillStyle = '#ffd166';
-                ctx.fillRect(sx + P, py - P * 2, P, P);
+            ctx.fillRect(sx - P, py - P * 5, P * 8, P);
+            ctx.fillRect(sx + P, py - P * 6, P * 4, P);
+            if (nightFactor > 0.14) {
+                ctx.fillStyle = '#ffd97d';
+                ctx.fillRect(sx + P, py - P * 3, P, P);
+                ctx.fillRect(sx + P * 4, py - P * 3, P, P);
             }
         }
     }
 
-    // 3. Near meadow ridge
-    const nearScroll = offset * 0.48;
+    // Mist separator between Layer 2 and Layer 3
+    LightingPostFx.drawDepthHazeVeil(ctx, width, height, horizonHex, 0.24, 0.36, 0.82);
+
+    // -------------------------------------------------------------------------
+    // LAYER 3: Near Meadow Foothills & Distant Silhouetted Pines
+    // -------------------------------------------------------------------------
+    const nearFill = blendHex(biome.nearMeadowCol, horizonHex, 0.16);
+    const nearCrest = blendHex(biome.theme === 'CITY' ? '#515e69' : '#3d704a', horizonHex, 0.14);
+    const nearPineCol = blendHex('#1b3626', horizonHex, 0.18);
+
+    const nearScroll = offset * 0.44;
     const startNearWx = Math.floor(nearScroll / stepBg) * stepBg;
     for (let wx = startNearWx - stepBg * 2; wx <= startNearWx + width + stepBg * 2; wx += stepBg) {
         const sx = Math.floor(wx - nearScroll);
-        const meadowWave = Math.sin(wx * 0.0014) * 50 + Math.sin(wx * 0.0031) * 24;
-        const py = Math.floor((loweredRefY - 64 - meadowWave) / P) * P;
+        const meadowWave = Math.sin(wx * 0.0014) * 48 + Math.sin(wx * 0.0031) * 22;
+        const py = Math.floor((loweredRefY - 66 - meadowWave) / P) * P;
 
-        ctx.fillStyle = biome.nearMeadowCol;
+        ctx.fillStyle = nearFill;
         ctx.fillRect(sx, py, stepBg, height - py);
-
-        ctx.fillStyle = biome.theme === 'CITY' ? '#49545e' : '#386b48';
+        ctx.fillStyle = nearCrest;
         ctx.fillRect(sx, py, stepBg, P * 2);
 
         const bgTreeSlot = Math.floor(wx / stepBg);
-        if (bgTreeSlot % 6 === 0 && deterministicHash(bgTreeSlot) > (biome.theme === 'MEADOW' ? 0.72 : 0.35)) {
-            ctx.fillStyle = '#1e3d2b';
-            ctx.fillRect(sx, py - P * 6, P * 3, P * 6);
-            ctx.fillRect(sx - P, py - P * 4, P * 5, P * 3);
+        if (bgTreeSlot % 9 === 0 && deterministicHash(bgTreeSlot * 2.1) > (biome.theme === 'MEADOW' ? 0.72 : 0.38)) {
+            ctx.fillStyle = nearPineCol;
+            ctx.fillRect(sx + P, py - P * 9, P * 2, P * 9);
+            ctx.fillRect(sx, py - P * 7, P * 4, P * 5);
+            ctx.fillRect(sx - P, py - P * 4, P * 6, P * 3);
         }
     }
+
+    // Soft atmospheric separator right behind midground trees/houses so the trail plane pops!
+    LightingPostFx.drawDepthHazeVeil(
+        ctx,
+        width,
+        height,
+        horizonHex,
+        nightFactor > 0.4 ? 0.14 : 0.22,
+        0.46,
+        0.86
+    );
 }
 
+/**
+ * Crisp 16-bit foreground grass blades & nodding ferns gliding along the lower viewport edge.
+ */
 export function drawForegroundGrassSilhouette(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
     offset: number,
-    pixelSize: number
+    _pixelSize: number
 ): void {
-    const P = pixelSize;
-    const fgScroll = offset * 1.35;
+    const P = 3;
+    const fgScroll = offset * 1.38;
     const stepFg = P * 2;
     const startFgWx = Math.floor(fgScroll / stepFg) * stepFg;
+    const sway = Math.round(Math.sin(Date.now() / 650));
+
     for (let wx = startFgWx - stepFg; wx <= startFgWx + width + stepFg * 2; wx += stepFg) {
         const sx = Math.floor(wx - fgScroll);
         const fgIdx = Math.floor(wx / stepFg);
         const hRoll = deterministicHash(fgIdx * 5.3);
-        const bladeH = (2 + Math.floor(hRoll * 4)) * P;
-        ctx.fillStyle = '#050806';
+        const bladeH = (3 + Math.floor(hRoll * 5)) * P;
+
+        ctx.fillStyle = '#070d0a';
         ctx.fillRect(sx, height - bladeH, stepFg, bladeH);
+
+        // Tall individual tapered grass blade tip
+        if (hRoll > 0.62) {
+            ctx.fillStyle = '#0c1711';
+            ctx.fillRect(sx + sway * P, height - bladeH - P * 2, P, P * 2);
+        }
+        // Occasional silhouetted woodland fern frond
+        if (fgIdx % 19 === 0 && hRoll > 0.4) {
+            ctx.fillStyle = '#09120d';
+            ctx.fillRect(sx, height - bladeH - P * 4, P, P * 4);
+            ctx.fillRect(sx - P, height - bladeH - P * 3, P * 3, P);
+            ctx.fillRect(sx - P * 2, height - bladeH - P * 2, P * 5, P);
+        }
     }
 }
