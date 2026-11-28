@@ -236,8 +236,8 @@ export class AtmosphereRenderer {
         // 5. Sky Easter Egg #1: Distant Hot-Air Balloon on calm clear daytime skies
         if (nightFactor < 0.25 && rainIntensity < 0.1 && state.currentWeather === 'CLEAR') {
             const cycleSpan = width + 520;
-            const balloonX = Math.floor(((width + 260) - ((nowMs * 0.0085) % cycleSpan)) / P) * P;
-            const balloonY = Math.floor((height * 0.16 + Math.sin(nowMs / 2400) * 14) / P) * P;
+            const balloonX = Math.round((width + 260) - ((nowMs * 0.0085) % cycleSpan));
+            const balloonY = Math.round(height * 0.16 + Math.sin(nowMs / 2400) * 14);
             if (balloonX > -60 && balloonX < width + 60) {
                 this.drawHotAirBalloon(ctx, balloonX, balloonY, P, nowMs);
             }
@@ -264,8 +264,8 @@ export class AtmosphereRenderer {
         for (const cl of state.clouds) {
             cl.x -= (cl.speed + windStrength * 0.85) * dtScale;
             if (cl.x < -cl.w - 80) cl.x = width + 90;
-            const cx = Math.floor(cl.x / P) * P;
-            const cy = Math.floor(cl.y / P) * P;
+            const cx = Math.round(cl.x);
+            const cy = Math.round(cl.y);
             const cw = Math.max(72, Math.floor(cl.w / P) * P);
             const ch = Math.max(24, Math.floor(cl.h / P) * P);
 
@@ -289,8 +289,8 @@ export class AtmosphereRenderer {
         // 7. Sky Easter Egg #2: Soaring Alpine Eagle gliding high in clear air
         if (nightFactor < 0.55 && rainIntensity < 0.3) {
             const eagleSpan = width + 700;
-            const eagleX = Math.floor((((nowMs * 0.028) % eagleSpan) - 220) / P) * P;
-            const eagleY = Math.floor((height * 0.14 + Math.sin(nowMs / 1500) * 18) / P) * P;
+            const eagleX = Math.round(((nowMs * 0.028) % eagleSpan) - 220);
+            const eagleY = Math.round(height * 0.14 + Math.sin(nowMs / 1500) * 18);
             if (eagleX > -50 && eagleX < width + 50) {
                 const bank = Math.sin(nowMs / 950);
                 ctx.fillStyle = '#1b1714';
@@ -351,8 +351,8 @@ export class AtmosphereRenderer {
             if (l.y > height * 0.75) l.y = 20;
             if (l.y < 0) l.y = height * 0.6;
 
-            const px = Math.floor(l.x / P) * P;
-            const py = Math.floor(l.y / P) * P;
+            const px = Math.round(l.x);
+            const py = Math.round(l.y);
 
             if (l.isFirefly) {
                 const pulse = 0.2 + Math.sin(now * 2 + l.swayOffset) * 0.25 + (nightFactor * 0.45);
@@ -383,8 +383,8 @@ export class AtmosphereRenderer {
                     bf.x = width + 20 + Math.random() * 140;
                     bf.y = height * (0.46 + Math.random() * 0.22);
                 }
-                const bx = Math.floor(bf.x / P) * P;
-                const py = Math.floor(by / P) * P;
+                const bx = Math.round(bf.x);
+                const py = Math.round(by);
                 const flap = Math.sin(bf.phase) > 0;
                 ctx.globalAlpha = 0.9;
                 ctx.fillStyle = '#1c1815';

@@ -438,9 +438,9 @@ export function drawPlayerEntity(
     nightFactor: number
 ): void {
     const P = PLAYER_SPRITE_P;
-    const worldX = player.x + terrain.getOffset();
-    const groundY = Math.floor(terrain.getHeightAt(worldX, canvasHeight * 0.64) / P) * P;
-    const px = Math.floor(player.x / P) * P;
+    const px = Math.round(player.x);
+    const camX = Math.round(terrain.getOffset());
+    const groundY = Math.floor(terrain.getHeightAt(px + camX, canvasHeight * 0.64) / P) * P;
     const bob = Math.abs(Math.sin(player.stepPhase)) > 0.62 ? P : 0;
     const py = groundY - bob;
     const hasFlow = player.flowMetersRemaining > 0;

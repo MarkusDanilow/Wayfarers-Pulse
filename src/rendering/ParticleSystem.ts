@@ -138,18 +138,18 @@ export class ParticleSystem {
         this.particles = this.particles.filter(p => p.life > 0);
     }
 
-    public draw(ctx: CanvasRenderingContext2D, worldOffset: number, screenWidth: number): void {
+    public draw(ctx: CanvasRenderingContext2D, camX: number, screenWidth: number): void {
         if (this.particles.length === 0) return;
         ctx.save();
         for (const p of this.particles) {
-            const sx = Math.round(p.worldX - worldOffset);
+            const sx = Math.round(p.worldX) - camX;
             if (sx < -24 || sx > screenWidth + 24) continue;
             const ratio = Math.max(0, Math.min(1, p.life / p.maxLife));
             const baseAlpha = p.kind === 'SMOKE' ? 0.38 : (p.kind === 'MIST' ? 0.45 : 0.92);
             ctx.globalAlpha = ratio * baseAlpha;
             ctx.fillStyle = p.color;
             const sz = p.kind === 'SMOKE' ? Math.round(p.size * (1.5 - ratio * 0.5)) : p.size;
-            ctx.fillRect(Math.floor(sx / 3) * 3, Math.floor(p.y / 3) * 3, sz, sz);
+            ctx.fillRect(sx, Math.round(p.y), sz, sz);
         }
         ctx.restore();
     }

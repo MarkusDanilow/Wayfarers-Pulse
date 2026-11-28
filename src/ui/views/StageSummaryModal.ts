@@ -15,6 +15,7 @@ export interface StageSummaryViewData {
 export interface StageSummaryCallbacks {
     onNextStage: (nextEvent: HikingEventConfig) => void;
     onBackToMenu: () => void;
+    onOpenGallery?: () => void;
 }
 
 export function renderStageSummaryModal(
@@ -63,8 +64,16 @@ export function renderStageSummaryModal(
 
     const photosHtml = stats.capturedPhotos && stats.capturedPhotos.length > 0 ? `
         <div class="trail-well" style="border-color: rgba(124,209,255,0.28); margin-bottom: 14px;">
-            <div style="font-size: 13px; font-weight: 700; color: #7cd1ff; margin-bottom: 8px; letter-spacing: 1px;">
-                📸 ${tr(`DEIN ETAPPEN-ALBUM (${stats.photoCount} SCHNAPPSCHÜSSE):`, `YOUR STAGE ALBUM (${stats.photoCount} SNAPSHOTS):`)}
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
+                <span style="font-size: 13px; font-weight: 700; color: #7cd1ff; letter-spacing: 1px;">
+                    📸 ${tr(`DEIN ETAPPEN-ALBUM (${stats.photoCount} GESPEICHERT):`, `YOUR STAGE ALBUM (${stats.photoCount} SAVED):`)}
+                </span>
+                ${callbacks.onOpenGallery ? `
+                    <button id="btn-summary-open-gallery" class="pixel-btn" style="
+                        padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+                        background: #14242b; border: 2px solid #7cd1ff; color: #7cd1ff;
+                    ">🖼️ ${tr('GALERIE ÖFFNEN', 'OPEN GALLERY')}</button>
+                ` : ''}
             </div>
             <div style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px;">
                 ${stats.capturedPhotos.map(ph => `
@@ -178,6 +187,12 @@ export function renderStageSummaryModal(
 
     container.querySelector('#btn-next-stage')?.addEventListener('click', finishNext);
     container.querySelector('#btn-back-menu')?.addEventListener('click', finishMenu);
+    container.querySelector('#btn-summary-open-gallery')?.addEventListener('click', () => {
+        if (closed) return;
+        closed = true;
+        cleanupKeys();
+        callbacks.onOpenGallery?.();
+    });
 
     return () => {
         closed = true;

@@ -1,6 +1,7 @@
 export interface GameInputCallbacks {
     isActive: () => boolean;
-    isPaused: () => boolean;
+    /** True whenever gameplay input must be blocked (paused, modal open, or post-modal grace window). */
+    isBlocked: () => boolean;
     onResize: () => void;
     onAdjustEffort: (delta: number) => void;
     onUseWater: () => void;
@@ -28,26 +29,39 @@ export class InputController {
         window.addEventListener('resize', () => callbacks.onResize(), { signal });
 
         window.addEventListener('wheel', (e) => {
-            if (!callbacks.isActive() || callbacks.isPaused()) return;
+            if (!callbacks.isActive() || callbacks.isBlocked()) return;
             callbacks.onAdjustEffort(e.deltaY < 0 ? 0.1 : -0.1);
         }, { signal, passive: true });
 
         window.addEventListener('keydown', (e) => {
-            if (!callbacks.isActive() || callbacks.isPaused()) return;
+            if (!callbacks.isActive() || callbacks.isBlocked()) return;
 
+            // Continuous effort controls allow key-repeat while held down
             if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
                 e.preventDefault();
                 callbacks.onAdjustEffort(0.1);
-            } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+                return;
+            }
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
                 e.preventDefault();
                 callbacks.onAdjustEffort(-0.1);
-            } else if (e.key === '1') {
+                return;
+            }
+
+            // All discrete gear & world action keys ignore OS key-repeat to prevent accidental double triggers
+            if (e.repeat) return;
+
+            if (e.key === '1') {
+                e.preventDefault();
                 callbacks.onUseWater();
             } else if (e.key === '2') {
+                e.preventDefault();
                 callbacks.onUseSnack();
             } else if (e.key === '3' || e.key === 'r' || e.key === 'R') {
+                e.preventDefault();
                 callbacks.onToggleRainJacket();
             } else if (e.key === '4') {
+                e.preventDefault();
                 callbacks.onUsePlaster();
             } else if (e.key === 'h' || e.key === 'H') {
                 e.preventDefault();

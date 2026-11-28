@@ -33,15 +33,27 @@ export function renderAidStationModal(
     };
 
     const remKmText = targetDistanceKm !== undefined
-        ? tr(`${Math.max(0, targetDistanceKm - km).toFixed(1)} KM bis Ziel`, `${Math.max(0, targetDistanceKm - km).toFixed(1)} KM to finish`)
+        ? tr(`Rest: ${Math.max(0, targetDistanceKm - km).toFixed(1)} KM`, `Left: ${Math.max(0, targetDistanceKm - km).toFixed(1)} KM`)
         : tr('Freies Training', 'Free Training');
 
-    const timeInfo = maxTimeSeconds
-        ? tr(
-            `${formatHoursMinutes(player.elapsedSeconds)} / ${formatHoursMinutes(maxTimeSeconds)}`,
-            `${formatHoursMinutes(player.elapsedSeconds)} / ${formatHoursMinutes(maxTimeSeconds)}`
-        )
-        : formatHoursMinutes(player.elapsedSeconds);
+    const elapsedStr = formatHoursMinutes(player.elapsedSeconds);
+    const timeRowHtml = maxTimeSeconds
+        ? (() => {
+            const limitStr = formatHoursMinutes(maxTimeSeconds);
+            const remSecs = Math.max(0, maxTimeSeconds - player.elapsedSeconds);
+            const remStr = formatHoursMinutes(remSecs);
+            const bufferCol = remSecs < 2400 ? '#ff6b5b' : (remSecs < 4500 ? '#ffd166' : '#a3d977');
+            return `
+                <span>📏 ${remKmText}</span>
+                <span>⏱️ ${tr('Marschzeit', 'Elapsed')}: <strong style="color:#ffffff;">${elapsedStr}</strong></span>
+                <span>🏁 ${tr('Zeitlimit', 'Cutoff')}: <strong style="color:#ffd166;">${limitStr}</strong></span>
+                <span style="color:${bufferCol};">⏳ ${tr('Noch', 'Left')}: <strong>${remStr}</strong></span>
+            `;
+        })()
+        : `
+            <span>📏 ${remKmText}</span>
+            <span>⏱️ ${tr('Marschzeit', 'Elapsed')}: <strong style="color:#ffffff;">${elapsedStr}</strong></span>
+        `;
 
     const recBadge = (choice: AidStationChoice) => choice === defaultChoice
         ? `<kbd class="trail-keycap">SPACE</kbd>`
@@ -49,21 +61,28 @@ export function renderAidStationModal(
 
     container.innerHTML = `
         <div class="menu-backdrop">
-            <div class="pixel-panel trail-dialog" style="border-color: #ffd166; max-width: 700px; width: 94%;">
+            <div class="pixel-panel trail-dialog" style="border-color: #ffd166; max-width: 720px; width: 94%;">
                 <div class="trail-header">
                     <div>
                         <div class="trail-kicker" style="color: #7cd1ff;">⛺ ${tr('VERPFLEGUNGSPOSTEN ERREICHT', 'AID STATION REACHED')}</div>
                         <div class="trail-title" style="color: #ffd166;">${tr('VP', 'AID')} ${vpNum} · ${km} KM</div>
-                        <div class="trail-subtitle">${tr('Wähle deine Pause – mehr Erholung kostet Marschzeit:', 'Choose your stop — deeper recovery costs clock time:')}</div>
+                        <div class="trail-subtitle">${tr('Wähle deine Pause – längere Rast wird zur Marschzeit addiert:', 'Choose your stop — rest minutes are added to your elapsed time:')}</div>
                     </div>
                     <div class="trail-pill" style="border-color: #8cb369; color: #a3d977;">
                         ⚡ ${Math.round(player.stamina)}% / MAX ${currentCap}%
                     </div>
                 </div>
 
-                <div class="trail-well" style="margin-bottom: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 15px; font-weight: 700; color: #cbd9de;">
-                    <span>📏 ${remKmText} · ⏱️ ${timeInfo}</span>
-                    <span>💧 ${player.waterCharges}/${player.maxWaterCharges} · 🍫 ${player.snackCharges}/${player.maxSnackCharges} · 🩹 ${player.plasterCharges}/${player.maxPlasterCharges}${player.hasBlister ? tr(' (BLASE!)', ' (BLISTER!)') : ''} · 🔋 ${Math.round(player.phoneBattery)}%</span>
+                <div class="trail-well" style="margin-bottom: 14px; display: flex; flex-direction: column; gap: 7px; font-size: 14px; font-weight: 700; color: #cbd9de;">
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;">
+                        ${timeRowHtml}
+                    </div>
+                    <div style="border-top: 1px solid rgba(255,255,255,0.10); padding-top: 7px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; color: #b5c7be;">
+                        <span>💧 ${tr('Wasser', 'Water')}: <strong style="color:#7cd1ff;">${player.waterCharges}/${player.maxWaterCharges}</strong></span>
+                        <span>🍫 ${tr('Riegel', 'Snacks')}: <strong style="color:#ffd166;">${player.snackCharges}/${player.maxSnackCharges}</strong></span>
+                        <span>🩹 ${tr('Pflaster', 'Plaster')}: <strong style="color:#ffffff;">${player.plasterCharges}/${player.maxPlasterCharges}</strong>${player.hasBlister ? `<strong style="color:#ff6b5b;"> ${tr('(BLASE!)', '(BLISTER!)')}</strong>` : ''}</span>
+                        <span>🔋 ${tr('Akku', 'Battery')}: <strong style="color:#a3d977;">${Math.round(player.phoneBattery)}%</strong></span>
+                    </div>
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -111,9 +130,19 @@ export function renderAidStationModal(
         onConfirm: () => finish(defaultChoice),
         onCancel: () => finish('EXPRESS'),
         onExtraKey: (e) => {
-            if (e.key === '1') { e.preventDefault(); finish('EXPRESS'); }
-            else if (e.key === '2') { e.preventDefault(); finish('BROTH'); }
-            else if (e.key === '3') { e.preventDefault(); finish('MEDICAL'); }
+            if (e.key === '1') {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                finish('EXPRESS');
+            } else if (e.key === '2') {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                finish('BROTH');
+            } else if (e.key === '3') {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                finish('MEDICAL');
+            }
         }
     });
 

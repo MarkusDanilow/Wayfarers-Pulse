@@ -28,7 +28,7 @@ export function drawDynamicHikers(
     const outline = '#121816';
 
     for (const npc of npcs) {
-        const px = Math.round(npc.worldX - offset);
+        const px = Math.round(npc.worldX) - offset;
         if (px < -240 || px > screenWidth + 240) continue;
 
         const groundY = getPixelHeightAt(npc.worldX);

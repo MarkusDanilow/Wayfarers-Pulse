@@ -15,6 +15,7 @@ export interface MainMenuViewState {
     appearance: PlayerAppearance;
     upgrades: PlayerUpgrades;
     musicMuted: boolean;
+    galleryPhotoCount: number;
     mapNodes: readonly MapNodeCoord[];
 }
 
@@ -23,6 +24,7 @@ export interface MainMenuViewCallbacks {
     onBuyUpgrade: (key: keyof PlayerUpgrades) => void;
     onToggleMusic: () => void;
     onToggleLanguage: () => void;
+    onOpenGallery: () => void;
     onOpenCreator: () => void;
     onStartEvent: (eventConfig: HikingEventConfig) => void;
     onStartFreeWalk: () => void;
@@ -239,6 +241,19 @@ export function renderMainMenuView(
                         <div style="font-size: 21px; font-weight: 700; color: #ffd166;">🏅 ${state.trailPoints} TP</div>
                     </div>
 
+                    <button id="btn-open-gallery" class="pixel-btn" style="
+                        background: #141c18;
+                        border: 2px solid #7cd1ff;
+                        padding: 10px 12px;
+                        color: #7cd1ff;
+                        font-size: 14px;
+                        font-weight: 700;
+                        cursor: pointer;
+                        white-space: nowrap;
+                    ">
+                        📷 ${tr('ALBUM', 'ALBUM')}${state.galleryPhotoCount > 0 ? ` (${state.galleryPhotoCount})` : ''}
+                    </button>
+
                     <button id="btn-toggle-music" class="pixel-btn" style="
                         background: #141c18;
                         border: 2px solid ${state.musicMuted ? '#4a5661' : '#8cb369'};
@@ -404,6 +419,7 @@ export function renderMainMenuView(
         });
     });
 
+    container.querySelector('#btn-open-gallery')?.addEventListener('click', callbacks.onOpenGallery);
     container.querySelector('#btn-toggle-music')?.addEventListener('click', callbacks.onToggleMusic);
     container.querySelector('#btn-toggle-lang')?.addEventListener('click', callbacks.onToggleLanguage);
     container.querySelector('#btn-open-creator')?.addEventListener('click', callbacks.onOpenCreator);

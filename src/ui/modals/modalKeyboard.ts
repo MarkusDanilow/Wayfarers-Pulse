@@ -7,27 +7,66 @@ export interface ModalKeyboardOptions {
     onCancel?: () => void;
     /** Optional modal-specific shortcuts (e.g., 1/2/3 or ArrowLeft/ArrowRight). */
     onExtraKey?: (e: KeyboardEvent) => void;
-    /** Short open-guard in ms so a keypress that opened the dialog never insta-closes it. */
+    /** Short open-guard in ms so a keypress that opened the dialog never insta-closes or mis-selects it. */
     guardMs?: number;
+    /**
+     * When true (default), swallows all in-game shortcut keys (1-4, R, H, F, I, ?, W, S, arrows, Space, Escape)
+     * in capture phase so no keypress can ever leak through to gameplay InputController or Pause toggle.
+     */
+    consumeGameKeys?: boolean;
+}
+
+const GAME_SHORTCUT_KEYS = new Set([
+    '1', '2', '3', '4',
+    'r', 'R', 'h', 'H', 'f', 'F', 'i', 'I', '?',
+    'w', 'W', 's', 'S',
+    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+    ' ', 'Enter', 'Escape'
+]);
+
+function isGameShortcutKey(e: KeyboardEvent): boolean {
+    return e.code === 'Space' || GAME_SHORTCUT_KEYS.has(e.key);
+}
+
+function isInteractiveInputTarget(target: EventTarget | null): boolean {
+    if (!target || typeof HTMLElement === 'undefined') return false;
+    return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
 }
 
 /**
  * Unified capture-phase keyboard binding for all popups, modals, and overlay screens.
  * Guarantees consistent [SPACE] = Weiter/Bestätigen and [ESC] = Schließen/Abbrechen everywhere
- * without colliding with global in-game listeners or the ESC pause toggle.
+ * and strictly isolates modal shortcuts (1/2/3, arrows, etc.) from in-game InputController listeners.
  */
 export function bindModalKeys(opts: ModalKeyboardOptions): () => void {
     const abort = new AbortController();
     const openedAt = performance.now();
     const guardMs = opts.guardMs ?? 180;
+    const consumeGameKeys = opts.consumeGameKeys ?? true;
 
     window.addEventListener(
         'keydown',
         (e: KeyboardEvent) => {
-            if (performance.now() - openedAt < guardMs) {
-                if (e.code === 'Space' || e.key === 'Escape' || e.key === 'Enter') {
+            const isSliderArrows =
+                isInteractiveInputTarget(e.target) &&
+                (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown');
+
+            // Swallow all game shortcut keys while any modal is open (even during open-guard or key-repeat)
+            // so choosing [1]/[2]/[3] or holding [SPACE]/[ESC] can NEVER drink water, eat snacks, or bounce Pause.
+            if (consumeGameKeys && isGameShortcutKey(e) && !isSliderArrows) {
+                e.stopImmediatePropagation();
+            }
+
+            if (e.repeat) {
+                if (consumeGameKeys && isGameShortcutKey(e) && !isSliderArrows) {
                     e.preventDefault();
-                    e.stopImmediatePropagation();
+                }
+                return;
+            }
+
+            if (performance.now() - openedAt < guardMs) {
+                if (isGameShortcutKey(e) && !isSliderArrows) {
+                    e.preventDefault();
                 }
                 return;
             }

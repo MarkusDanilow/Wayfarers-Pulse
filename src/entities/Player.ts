@@ -160,9 +160,9 @@ export class Player {
 
     public getDrawAnchor(terrain: TerrainSampler, canvasHeight: number): { x: number; y: number } {
         const P = Player.SPRITE_P;
-        const worldX = this.x + terrain.getOffset();
-        const groundY = Math.floor(terrain.getHeightAt(worldX, canvasHeight * 0.64) / P) * P;
-        const px = Math.floor(this.x / P) * P;
+        const px = Math.round(this.x);
+        const camX = Math.round(terrain.getOffset());
+        const groundY = Math.floor(terrain.getHeightAt(px + camX, canvasHeight * 0.64) / P) * P;
         const bob = Math.abs(Math.sin(this.stepPhase)) > 0.62 ? P : 0;
         return { x: px, y: groundY - bob - P * 31 };
     }
@@ -201,12 +201,20 @@ export class Player {
         return true;
     }
 
-    public recordPhoto(dataUrl: string, label: string, bonusTp: number): void {
-        this.capturedPhotos.push({ dataUrl, label, bonusTp });
+    public recordPhoto(dataUrl: string, label: string, bonusTp: number, distanceKm = 0): CapturedPhoto {
+        const photo: CapturedPhoto = {
+            dataUrl,
+            label,
+            bonusTp,
+            distanceKm,
+            capturedAt: Date.now()
+        };
+        this.capturedPhotos.push(photo);
         this.photoBonusTp += bonusTp;
         this.photoFlashTimer = 0.28;
         this.phoneBattery = Math.max(0, this.phoneBattery - 2);
         this.notifySimple(`📸 ${label} · +${bonusTp} TP`, '#7cd1ff', 2.5);
+        return photo;
     }
 
     public notifyRainbowBonus(): void {

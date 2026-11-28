@@ -93,9 +93,11 @@ export function renderPhoneNaviModal(
         onExtraKey: (ev) => {
             if (ev.key === '1' || ev.key === 'ArrowLeft') {
                 ev.preventDefault();
+                ev.stopImmediatePropagation();
                 finish('LEFT');
             } else if (ev.key === '2' || ev.key === 'ArrowRight') {
                 ev.preventDefault();
+                ev.stopImmediatePropagation();
                 finish('RIGHT');
             }
         }

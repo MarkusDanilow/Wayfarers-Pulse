@@ -22,11 +22,11 @@ export function drawTrailSurfaceGrit(
     ctx: CanvasRenderingContext2D,
     startWorldX: number,
     endWorldX: number,
-    offset: number,
+    camX: number,
     rawBaseHeight: number,
     biome: BiomeConfig,
     route: RouteOverrideState,
-    pixelSize: number,
+    groundYGrid: number,
     levelSeed: number,
     rainIntensity: number
 ): void {
@@ -45,8 +45,8 @@ export function drawTrailSurfaceGrit(
         const effectiveThreshold = Math.max(0.28, 0.78 - grit * 0.44 - rainIntensity * 0.14);
         if (roll < effectiveThreshold) continue;
 
-        const sx = Math.floor(wx - offset);
-        const y = samplePixelHeightAt(wx, rawBaseHeight, biome, pixelSize, route);
+        const sx = wx - camX;
+        const y = samplePixelHeightAt(wx, rawBaseHeight, biome, groundYGrid, route);
         const subRoll = deterministicHash(slotIdx * 31.7 + levelSeed);
 
         const urbanZone = Math.sin(wx * 0.0012);

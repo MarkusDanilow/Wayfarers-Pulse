@@ -23,7 +23,7 @@ export function drawSceneryProps(
     ctx: CanvasRenderingContext2D,
     startWorldX: number,
     endWorldX: number,
-    offset: number,
+    camX: number,
     rawBaseHeight: number,
     biome: BiomeConfig,
     route: RouteOverrideState,
@@ -33,20 +33,22 @@ export function drawSceneryProps(
     particles?: ParticleSystem,
     lighting?: LightingPostFx,
     windStrength = 0.3,
-    levelSeed = 1
+    levelSeed = 1,
+    groundYGrid = 3
 ): void {
     const P = pixelSize;
     const isLit = nightFactor > 0.14;
     const nowMs = Date.now();
+    const firstPropWx = Math.floor((startWorldX - 240) / P) * P;
 
-    for (let wx = startWorldX - 240; wx <= endWorldX + 240; wx += P) {
+    for (let wx = firstPropWx; wx <= endWorldX + 240; wx += P) {
         const gridIndex = Math.floor(wx / P);
         if (gridIndex % 6 !== 0) continue;
 
         const roll = deterministicHash(gridIndex);
         const grit = getTrailGritFactor(wx, levelSeed);
-        const sx = Math.floor(wx - offset);
-        const groundY = samplePixelHeightAt(wx, rawBaseHeight, biome, P, route);
+        const sx = wx - camX;
+        const groundY = samplePixelHeightAt(wx, rawBaseHeight, biome, groundYGrid, route);
 
         // 1. Multi-story City Townhouses (organic mix of warm cafés & gritty weathered/graffiti buildings!)
         if (biome.theme === 'CITY' && gridIndex % 36 === 0 && roll < 0.78) {
@@ -154,6 +156,16 @@ export function drawSceneryProps(
     }
 }
 
+export const GROUND_COLUMN_WIDTH = 6;
+
+/**
+ * Computes the world-locked starting X coordinate for ground columns so columns NEVER
+ * shift phase when the camera scrolls across fractional or non-divisible world offsets.
+ */
+export function getAlignedGroundStartX(startWorldX: number, colW = GROUND_COLUMN_WIDTH): number {
+    return Math.floor((startWorldX - colW) / colW) * colW;
+}
+
 /**
  * Renders the crisp foreground footpath ribbon, worn/muddy grit micro-variations,
  * overhanging wild weeds & wildflowers, and layered geological subsoil strata.
@@ -162,20 +174,21 @@ export function drawGroundProfile(
     ctx: CanvasRenderingContext2D,
     startWorldX: number,
     endWorldX: number,
-    offset: number,
+    camX: number,
     height: number,
     rawBaseHeight: number,
     biome: BiomeConfig,
     route: RouteOverrideState,
-    pixelSize: number,
+    groundYGrid: number,
     levelSeed = 1
 ): void {
-    const colW = 6;
+    const colW = GROUND_COLUMN_WIDTH;
     const swayTick = Math.sin(Date.now() / 520) > 0.25 ? 2 : 0;
+    const firstColWx = getAlignedGroundStartX(startWorldX, colW);
 
-    for (let wx = startWorldX; wx <= endWorldX; wx += colW) {
-        const sx = Math.floor(wx - offset);
-        const y = samplePixelHeightAt(wx, rawBaseHeight, biome, pixelSize, route);
+    for (let wx = firstColWx; wx <= endWorldX + colW; wx += colW) {
+        const sx = wx - camX;
+        const y = samplePixelHeightAt(wx, rawBaseHeight, biome, groundYGrid, route);
         const slope = sampleSlopeAt(wx, rawBaseHeight, biome, route);
         const colIndex = Math.floor(wx / colW);
         const colHash = deterministicHash(colIndex);

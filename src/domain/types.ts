@@ -36,6 +36,21 @@ export interface CapturedPhoto {
     dataUrl: string;
     label: string;
     bonusTp: number;
+    distanceKm?: number;
+    capturedAt?: number;
+}
+
+export interface GalleryPhotoRecord {
+    id: string;
+    /** Stage number 1..100, or 0 for Free Training */
+    stageLevel: number;
+    stageTitle: string;
+    biomeIcon: string;
+    label: string;
+    bonusTp: number;
+    distanceKm: number;
+    capturedAt: number;
+    dataUrl: string;
 }
 
 export interface PlayerNotification {

@@ -1,7 +1,7 @@
 import type { SoundManager } from '../audio/SoundManager';
 import { BALANCE_CONFIG } from '../config/balanceConfig';
 import { GAME_CONFIG } from '../config/gameConfig';
-import type { CoachTip, GameOverStats, NavStatus, PauseSnapshot } from '../domain/types';
+import type { CapturedPhoto, CoachTip, GameOverStats, NavStatus, PauseSnapshot } from '../domain/types';
 import { Atmosphere } from '../entities/Atmosphere';
 import { Player } from '../entities/Player';
 import { tr } from '../i18n/i18n';
@@ -48,6 +48,7 @@ export class Game {
     private isDemoMode = false;
     private animFrameId = 0;
     private activeModalCleanup?: () => void;
+    private resumeInputLockUntil = 0;
 
     private targetDistanceKm?: number;
     private maxTimeSeconds?: number;
@@ -71,6 +72,7 @@ export class Game {
     private pendingPhotoCapture = false;
 
     public onGameOver?: (stats: GameOverStats) => void;
+    public onPhotoCaptured?: (photo: CapturedPhoto) => void;
 
     constructor(deps: GameDependencies) {
         this.canvas = document.getElementById(deps.canvasId) as HTMLCanvasElement;
@@ -90,7 +92,7 @@ export class Game {
 
         this.input = new InputController({
             isActive: () => !this.isDemoMode && this.isRunning,
-            isPaused: () => this.isPaused,
+            isBlocked: () => this.isInputBlocked(),
             onResize: () => this.setupCanvas(),
             onAdjustEffort: (delta) => {
                 this.player.targetEffort = clamp(
@@ -150,6 +152,10 @@ export class Game {
         return this.isPaused;
     }
 
+    public isInputBlocked(): boolean {
+        return this.isPaused || this.uiLayer.childElementCount > 0 || performance.now() < this.resumeInputLockUntil;
+    }
+
     public getPauseSnapshot(): PauseSnapshot {
         const walkedKm = this.terrain.getOffset() / 1000;
         const bonusTp = this.player.karmaBonusTp + this.player.discoveryBonusTp + this.player.photoBonusTp;
@@ -172,6 +178,7 @@ export class Game {
         if (this.isPaused) {
             this.isPaused = false;
             this.isCoachPopupOpen = false;
+            this.resumeInputLockUntil = performance.now() + 140;
             this.soundManager.resumeAmbience();
             this.lastFrameTime = performance.now();
         }
@@ -442,7 +449,7 @@ export class Game {
                 this.terrain.setRouteOverride('RIDGE', 2500);
                 this.terrain.addBonusOffsetMeters(800);
                 this.player.totalElevationGainMeters += 120;
-                this.player.triggerFlowBoost(800, 4, tr('GRAT-ABKÜRZUNG (+0.8 KM)!', 'RIDGE SHORTCUT (+0.8 KM)!'));
+                this.player.triggerFlowBoost(800, 4, tr('⛰️ ABKÜRZUNG: -0,8 KM BIS ZIEL!', '⛰️ SHORTCUT: -0.8 KM TO FINISH!'));
                 this.soundManager.playBoostFanfare();
             } else {
                 this.terrain.setRouteOverride('VALLEY', 2500);
@@ -673,11 +680,15 @@ export class Game {
         );
 
         if (!this.isDemoMode) {
-            this.terrain.drawForegroundPrompts(this.ctx, this.canvas.width, this.canvas.height, this.player);
+            // Capture clean postcard BEFORE foreground toasts/prompts & HUD so photos contain pure world art!
             if (this.pendingPhotoCapture) {
                 this.pendingPhotoCapture = false;
-                captureTrailPostcard(this.canvas, this.player, this.terrain, this.atmosphere, this.soundManager, nightFactor > 0.35);
+                const captured = captureTrailPostcard(this.canvas, this.player, this.terrain, this.atmosphere, this.soundManager, nightFactor > 0.35);
+                if (captured) {
+                    this.onPhotoCaptured?.(captured);
+                }
             }
+            this.terrain.drawForegroundPrompts(this.ctx, this.canvas.width, this.canvas.height, this.player);
             this.hud.draw(this.ctx, this.player, this.terrain, this.canvas.width, this.canvas.height, {
                 targetDistanceKm: this.targetDistanceKm,
                 maxTimeSeconds: this.maxTimeSeconds,

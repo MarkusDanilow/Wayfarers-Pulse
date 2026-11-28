@@ -31,10 +31,10 @@ export function renderTrailForkModal(
                     <button id="btn-fork-ridge" class="pixel-btn trail-choice-card" style="background: #211912; border-color: #ffd166;">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; color: #ffd166;">
                             <span><kbd class="trail-keycap-dark">1</kbd> ⛰️ ${tr('FELSGRAT-ABKÜRZUNG', 'ROCKY RIDGE SHORTCUT')}</span>
-                            <span style="font-size: 14px; color: #ff8a80;">${tr('STEIL & SCHNELL', 'STEEP & FAST')}</span>
+                            <span style="font-size: 14px; color: #ff8a80;">${tr('STEIL & KÜRZER', 'STEEP & SHORTER')}</span>
                         </div>
                         <div style="font-size: 16px; font-weight: 600; color: #f4f7f4;">
-                            ${tr('+0,8 KM Abkürzung & +120 HM  ·  Hoher Krafteinsatz am Berg', '+0.8 KM shortcut & +120 M gain  ·  Demanding steep climb')}
+                            ${tr('Spart 0,8 KM Weg (näher am Ziel)  ·  +120 HM  ·  Hoher Krafteinsatz', 'Saves 0.8 KM distance (closer to finish)  ·  +120 M climb  ·  Steep effort')}
                         </div>
                     </button>
 
@@ -44,7 +44,7 @@ export function renderTrailForkModal(
                             <span style="font-size: 14px; color: #a3d977;">${tr('SICHER & ERHOLSAM', 'SAFE & EASY')}</span>
                         </div>
                         <div style="font-size: 16px; font-weight: 600; color: #f4f7f4;">
-                            ${tr('+10% Kraft & +1 Wasser sofort  ·  2,5 KM flaches Gelände', '+10% Stamina & +1 Water now  ·  2.5 KM gentle terrain')}
+                            ${tr('Volle Distanz  ·  +10% Kraft & +1 Wasser sofort  ·  2,5 KM flach', 'Full distance  ·  +10% Stamina & +1 Water now  ·  2.5 KM flat')}
                         </div>
                     </button>
                 </div>
@@ -62,8 +62,15 @@ export function renderTrailForkModal(
         onConfirm: () => finish('VALLEY'),
         onCancel: () => finish('VALLEY'),
         onExtraKey: (e) => {
-            if (e.key === '1') { e.preventDefault(); finish('RIDGE'); }
-            else if (e.key === '2') { e.preventDefault(); finish('VALLEY'); }
+            if (e.key === '1') {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                finish('RIDGE');
+            } else if (e.key === '2') {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                finish('VALLEY');
+            }
         }
     });
 

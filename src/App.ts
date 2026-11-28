@@ -3,11 +3,13 @@ import { EventGenerator } from './domain/EventGenerator';
 import { MAX_UPGRADE_LEVEL, getUpgradeCost } from './domain/upgrades';
 import type { GameOverStats, HikingEventConfig, PlayerAppearance, PlayerUpgrades } from './domain/types';
 import { Game } from './engine/Game';
-import { getLanguage, setLanguage } from './i18n/i18n';
+import { getLanguage, setLanguage, tr } from './i18n/i18n';
+import { PhotoGalleryRepository, createPhotoRecordId } from './persistence/PhotoGalleryRepository';
 import { SaveRepository } from './persistence/SaveRepository';
 import { renderPauseModal } from './ui/modals/PauseModal';
 import { renderCharacterCreatorModal } from './ui/views/CharacterCreatorModal';
 import { renderMainMenuView } from './ui/views/MainMenuView';
+import { renderPhotoGalleryModal } from './ui/views/PhotoGalleryModal';
 import { renderStageSummaryModal } from './ui/views/StageSummaryModal';
 import { renderWelcomeView } from './ui/views/WelcomeView';
 import { WorldMapRenderer } from './ui/views/WorldMapRenderer';
@@ -18,6 +20,7 @@ import { WorldMapRenderer } from './ui/views/WorldMapRenderer';
  */
 export class App {
     private readonly saveRepo: SaveRepository;
+    private readonly photoGallery: PhotoGalleryRepository;
     private readonly soundManager: SoundManager;
     private readonly uiLayer: HTMLElement;
     private readonly worldMap: WorldMapRenderer;
@@ -28,14 +31,16 @@ export class App {
     private playerLevel = 1;
     private selectedMapLevel = 1;
     private trailPoints = 0;
+    private totalGalleryPhotos = 0;
     private stageStars: Record<number, number> = {};
     private bestStageTimes: Record<number, number> = {};
     private hasCreatedCharacter = false;
     private appearance: PlayerAppearance;
     private upgrades: PlayerUpgrades;
 
-    constructor(saveRepo = new SaveRepository()) {
+    constructor(saveRepo = new SaveRepository(), photoGallery = new PhotoGalleryRepository()) {
         this.saveRepo = saveRepo;
+        this.photoGallery = photoGallery;
         this.soundManager = new SoundManager(this.saveRepo);
         this.uiLayer = document.getElementById('ui-layer')!;
         const mapCanvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
@@ -53,6 +58,16 @@ export class App {
 
         this.setupGlobalListeners();
         this.showMainMenu();
+        void this.refreshGalleryCount();
+    }
+
+    private async refreshGalleryCount(): Promise<void> {
+        const count = await this.photoGallery.getPhotoCount();
+        const changed = count !== this.totalGalleryPhotos;
+        this.totalGalleryPhotos = count;
+        if (changed && !this.game && this.worldMap.isRunning() && this.hasCreatedCharacter && document.getElementById('btn-open-gallery')) {
+            this.renderMapMenu();
+        }
     }
 
     private persistProgress(): void {
@@ -122,6 +137,7 @@ export class App {
                 appearance: this.appearance,
                 upgrades: this.upgrades,
                 musicMuted: this.soundManager.getIsMusicMuted(),
+                galleryPhotoCount: this.totalGalleryPhotos,
                 mapNodes: this.worldMap.getNodes()
             },
             {
@@ -140,6 +156,7 @@ export class App {
                     setLanguage(getLanguage() === 'de' ? 'en' : 'de');
                     this.renderMapMenu();
                 },
+                onOpenGallery: () => { void this.openPhotoGallery('ALL'); },
                 onOpenCreator: () => this.openCharacterCreator(false),
                 onStartEvent: (eventConfig) => this.startEvent(eventConfig),
                 onStartFreeWalk: () => this.startFreeWalk()
@@ -191,6 +208,31 @@ export class App {
         );
     }
 
+    private async openPhotoGallery(initialStageFilter: number | 'ALL' = 'ALL'): Promise<void> {
+        this.disposeActiveView();
+        const photos = await this.photoGallery.getAllPhotos();
+        this.totalGalleryPhotos = photos.length;
+
+        this.activeViewCleanup = renderPhotoGalleryModal(
+            this.uiLayer,
+            photos,
+            initialStageFilter,
+            {
+                onDeletePhoto: async (id) => {
+                    await this.photoGallery.deletePhoto(id);
+                    this.totalGalleryPhotos = Math.max(0, this.totalGalleryPhotos - 1);
+                },
+                onClose: () => {
+                    if (!this.worldMap.isRunning()) {
+                        this.showMainMenu();
+                    } else {
+                        this.renderMapMenu();
+                    }
+                }
+            }
+        );
+    }
+
     private launchGameSession(level: number, eventConfig: HikingEventConfig | null): void {
         this.disposeActiveView();
         this.worldMap.stop();
@@ -211,6 +253,27 @@ export class App {
         if (eventConfig) {
             this.game.setEventGoal(eventConfig.distanceKm, eventConfig.maxTimeSeconds);
         }
+
+        const stageLevel = eventConfig ? eventConfig.level : 0;
+        const stageTitle = eventConfig ? eventConfig.title : tr('Freies Training', 'Free Training');
+        const biomeIcon = EventGenerator.getBiomeInfoForLevel(eventConfig ? eventConfig.level : level).icon;
+
+        this.game.onPhotoCaptured = (photo) => {
+            if (!photo.dataUrl) return;
+            void this.photoGallery.savePhoto({
+                id: createPhotoRecordId(),
+                stageLevel,
+                stageTitle,
+                biomeIcon,
+                label: photo.label,
+                bonusTp: photo.bonusTp,
+                distanceKm: photo.distanceKm ?? 0,
+                capturedAt: photo.capturedAt ?? Date.now(),
+                dataUrl: photo.dataUrl
+            }).then(() => {
+                this.totalGalleryPhotos++;
+            });
+        };
 
         this.game.onGameOver = (stats) => {
             this.handleGameOver(eventConfig, stats);
@@ -269,7 +332,14 @@ export class App {
             },
             {
                 onNextStage: (next) => this.startEvent(next),
-                onBackToMenu: () => this.showMainMenu()
+                onBackToMenu: () => this.showMainMenu(),
+                onOpenGallery: () => {
+                    this.worldMap.computeNodesForPlayerLevel(this.playerLevel);
+                    this.worldMap.setRenderState(this.selectedMapLevel, this.appearance);
+                    this.worldMap.start();
+                    this.soundManager.startMenuMusic();
+                    void this.openPhotoGallery(eventConfig ? eventConfig.level : 0);
+                }
             }
         );
     }
@@ -290,7 +360,8 @@ export class App {
         });
 
         window.addEventListener('keydown', (e) => {
-            if (e.key !== 'Escape' || !this.game || this.game.getIsPaused()) return;
+            if (e.repeat) return;
+            if (e.key !== 'Escape' || !this.game || this.game.isInputBlocked()) return;
             if (this.uiLayer.innerHTML.trim() !== '') return;
 
             e.preventDefault();

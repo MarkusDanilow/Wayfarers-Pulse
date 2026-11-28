@@ -32,12 +32,12 @@ export function drawParallaxLayers(
     const farPeakLit = blendHex(shadeHex(biome.farPeakCol, 0.12), horizonHex, 0.38);
     const farSnowFill = blendHex(biome.farSnowCol, horizonHex, 0.25);
 
-    const farScroll = bgOffset * 0.45;
-    const startFarWx = Math.floor(farScroll / stepBg) * stepBg;
+    const farCam = Math.round(bgOffset * 0.45);
+    const startFarWx = Math.floor((farCam - stepBg) / stepBg) * stepBg;
     let prevFarY = loweredRefY - 220;
 
-    for (let wx = startFarWx - stepBg; wx <= startFarWx + width + stepBg * 2; wx += stepBg) {
-        const sx = Math.floor(wx - farScroll);
+    for (let wx = startFarWx - stepBg; wx <= farCam + width + stepBg * 2; wx += stepBg) {
+        const sx = wx - farCam;
         if (biome.theme === 'CITY') {
             const blockIdx = Math.floor(wx / (stepBg * 4));
             const bH = 90 + Math.floor(deterministicHash(blockIdx * 9.3) * 185);
@@ -91,10 +91,10 @@ export function drawParallaxLayers(
     const midHillFill = blendHex(biome.midHillCol, horizonHex, 0.28);
     const midHillCrest = blendHex(shadeHex(biome.midHillCol, 0.08), horizonHex, 0.22);
 
-    const midScroll = bgOffset;
-    const startMidWx = Math.floor(midScroll / stepBg) * stepBg;
-    for (let wx = startMidWx - stepBg; wx <= startMidWx + width + stepBg * 2; wx += stepBg) {
-        const sx = Math.floor(wx - midScroll);
+    const midCam = Math.round(bgOffset);
+    const startMidWx = Math.floor((midCam - stepBg) / stepBg) * stepBg;
+    for (let wx = startMidWx; wx <= midCam + width + stepBg * 2; wx += stepBg) {
+        const sx = wx - midCam;
         const hillWave = Math.sin(wx * 0.0008) * 72 + Math.cos(wx * 0.0019) * 34;
         const pineJagged = (biome.theme === 'MEADOW' || biome.theme === 'CITY')
             ? 0
@@ -166,10 +166,10 @@ export function drawParallaxLayers(
     const nearCrest = blendHex(biome.theme === 'CITY' ? '#515e69' : '#3d704a', horizonHex, 0.14);
     const nearPineCol = blendHex('#1b3626', horizonHex, 0.18);
 
-    const nearScroll = offset * 0.44;
-    const startNearWx = Math.floor(nearScroll / stepBg) * stepBg;
-    for (let wx = startNearWx - stepBg * 2; wx <= startNearWx + width + stepBg * 2; wx += stepBg) {
-        const sx = Math.floor(wx - nearScroll);
+    const nearCam = Math.round(offset * 0.44);
+    const startNearWx = Math.floor((nearCam - stepBg) / stepBg) * stepBg;
+    for (let wx = startNearWx - stepBg; wx <= nearCam + width + stepBg * 2; wx += stepBg) {
+        const sx = wx - nearCam;
         const meadowWave = Math.sin(wx * 0.0014) * 48 + Math.sin(wx * 0.0031) * 22;
         const py = Math.floor((loweredRefY - 66 - meadowWave) / P) * P;
 
@@ -210,13 +210,13 @@ export function drawForegroundGrassSilhouette(
     _pixelSize: number
 ): void {
     const P = 3;
-    const fgScroll = offset * 1.38;
+    const fgCam = Math.round(offset * 1.38);
     const stepFg = P * 2;
-    const startFgWx = Math.floor(fgScroll / stepFg) * stepFg;
+    const startFgWx = Math.floor((fgCam - stepFg) / stepFg) * stepFg;
     const sway = Math.round(Math.sin(Date.now() / 650));
 
-    for (let wx = startFgWx - stepFg; wx <= startFgWx + width + stepFg * 2; wx += stepFg) {
-        const sx = Math.floor(wx - fgScroll);
+    for (let wx = startFgWx; wx <= fgCam + width + stepFg * 2; wx += stepFg) {
+        const sx = wx - fgCam;
         const fgIdx = Math.floor(wx / stepFg);
         const hRoll = deterministicHash(fgIdx * 5.3);
         const bladeH = (3 + Math.floor(hRoll * 5)) * P;

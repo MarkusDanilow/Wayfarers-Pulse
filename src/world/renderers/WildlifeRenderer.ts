@@ -60,7 +60,7 @@ export function drawFleeingWildlife(
     }
 
     const currentAnimalWorldX = baseWorldX + state.fleeOffset;
-    const sx = Math.round(currentAnimalWorldX - offset);
+    const sx = Math.round(currentAnimalWorldX) - offset;
     const groundY = getPixelHeightAt(currentAnimalWorldX);
 
     const jumpArc = state.isFleeing ? Math.floor(Math.abs(Math.sin(state.fleeOffset * 0.055)) * 18) : 0;
