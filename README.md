@@ -22,7 +22,7 @@ _„Kilometer 38. Es schüttet aus Kübeln. Dein Puls hämmert bei 174 BPM an ei
 
 Über **100 handgekurvte Etappen** (von der 12-km-Einsteigertour bis zum 150-km-Gletschermarsch) sowie im **Freien Training** stellst du dich wechselnden Landschaften, unberechenbarem Wetter, deinem Laktatwert, orientierungslosen Abzweigungen und echten Kameradschafts-Dilemmata.
 
-> 💡 **100 % Self-Contained / Zero-Asset-Engine:** Keine externen PNGs, keine MP3s, keine externen Webfonts oder CDN-Requests! Terrain, Animationen, Wetter, Tierlaute, Menü-Musik und sogar die **eigene Pixel-Art-TrueType-Schriftart (`TrailPixel`)** werden vollständig im Client generiert.
+> 💡 **100 % Self-Contained / Zero-Dependency Runtime:** Keine Laufzeit-Abhängigkeiten, keine externen PNGs, keine MP3s, keine externen Webfonts oder CDN-Requests! Terrain, Animationen, Wetter, Tierlaute, Menü-Musik und sogar die **eigene Pixel-Art-TrueType-Schriftart (`TrailPixel`)** werden vollständig im Client generiert.
 
 ---
 
@@ -76,21 +76,42 @@ Jede Etappe besitzt ein eigenes Landschafts-Thema samt passendem Etappen-Namen:
 
 ---
 
-## 🛠️ Technische Besonderheiten (Under the Hood)
+## 🏗️ Modulare Architektur / Architecture
 
-- **Eigener In-Memory TrueType- & Canvas-Font (`src/ui/PixelFont.ts`):**
-  - Proportionales `10`-Reihen-Bitmap-Glyphsystem (`0–9`, `A–Z`, `a–z`, `ÄÖÜäöüß`, Satzzeichen, Emoji-Fallback).
-  - Generiert beim Start zur Laufzeit **zwei vollständige TrueType-Webfonts (`TrailPixel` Regular `400` & Bold `700`)** als SFNT-Binary-Buffer (`OS/2`, `cmap`, `glyf`, `head`, `hhea`, `hmtx`, `loca`, `maxp`, `name`, `post`) via `FontFace` – für identische Pixel-Typografie in Canvas und HTML-DOM ohne externe Dateien.
-- **100 % Prozedurale Web-Audio-Synthese (`src/core/SoundManager.ts`):**
-  - Kontinuierliche Pink-Noise-Wind-/Regen-/Wasser-Engines mit Stereo-Panning & Biquad-Filtern.
-  - 4-teilige Akustik-Menümusik erst nach User-Gesture-Unlock (vermeidet AudioContext-Warnungen).
-  - Spezifische Tierstimmen: **Waldkauz (`playOwlHoot`), Buntspecht (`playWoodpeckerTap`), Eichhörnchen (`playSquirrelChatter`), Hase (`playRabbitHop`), Reh/Steinbock (`playDeerAlert`)**, dazu Auslöser-Klick, Navi-Ping und 4 Vogelgesangs-Varianten.
-- **Live-i18n (`src/i18n/i18n.ts`):**
-  - Zweisprachige Unterstützung (`DE` / `EN`) wählbar direkt beim Erststart vor dem Charakter-Editor sowie jederzeit im Hauptmenü.
+Die Codebasis folgt klaren SOLID-Prinzipien mit unidirektionalem Abhängigkeitsgraphen, Dependency Injection und strikter Trennung von Simulation, Persistenz, Audio und Rendering:
+
+```text
+src/
+├── main.ts                      # App-Bootstrap & Webfont-Registrierung
+├── App.ts                       # Schlanker Root-Controller (DI-Owner & View-Routing)
+├── config/                      # Spielkonstanten, Balance-Single-Source-of-Truth & Biome
+├── domain/                      # Reine Domain-Modelle, Upgrades, Appearance & EventGenerator
+├── persistence/                 # Typisiertes SaveRepository (abwärtskompatible Storage-Keys)
+├── i18n/                        # Zweisprachige DE/EN-Lokalisierung
+├── utils/                       # Deterministischer Hash, Zeitformatierung & HSL-Farbmathematik
+├── rendering/font/              # 10-Reihen-Bitmap-Font, reiner SFNT-TTF-Encoder & PixelFont
+├── audio/                       # AudioContextManager, Ambience, MenuMusic, SFX, Wildlife & Facade
+├── entities/                    # Player & Atmosphere getrennt in Simulation + Renderer
+├── world/                       # TerrainMath, HighlightSpawner, NpcSystem, Terrain & 6 Renderer
+├── engine/                      # Game-Loop, InputController (AbortController), Navi, Coach & Foto
+└── ui/                          # HUD (+ Primitives), In-Game-Modals & Menü-/Map-Views
+tests/                           # Automatisierte Unit-Tests (node:test, zero runtime deps)
+```
 
 ---
 
-## 🚀 Installation & Start
+## 🛠️ Technische Besonderheiten (Under the Hood)
+
+- **Eigener In-Memory TrueType- & Canvas-Font (`src/rendering/font/`):**
+  - Proportionales `10`-Reihen-Bitmap-Glyphsystem (`glyphBitmaps.ts`) plus reiner binärer SFNT-TrueType-Encoder (`ttfEncoder.ts`) für `TrailPixel` Regular (`400`) & Bold (`700`) via `FontFace` – identische Pixel-Typografie in Canvas und HTML-DOM ohne externe Dateien.
+- **100 % Prozedurale Web-Audio-Synthese (`src/audio/`):**
+  - Ein einziger geteilter `AudioContext` (kein Leak bei Etappenwechseln), kontinuierliche Pink-Noise-Wind-/Regen-/Wasser-Engines mit Stereo-Panning & Biquad-Filtern, 4-teilige Akustik-Menümusik und spezifische Tierstimmen (Waldkauz, Buntspecht, Eichhörnchen, Hase, Reh/Steinbock).
+- **Saubere Ressourcen-Lifecycles:**
+  - `InputController` und Modals nutzen `AbortController` zum lückenlosen Aufräumen aller Event-Listener bei Etappenende oder View-Wechsel.
+
+---
+
+## 🚀 Installation, Tests & Build
 
 ```bash
 # Abhängigkeiten installieren
@@ -98,6 +119,9 @@ npm install
 
 # Entwicklungsserver starten (http://localhost:5173)
 npm run dev
+
+# Automatisierte Unit-Tests ausführen
+npm test
 
 # TypeScript-Check & Produktions-Build erstellen
 npm run build

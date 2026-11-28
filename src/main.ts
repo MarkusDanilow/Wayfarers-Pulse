@@ -1,15 +1,15 @@
-import './style.css'
-import { App } from './core/App';
-import { PixelFont } from './ui/PixelFont';
+import './style.css';
+import { App } from './App';
+import { PixelFont } from './rendering/font/PixelFont';
 
-// Selbstgebauten Pixel-Art-Font lokal (ohne externe Ressourcen) registrieren
+// Register self-contained in-memory TrueType pixel webfonts (zero external assets)
 PixelFont.installWebFonts();
 
-// HTML-Grundgerüst injecten
+// Mount root canvas and UI overlay container
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <canvas id="gameCanvas"></canvas>
   <div id="ui-layer"></div>
-`
+`;
 
-// App starten
+// Bootstrap application
 new App();
