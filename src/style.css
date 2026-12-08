@@ -267,3 +267,376 @@ canvas {
   background: #ffd166;
   border-color: #fff3b0;
 }
+
+/* ============================================================================
+   DIEGETIC OUTDOOR MATERIAL SYSTEM (Wood, Paper, Tent Canvas, Rugged Phone)
+   Replaces generic dark admin-box dialogs with tactile real-world hiking props!
+   ============================================================================ */
+
+/* Warm daylight parchment paper (maps, weather forecasts, trail passes, notes) */
+.paper-sheet {
+  background: linear-gradient(180deg, #f6efe0 0%, #eadcb9 100%);
+  color: #241b13;
+  border: 3px solid #5c4329;
+  border-radius: 4px;
+  box-shadow: 6px 6px 0 rgba(5, 8, 6, 0.72), inset 0 2px 0 #fffaf0;
+  position: relative;
+}
+
+.paper-sheet--inset {
+  background: rgba(255, 250, 236, 0.68);
+  border: 2px solid #c9b58c;
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+.paper-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #785c3a;
+}
+
+.paper-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #1f160e;
+  line-height: 1.15;
+}
+
+.paper-muted {
+  color: #5c4934;
+}
+
+.paper-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 3px;
+  border: 2px solid #5c4329;
+  background: #fff9eb;
+  color: #241b13;
+}
+
+/* 1. ALPINE WOODEN SIGNPOST (Trail Fork) */
+.signpost-scene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(620px, 95vw);
+  padding-top: 8px;
+}
+
+.signpost-cap {
+  background: #3d2819;
+  border: 3px solid #1c110a;
+  color: #f6efe0;
+  padding: 7px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  box-shadow: 4px 4px 0 #070a08;
+  margin-bottom: -3px;
+  z-index: 3;
+}
+
+.signpost-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  padding: 20px 0 18px 34px;
+}
+
+.signpost-pole {
+  position: absolute;
+  left: 16px;
+  top: 0;
+  bottom: -24px;
+  width: 24px;
+  background: linear-gradient(90deg, #422918 0%, #6e472b 45%, #52341e 80%, #2b190d 100%);
+  border: 3px solid #170e07;
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.55);
+  z-index: 1;
+}
+
+.signpost-blade {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  padding: 16px 46px 16px 26px;
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 50%, calc(100% - 28px) 100%, 0 100%);
+  transition: transform 0.1s ease, filter 0.1s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  filter: drop-shadow(5px 6px 0 rgba(4, 7, 5, 0.85));
+}
+
+.signpost-blade:hover {
+  transform: translateX(8px);
+  filter: drop-shadow(8px 6px 0 rgba(4, 7, 5, 0.9)) brightness(1.05);
+}
+
+.signpost-blade--ridge {
+  background: linear-gradient(180deg, #f5cb5c 0%, #d99b29 100%);
+  color: #1f140a;
+  box-shadow: inset 0 3px 0 #fff1b8, inset 0 -4px 0 #9e6b14;
+}
+
+.signpost-blade--valley {
+  background: linear-gradient(180deg, #3c7a49 0%, #255231 100%);
+  color: #f7f3e6;
+  box-shadow: inset 0 3px 0 #79b87e, inset 0 -4px 0 #15331d;
+}
+
+.signpost-nail {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 8px;
+  height: 8px;
+  background: #241911;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+}
+
+/* 2. AID STATION (VP) CAMP TENT & WOODEN SERVING TABLE */
+.vp-tent-wrap {
+  width: min(820px, 95vw);
+  position: relative;
+}
+
+.vp-awning {
+  height: 30px;
+  background: repeating-linear-gradient(
+    90deg,
+    #b83a30 0px,
+    #b83a30 46px,
+    #f3ead3 46px,
+    #f3ead3 92px
+  );
+  border: 3px solid #1d120c;
+  border-bottom: 5px solid #6e1f19;
+  box-shadow: 6px 6px 0 rgba(4, 7, 5, 0.72);
+  border-radius: 4px 4px 0 0;
+}
+
+.vp-counter {
+  background: linear-gradient(180deg, #4f3522 0%, #362315 100%);
+  border: 3px solid #1d120c;
+  border-top: none;
+  padding: 18px 20px 16px 20px;
+  box-shadow: 6px 6px 0 rgba(4, 7, 5, 0.78), inset 0 3px 0 rgba(255, 232, 189, 0.14);
+  border-radius: 0 0 4px 4px;
+}
+
+.vp-trays-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .vp-trays-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vp-tray {
+  cursor: pointer;
+  border: 3px solid #2b1d12;
+  border-radius: 4px;
+  padding: 14px 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: 0 5px 0 #1f130a;
+  transition: transform 0.08s ease, filter 0.08s ease;
+  position: relative;
+}
+
+.vp-tray:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.04);
+}
+
+.vp-tray--express {
+  background: linear-gradient(180deg, #e7f4fa 0%, #cbe3f0 100%);
+  color: #132a38;
+}
+
+.vp-tray--broth {
+  background: linear-gradient(180deg, #f8efd8 0%, #ebd9b0 100%);
+  color: #291c0e;
+}
+
+.vp-tray--medical {
+  background: linear-gradient(180deg, #f7eae4 0%, #e8cfc4 100%);
+  color: #361613;
+}
+
+.vp-tray--rec {
+  border-color: #ffd166;
+  box-shadow: 0 0 0 2px #ffd166, 0 5px 0 #1f130a;
+}
+
+.vp-pill-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.vp-stat-chip {
+  background: rgba(255, 255, 255, 0.72);
+  border: 2px solid rgba(36, 24, 14, 0.22);
+  padding: 4px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 3px;
+}
+
+/* 3. RUGGED HANDHELD GPX SMARTPHONE (Phone Navi) */
+.gpx-phone-body {
+  width: min(370px, 92vw);
+  background: linear-gradient(180deg, #27302c 0%, #161c19 100%);
+  border: 4px solid #0b0f0d;
+  border-radius: 16px;
+  padding: 14px 14px 16px 14px;
+  box-shadow: 8px 10px 0 rgba(3, 6, 4, 0.82), inset 0 2px 0 rgba(255, 255, 255, 0.14);
+}
+
+.gpx-phone-screen {
+  background: #0f2118;
+  border: 3px solid #070d0a;
+  border-radius: 6px;
+  padding: 10px 12px 12px 12px;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45);
+}
+
+/* 4. HÜTTEN-PACKTISCH (Cabin Packing Table) */
+.pack-table {
+  width: min(1040px, 96vw);
+  max-height: 94vh;
+  background: linear-gradient(180deg, #3b2a1c 0%, #261b12 100%);
+  border: 4px solid #140d08;
+  border-radius: 6px;
+  padding: 16px 18px;
+  box-shadow: 8px 8px 0 rgba(4, 6, 5, 0.82), inset 0 2px 0 rgba(255, 232, 189, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.canvas-mat {
+  background: linear-gradient(180deg, #212e24 0%, #17211a 100%);
+  border: 3px solid #3c5442;
+  border-radius: 4px;
+  padding: 12px 14px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.06);
+}
+
+.canvas-mat--tabbed {
+  flex: 1;
+  border-radius: 0 6px 6px 6px;
+  position: relative;
+  z-index: 1;
+}
+
+.pack-tabbar {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  position: relative;
+  z-index: 2;
+}
+
+.pack-tab {
+  font-family: inherit;
+  cursor: pointer;
+  border: 3px solid #2b3c30;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, #161f19 0%, #111813 100%);
+  color: #93ab9b;
+  padding: 8px 16px 7px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  margin-bottom: -3px;
+  transition: color 0.1s ease, background 0.1s ease;
+}
+
+.pack-tab:hover {
+  color: #e6f0e4;
+  background: linear-gradient(180deg, #1c2920 0%, #152018 100%);
+}
+
+.pack-tab--active {
+  background: #212e24;
+  border-color: #3c5442;
+  color: #fff3d1;
+  padding: 10px 18px 10px 18px;
+  box-shadow: inset 0 3px 0 #ffd166;
+  position: relative;
+  z-index: 3;
+}
+
+.pack-tab--active:hover {
+  background: #212e24;
+  color: #fff3d1;
+}
+
+.pack-subnav {
+  display: flex;
+  gap: 2px;
+  border-bottom: 2px solid #354c3b;
+  margin-bottom: 10px;
+}
+
+.pack-subtab {
+  flex: 1;
+  font-family: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  padding: 7px 6px 8px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #9bb3a2;
+  border-radius: 4px 4px 0 0;
+  transition: color 0.1s ease, background 0.1s ease, border-color 0.1s ease;
+}
+
+.pack-subtab:hover {
+  color: #f0ece0;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.pack-subtab--active {
+  color: #ffd166;
+  border-bottom-color: #ffd166;
+  background: rgba(255, 209, 102, 0.11);
+}
+
+.pack-tile {
+  background: rgba(10, 16, 12, 0.55);
+  border: 2px solid rgba(163, 217, 119, 0.24);
+  border-radius: 4px;
+  padding: 9px 10px;
+}

@@ -1,12 +1,16 @@
 import type { PauseSnapshot } from '../../domain/types';
 import { tr } from '../../i18n/i18n';
-import { bindModalKeys, renderModalKeyFooter } from './modalKeyboard';
+import { bindModalKeys } from './modalKeyboard';
 
 export interface PauseModalCallbacks {
     onResume: () => void;
     onAbortToMap: () => void;
 }
 
+/**
+ * Diegetic Folded Parchment Trail Pass ("Wanderpass & Marschpause"):
+ * visual horizontal waypoint track (Start -> VP pins -> Finish) instead of cluttered text rows.
+ */
 export function renderPauseModal(
     container: HTMLElement,
     snapshot: PauseSnapshot,
@@ -21,39 +25,32 @@ export function renderPauseModal(
         else callbacks.onAbortToMap();
     };
 
-    const vpSectionHtml = snapshot.targetDistanceKm !== undefined
+    const routeMapHtml = snapshot.targetDistanceKm !== undefined
         ? (() => {
-            const vpRows = snapshot.vpKmList.length > 0
-                ? snapshot.vpKmList.map((vpKm, idx) => {
-                    const passed = snapshot.walkedKm >= vpKm;
-                    const rem = Math.max(0, vpKm - snapshot.walkedKm);
-                    const isNext = !passed && (idx === 0 || snapshot.walkedKm >= snapshot.vpKmList[idx - 1]);
-                    const statusText = passed
-                        ? tr('✓ ERREICHT', '✓ PASSED')
-                        : tr(`IN ${rem.toFixed(1)} KM`, `IN ${rem.toFixed(1)} KM`);
-                    const rowColor = passed ? '#8cb369' : (isNext ? '#7cd1ff' : '#cbd9de');
-                    return `
-                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: ${isNext ? 'rgba(124, 209, 255, 0.12)' : 'rgba(255,255,255,0.03)'}; border-left: 3px solid ${rowColor};">
-                            <span style="color: ${rowColor}; font-weight: 700;">🏕️ ${tr(`VP ${idx + 1}`, `AID ${idx + 1}`)} · KM ${vpKm}</span>
-                            <span style="color: ${rowColor}; font-weight: 700;">${statusText}</span>
-                        </div>
-                    `;
-                }).join('')
-                : `<div style="color: #9cb0c2; font-size: 14px;">${tr('Keine Zwischen-VPs auf dieser Kurz-Etappe.', 'No intermediate aid stations on this short stage.')}</div>`;
-
-            const remFinish = Math.max(0, snapshot.targetDistanceKm - snapshot.walkedKm);
-            return `
-                <div class="trail-well" style="border-color: #4a6b53; margin-bottom: 14px;">
-                    <div style="font-size: 13px; font-weight: 700; color: #ffd166; margin-bottom: 8px; display: flex; justify-content: space-between;">
-                        <span>🗺️ ${tr('ETAPPEN-PLAN & VERPFLEGUNG', 'STAGE PLAN & AID STATIONS')}</span>
-                        <span style="color: #a3d977;">${snapshot.walkedKm.toFixed(1)} / ${snapshot.targetDistanceKm} KM</span>
+            const total = Math.max(1, snapshot.targetDistanceKm);
+            const pct = Math.max(0, Math.min(100, (snapshot.walkedKm / total) * 100));
+            const vpPins = snapshot.vpKmList.map((vpKm, idx) => {
+                const pos = Math.max(8, Math.min(92, (vpKm / total) * 100));
+                const passed = snapshot.walkedKm >= vpKm;
+                return `
+                    <div style="position: absolute; left: ${pos}%; top: 50%; transform: translate(-50%, -50%); text-align: center;">
+                        <div style="width: 12px; height: 12px; background: ${passed ? '#3a7a42' : '#2b7ea3'}; border: 2px solid #241b13; margin: 0 auto;"></div>
+                        <div style="position: absolute; left: 50%; top: 15px; transform: translateX(-50%); font-size: 10px; font-weight: 700; color: ${passed ? '#3a7a42' : '#1b5570'}; white-space: nowrap;">VP${idx + 1} (${vpKm}km)</div>
                     </div>
-                    <div style="display: flex; flex-direction: column; gap: 5px; font-size: 15px;">
-                        ${vpRows}
-                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: rgba(255, 209, 102, 0.08); border-left: 3px solid #ffd166;">
-                            <span style="color: #ffd166; font-weight: 700;">🏁 ${tr('ZIEL', 'FINISH')} · KM ${snapshot.targetDistanceKm}</span>
-                            <span style="color: #ffd166; font-weight: 700;">${tr(`IN ${remFinish.toFixed(1)} KM`, `IN ${remFinish.toFixed(1)} KM`)}</span>
-                        </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="paper-sheet--inset" style="margin-bottom: 14px; padding: 12px 14px 26px 14px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #5c4934; margin-bottom: 14px;">
+                        <span>🗺️ ${tr('ETAPPEN-FORTSCHRITT', 'STAGE PROGRESS')}</span>
+                        <span style="color: #241b13;">${snapshot.walkedKm.toFixed(1)} / ${total} KM</span>
+                    </div>
+                    <div style="position: relative; height: 8px; background: #d6c59e; border: 2px solid #5c4329;">
+                        <div style="width: ${pct}%; height: 100%; background: #3f7d41;"></div>
+                        ${vpPins}
+                        <div style="position: absolute; left: ${pct}%; top: 50%; transform: translate(-50%, -50%); width: 14px; height: 14px; background: #ffd166; border: 2px solid #241b13;"></div>
+                        <div style="position: absolute; right: -4px; top: 50%; transform: translateY(-50%); font-size: 14px;">🏁</div>
                     </div>
                 </div>
             `;
@@ -62,39 +59,45 @@ export function renderPauseModal(
 
     container.innerHTML = `
         <div class="menu-backdrop">
-            <div class="pixel-panel trail-dialog" style="max-width: 560px; width: 94%;">
-                <div class="trail-header" style="align-items: center;">
+            <div class="paper-sheet" style="max-width: 520px; width: 94%; padding: 20px 22px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px dashed #c4b087;">
                     <div>
-                        <div class="trail-kicker">🥾 WAYFARER’S PULSE</div>
-                        <div class="trail-title">⏸️ ${tr('PAUSE', 'PAUSED')}</div>
+                        <div class="paper-kicker">🏔️ RUSH &amp; REST</div>
+                        <div class="paper-title">⏸️ ${tr('VERSCHNAUFPAUSE', 'TRAIL BREAK')}</div>
                     </div>
-                    <span class="trail-pill" style="border-color: #ffd166; color: #ffd166;">
+                    <span class="paper-stamp" style="background: #fff1b8; border-color: #9e6b14;">
                         🏅 +${snapshot.earnedNowTp} TP
                     </span>
                 </div>
 
-                ${vpSectionHtml}
+                ${routeMapHtml}
 
-                <div class="trail-well" style="margin-bottom: 16px; font-size: 13px; color: #b5c7be; display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: center;">
-                    <span><kbd class="trail-keycap-dark">↑/↓</kbd> ${tr('Tempo', 'Effort')}</span>
+                <div class="paper-sheet--inset" style="margin-bottom: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; font-size: 12px; font-weight: 700; color: #3d2e1e;">
+                    <span><kbd class="trail-keycap-dark">↑/↓</kbd> ${tr('Tempo', 'Pace')}</span>
                     <span><kbd class="trail-keycap-dark">1–4</kbd> ${tr('Vorräte', 'Gear')}</span>
                     <span><kbd class="trail-keycap-dark">H</kbd> ${tr('Handy', 'Phone')}</span>
                     <span><kbd class="trail-keycap-dark">F</kbd> ${tr('Foto', 'Photo')}</span>
-                    <span><kbd class="trail-keycap-dark">I</kbd> ${tr('Hilfe', 'Guide')}</span>
+                    <span><kbd class="trail-keycap-dark">M</kbd> ${tr('Musik', 'Music')}</span>
+                    <span><kbd class="trail-keycap-dark">N</kbd> ${tr('Song', 'Next')}</span>
+                    <span><kbd class="trail-keycap-dark">I</kbd> ${tr('Tipp', 'Tip')}</span>
                 </div>
 
-                <div style="display: flex; flex-direction: column; gap: 10px;">
-                    <button id="btn-resume" class="pixel-btn trail-primary-btn">
+                <div style="display: flex; flex-direction: column; gap: 9px;">
+                    <button id="btn-resume" class="pixel-btn trail-primary-btn" style="padding: 13px 16px; font-size: 18px;">
                         <span>▶️ ${tr('WEITERWANDERN', 'RESUME HIKE')}</span>
                         <kbd class="trail-keycap-dark">SPACE</kbd>
                     </button>
 
-                    <button id="btn-abort" class="pixel-btn trail-secondary-btn">
-                        🏕️ ${tr(`ZUR KARTE (+${snapshot.earnedNowTp} TP MITNEHMEN)`, `TO MAP (KEEP +${snapshot.earnedNowTp} TP)`)}
-                    </button>
+                    <button id="btn-abort" class="pixel-btn" style="
+                        width: 100%; padding: 11px 14px; cursor: pointer;
+                        background: #3d2819; border: 3px solid #1f130a; color: #f6efe0;
+                        font-size: 14px; font-weight: 700;
+                    ">🗺️ ${tr(`ZUR KARTE (+${snapshot.earnedNowTp} TP MITNEHMEN)`, `TO MAP (KEEP +${snapshot.earnedNowTp} TP)`)}</button>
                 </div>
 
-                ${renderModalKeyFooter(tr('Weiterwandern', 'Resume'), tr('Schließen', 'Close'))}
+                <div style="margin-top: 10px; text-align: center; font-size: 12px; font-weight: 700; color: #5c4934;">
+                    <kbd class="trail-keycap">SPACE</kbd> ${tr('Weiter', 'Resume')} · <kbd class="trail-keycap">ESC</kbd> ${tr('Schließen', 'Close')}
+                </div>
             </div>
         </div>
     `;

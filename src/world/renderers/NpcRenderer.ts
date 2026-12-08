@@ -1,4 +1,5 @@
 import type { WorldAudioPort } from '../../audio/SoundManager';
+import { getBondStarsString } from '../../domain/trailFamily';
 import type { Player } from '../../entities/Player';
 import { tr } from '../../i18n/i18n';
 import { blendHex, shadeHex } from '../../rendering/PixelArtPrimitives';
@@ -50,10 +51,17 @@ export function drawDynamicHikers(
             : ((!npc.isResting && Math.abs(stride) > 0.62) ? P : 0);
         const py = groundY - bob;
 
-        // Slightly muted/cooler tones vs. player so player always pops first
-        const jacket = blendHex(npc.jacketCol, '#32423c', 0.16);
+        // Named Trail-Familie companions keep their vibrant signature jacket colors; generic hikers stay cooler
+        const isCompanion = Boolean(npc.companionId);
+        const jacket = isCompanion ? npc.jacketCol : blendHex(npc.jacketCol, '#32423c', 0.16);
         const jacketDark = shadeHex(jacket, -0.18);
-        const pack = blendHex(npc.packCol, '#25302c', 0.15);
+        const pack = isCompanion ? npc.packCol : blendHex(npc.packCol, '#25302c', 0.15);
+
+        // Warm golden ground ring under Trail-Familie companions so you recognize familiar faces from afar!
+        if (isCompanion) {
+            ctx.fillStyle = npc.companionBadgeCol || '#ffd166';
+            ctx.fillRect(px - 6 * P, groundY, 12 * P, P);
+        }
 
         // Resting log behind sitting hiker
         if (npc.isResting && !isCelebrating) {
@@ -176,16 +184,26 @@ export function drawDynamicHikers(
 
         if (absDist >= 210 && !npc.interacted) {
             const bounce = Math.floor(Math.sin(Date.now() / 190) * 3);
-            const shortAsk =
-                npc.needType === 'NEED_PLASTER' ? tr('🩹 Pflaster?', '🩹 Plaster?') :
+            const shortAsk = npc.needType === 'COMPANION_GREET'
+                ? `${npc.companionIcon ?? '🤝'} ${npc.companionName ?? 'Buddy'} ${getBondStarsString(npc.companionBondTier ?? 0)}`
+                : (npc.needType === 'NEED_PLASTER' ? tr('🩹 Pflaster?', '🩹 Plaster?') :
                     npc.needType === 'NEED_SNACK' ? tr('🍫 Riegel?', '🍫 Snack?') :
                         npc.needType === 'NEED_WATER' ? tr('💧 Wasser?', '💧 Water?') :
-                            tr('🗺️ Weg?', '🗺️ Lost?');
+                            tr('🗺️ Weg?', '🗺️ Lost?'));
             floatingTexts.push({
                 x: px,
                 y: groundY - 27 * P + bounce,
                 text: shortAsk,
-                color: '#ffd166'
+                color: npc.needType === 'COMPANION_GREET' ? (npc.companionBadgeCol ?? '#ffd166') : '#ffd166'
+            });
+        } else if (npc.interacted && npc.walkingWithPlayerMeters && npc.walkingWithPlayerMeters > 0) {
+            // Friendly floating banter while hiking side-by-side with your Trail-Familie buddy!
+            const walkQuote = npc.companionWalkLine || tr('Gemeinsam im Flow!', 'Hiking together!');
+            floatingTexts.push({
+                x: px,
+                y: groundY - 27 * P,
+                text: `${npc.companionIcon ?? '🤝'} ${npc.companionName}: "${walkQuote}"`,
+                color: npc.companionBadgeCol ?? '#ffd166'
             });
         } else if (absDist < 210) {
             queueNpcQuestCard(npc, px, groundY - 26 * P, absDist, waypointShortText, pendingCards, player);
@@ -203,9 +221,29 @@ function queueNpcQuestCard(
     player?: Player
 ): void {
     const iconType: ForegroundCardData['iconType'] =
-        npc.needType === 'NEED_PLASTER' ? 'PLASTER' :
-            npc.needType === 'NEED_SNACK' ? 'SNACK' :
-                npc.needType === 'NEED_DIRECTIONS' ? 'DIRECTIONS' : 'WATER';
+        npc.needType === 'COMPANION_GREET' ? 'COMPANION' :
+            npc.needType === 'NEED_PLASTER' ? 'PLASTER' :
+                npc.needType === 'NEED_SNACK' ? 'SNACK' :
+                    npc.needType === 'NEED_DIRECTIONS' ? 'DIRECTIONS' : 'WATER';
+
+    if (npc.needType === 'COMPANION_GREET' && !npc.interacted) {
+        const tier = npc.companionBondTier ?? 0;
+        const stars = getBondStarsString(tier);
+        const badgeCol = npc.companionBadgeCol ?? '#ffd166';
+        pendingCards.push({
+            anchorX: px,
+            anchorY,
+            distToPlayer: absDist,
+            iconType: 'COMPANION',
+            borderCol: badgeCol,
+            line1Text: `[SPACE] ${npc.companionIcon ?? '🤝'} ${(npc.companionName ?? 'BUDDY').toUpperCase()} ${stars} ${tr('GRÜSSEN', 'GREET')}`,
+            line1Col: '#ffffff',
+            line2Text: npc.thankYouText,
+            line2Col: badgeCol,
+            actionable: true
+        });
+        return;
+    }
 
     if (npc.interacted) {
         pendingCards.push({
@@ -213,8 +251,10 @@ function queueNpcQuestCard(
             anchorY,
             distToPlayer: absDist,
             iconType,
-            borderCol: '#8cb369',
-            line1Text: tr('✓ GEHOLFEN! DANKE!', '✓ HELPED! THANKS!'),
+            borderCol: npc.companionBadgeCol ?? '#8cb369',
+            line1Text: npc.companionId
+                ? `${npc.companionIcon ?? '🤝'} ${npc.companionName?.toUpperCase()} · ${tr('TRAIL-FAMILIE!', 'TRAIL FAMILY!')}`
+                : tr('✓ GEHOLFEN! DANKE!', '✓ HELPED! THANKS!'),
             line1Col: '#a3d977',
             line2Text: npc.thankYouText,
             line2Col: '#ffffff',

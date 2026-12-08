@@ -84,6 +84,34 @@ export class SfxSynthesizer {
         } catch { }
     }
 
+    /** Soft luminous major-9th chime played when slipping into "IM FLOW" / "IN THE ZONE". */
+    public playFlowZoneEnter(): void {
+        const nodes = this.audio.ensureNodes();
+        if (this.audio.getIsMuted() || !nodes) return;
+        const { ctx, masterGain } = nodes;
+        try {
+            if (ctx.state === 'suspended') ctx.resume().catch(() => { });
+            const now = ctx.currentTime;
+            const notes = [523.25, 659.25, 783.99, 1174.66];
+            notes.forEach((freq, idx) => {
+                const t = now + idx * 0.06;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+                osc.frequency.setValueAtTime(freq, t);
+
+                gain.gain.setValueAtTime(0.0008, t);
+                gain.gain.linearRampToValueAtTime(0.085, t + 0.025);
+                gain.gain.exponentialRampToValueAtTime(0.0006, t + 0.55);
+
+                osc.connect(gain);
+                gain.connect(masterGain);
+                osc.start(t);
+                osc.stop(t + 0.58);
+            });
+        } catch { }
+    }
+
     public playHeartbeat(intensity = 0.5): void {
         const nodes = this.audio.ensureNodes();
         if (this.audio.getIsMuted() || this.audio.getIsAmbienceStopped() || !nodes) return;
@@ -122,7 +150,7 @@ export class SfxSynthesizer {
     public playStepSound(effort = 1.0): void {
         const nodes = this.audio.ensureNodes();
         if (this.audio.getIsMuted() || this.audio.getIsAmbienceStopped() || !nodes) return;
-        const { ctx, masterGain, pinkNoiseBuffer } = nodes;
+        const { ctx, envBus, pinkNoiseBuffer } = nodes;
 
         try {
             if (ctx.state === 'suspended') ctx.resume().catch(() => { });
@@ -147,7 +175,7 @@ export class SfxSynthesizer {
 
             stepSource.connect(stepFilter);
             stepFilter.connect(stepGain);
-            stepGain.connect(masterGain);
+            stepGain.connect(envBus);
 
             const randomOffset = Math.random() * 3.0;
             stepSource.start(now, randomOffset, 0.18);
@@ -167,7 +195,7 @@ export class SfxSynthesizer {
 
             crunchSource.connect(crunchFilter);
             crunchFilter.connect(crunchGain);
-            crunchGain.connect(masterGain);
+            crunchGain.connect(envBus);
             crunchSource.start(now + 0.03, randomOffset + 0.2, 0.18);
         } catch { }
     }
@@ -207,13 +235,13 @@ export class SfxSynthesizer {
     public playHikerGreeting(pan = 0.25): void {
         const nodes = this.audio.ensureNodes();
         if (this.audio.getIsMuted() || !nodes) return;
-        const { ctx, masterGain } = nodes;
+        const { ctx, envBus } = nodes;
         try {
             if (ctx.state === 'suspended') ctx.resume().catch(() => { });
             const now = ctx.currentTime;
             const panner = ctx.createStereoPanner();
             panner.pan.value = Math.max(-0.8, Math.min(0.8, pan));
-            panner.connect(masterGain);
+            panner.connect(envBus);
 
             const syllables = [
                 { f1: 415, f2: 440, t: 0, d: 0.11 },
@@ -516,6 +544,64 @@ export class SfxSynthesizer {
                 gain.connect(masterGain);
                 osc.start(t);
                 osc.stop(t + 0.18);
+            });
+        } catch { }
+    }
+
+    /**
+     * Tactile double-pulse pocket smartphone vibration buzz (bzz-bzz!) + Web Vibration API,
+     * cutting crisply through headphones when a GPX trail junction approaches.
+     */
+    public playPhoneVibration(): void {
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                navigator.vibrate([140, 75, 140]);
+            }
+        } catch { }
+
+        const nodes = this.audio.ensureNodes();
+        if (this.audio.getIsMuted() || !nodes) return;
+        const { ctx, masterGain } = nodes;
+        try {
+            if (ctx.state === 'suspended') ctx.resume().catch(() => { });
+            const now = ctx.currentTime;
+
+            [0, 0.24].forEach(offset => {
+                const t = now + offset;
+                const dur = 0.16;
+
+                const osc = ctx.createOscillator();
+                const lfo = ctx.createOscillator();
+                const lfoGain = ctx.createGain();
+                const filter = ctx.createBiquadFilter();
+                const gain = ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(118, t);
+
+                lfo.type = 'sine';
+                lfo.frequency.setValueAtTime(34, t);
+                lfoGain.gain.setValueAtTime(14, t);
+                lfo.connect(lfoGain);
+                lfoGain.connect(osc.frequency);
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(260, t);
+                filter.Q.value = 1.6;
+
+                gain.gain.setValueAtTime(0.001, t);
+                gain.gain.linearRampToValueAtTime(0.24, t + 0.018);
+                gain.gain.setValueAtTime(0.22, t + dur - 0.025);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(masterGain);
+
+                lfo.start(t);
+                osc.start(t);
+                lfo.stop(t + dur + 0.02);
+                osc.stop(t + dur + 0.02);
             });
         } catch { }
     }

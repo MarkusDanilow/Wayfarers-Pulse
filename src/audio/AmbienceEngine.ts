@@ -44,7 +44,7 @@ export class AmbienceEngine {
         this.setupRainEngine(nodes);
     }
 
-    private setupForestWind({ ctx, masterGain, pinkNoiseBuffer }: ReadyAudioNodes): void {
+    private setupForestWind({ ctx, envBus, pinkNoiseBuffer }: ReadyAudioNodes): void {
         try {
             this.windSource = ctx.createBufferSource();
             this.windSource.buffer = pinkNoiseBuffer;
@@ -59,7 +59,7 @@ export class AmbienceEngine {
 
             this.windSource.connect(this.windDeepFilter);
             this.windDeepFilter.connect(this.windDeepGain);
-            this.windDeepGain.connect(masterGain);
+            this.windDeepGain.connect(envBus);
 
             this.canopySource = ctx.createBufferSource();
             this.canopySource.buffer = pinkNoiseBuffer;
@@ -75,14 +75,14 @@ export class AmbienceEngine {
 
             this.canopySource.connect(this.canopyFilter);
             this.canopyFilter.connect(this.canopyGain);
-            this.canopyGain.connect(masterGain);
+            this.canopyGain.connect(envBus);
 
             this.windSource.start(0);
             this.canopySource.start(0.5);
         } catch { }
     }
 
-    private setupWaterEngine({ ctx, masterGain, pinkNoiseBuffer }: ReadyAudioNodes): void {
+    private setupWaterEngine({ ctx, envBus, pinkNoiseBuffer }: ReadyAudioNodes): void {
         try {
             this.waterSource = ctx.createBufferSource();
             this.waterSource.buffer = pinkNoiseBuffer;
@@ -108,14 +108,14 @@ export class AmbienceEngine {
             this.waterSource.connect(this.waterFilter);
             this.waterFilter.connect(this.waterPanner);
             this.waterPanner.connect(this.waterGain);
-            this.waterGain.connect(masterGain);
+            this.waterGain.connect(envBus);
 
             this.waterBabbleLfo.start(0);
             this.waterSource.start(0);
         } catch { }
     }
 
-    private setupRainEngine({ ctx, masterGain, pinkNoiseBuffer }: ReadyAudioNodes): void {
+    private setupRainEngine({ ctx, envBus, pinkNoiseBuffer }: ReadyAudioNodes): void {
         try {
             this.rainSource = ctx.createBufferSource();
             this.rainSource.buffer = pinkNoiseBuffer;
@@ -131,7 +131,7 @@ export class AmbienceEngine {
 
             this.rainSource.connect(this.rainFilter);
             this.rainFilter.connect(this.rainGain);
-            this.rainGain.connect(masterGain);
+            this.rainGain.connect(envBus);
 
             this.rainSource.start(1.0);
         } catch { }

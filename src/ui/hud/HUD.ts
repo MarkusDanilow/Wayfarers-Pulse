@@ -1,3 +1,4 @@
+import type { TrailTrackInfo } from '../../audio/TrailMusicEngine';
 import { GAME_CONFIG } from '../../config/gameConfig';
 import type { NavStatus } from '../../domain/types';
 import type { Atmosphere } from '../../entities/Atmosphere';
@@ -13,6 +14,9 @@ export interface HudGameSnapshot {
     fps: number;
     atmosphere: Atmosphere;
     navStatus: NavStatus;
+    benchRestSeconds?: number;
+    trailMusicOn?: boolean;
+    trailTrack?: TrailTrackInfo;
 }
 
 interface ActionAlert {
@@ -89,6 +93,7 @@ export class HUD {
         uiWidth: number
     ): void {
         const nav = snapshot.navStatus;
+        if (snapshot.benchRestSeconds !== undefined) return;
         const weather = snapshot.atmosphere.getWeather();
         const isWet = weather === 'RAIN' || weather === 'STORM';
 
@@ -102,11 +107,14 @@ export class HUD {
                 urgent: true
             };
         } else if (nav.activeJunction) {
+            const buzzMode = Boolean(snapshot.trailMusicOn);
             alert = {
                 keyLabel: 'H',
-                message: tr(`ABZWEIGUNG (${nav.junctionMeters}M) - HANDY PRÜFEN`, `JUNCTION (${nav.junctionMeters}M) - CHECK PHONE`),
+                message: buzzMode
+                    ? tr(`VIBRIERT! ABZWEIG ${nav.junctionMeters}M`, `BUZZ! JUNCTION ${nav.junctionMeters}M`)
+                    : tr(`ABZWEIGUNG ${nav.junctionMeters}M - HANDY`, `JUNCTION ${nav.junctionMeters}M - PHONE`),
                 borderCol: '#ffd166',
-                textCol: '#ffffff',
+                textCol: buzzMode ? '#ffd166' : '#ffffff',
                 urgent: true
             };
         } else if (player.hasBlister) {
@@ -183,10 +191,24 @@ export class HUD {
         const msgWidthPx = alert.message.length * 12;
         const boxW = Math.min(availW, Math.max(300, msgWidthPx + capW + 46));
         const boxH = 44;
-        const boxX = leftBound + Math.floor((availW - boxW) / 2);
+        // Tactile double-pulse pocket-buzz shake when wearing headphones during an active junction!
+        const isBuzzingJunction = Boolean(nav.activeJunction && snapshot.trailMusicOn);
+        const nowMs = Date.now();
+        const buzzPhase = nowMs % 1050;
+        const inBuzzPulse = isBuzzingJunction && ((buzzPhase < 160) || (buzzPhase >= 230 && buzzPhase < 390));
+        const shakeX = inBuzzPulse ? (Math.floor(nowMs / 32) % 2 === 0 ? -3 : 3) : 0;
+        const boxX = leftBound + Math.floor((availW - boxW) / 2) + shakeX;
         const boxY = GAME_CONFIG.ui.margin;
 
-        const pulse = alert.urgent && Math.floor(Date.now() / 320) % 2 === 0;
+        const pulse = (alert.urgent && Math.floor(nowMs / 320) % 2 === 0) || inBuzzPulse;
+        if (inBuzzPulse) {
+            // Crisp vibrating radio-wave arcs beside the alert box!
+            ctx.fillStyle = '#ffd166';
+            ctx.fillRect(boxX - 9, boxY + 10, 3, 24);
+            ctx.fillRect(boxX - 15, boxY + 15, 3, 14);
+            ctx.fillRect(boxX + boxW + 6, boxY + 10, 3, 24);
+            ctx.fillRect(boxX + boxW + 12, boxY + 15, 3, 14);
+        }
         this.ui.drawNatureBox(ctx, boxX, boxY, boxW, boxH, 616, pulse ? '#ffffff' : alert.borderCol);
 
         // Raised pixel keycap / VP badge on the left
@@ -285,17 +307,39 @@ export class HUD {
             'left'
         );
 
-        this.ui.drawNatureBox(ctx, x, effortY + 22, 136, 48, 202, effortPercent > 105 ? '#e65c4f' : '#6b4c30');
-        this.ui.drawPixelText(ctx, `${effortPercent}%`, x + 68, effortY + 29, 3, effortColor, 'center');
-        // Intuitive mini horizontal effort gauge (30%..200%) inside Effort box!
-        const gaugeX = x + 14;
-        const gaugeY = effortY + 57;
-        const gaugeW = 108;
-        const effortNorm = Math.max(0, Math.min(1, (player.targetEffort - 0.3) / 1.7));
+        const effortBoxBorder = player.isInFlowZone
+            ? '#ffd166'
+            : (effortPercent > 105 ? '#e65c4f' : (player.zoneGuidance === 'PERFECT' ? '#8cb369' : '#6b4c30'));
+        this.ui.drawNatureBox(ctx, x, effortY + 22, 136, 48, 202, effortBoxBorder);
+        const shiftArrow = player.zoneGuidance === 'EASE_OFF' ? ' ↓' : (player.zoneGuidance === 'PUSH_MORE' ? ' ↑' : '');
+        this.ui.drawPixelText(ctx, `${effortPercent}%${shiftArrow}`, x + 68, effortY + 28, 3, effortColor, 'center');
+
+        // Tactile horizontal effort gauge (30%..200%) with LIVE sliding "IM FLOW" sweet-spot bracket!
+        const gaugeX = x + 12;
+        const gaugeY = effortY + 56;
+        const gaugeW = 112;
+        const gaugeH = 7;
+        const toGaugePx = (eff: number) => Math.max(0, Math.min(gaugeW, Math.round(((eff - 0.3) / 1.7) * gaugeW)));
         ctx.fillStyle = '#181411';
-        ctx.fillRect(gaugeX, gaugeY, gaugeW, 5);
-        ctx.fillStyle = effortColor;
-        ctx.fillRect(gaugeX, gaugeY, Math.max(4, Math.round(gaugeW * effortNorm)), 5);
+        ctx.fillRect(gaugeX, gaugeY, gaugeW, gaugeH);
+
+        // Sliding green/gold Flow-Zone target bracket
+        const bandStart = toGaugePx(player.zoneEffortBand.min);
+        const bandEnd = Math.max(bandStart + 6, toGaugePx(player.zoneEffortBand.max));
+        ctx.fillStyle = player.isInFlowZone
+            ? 'rgba(255, 209, 102, 0.78)'
+            : (player.zoneGuidance === 'PERFECT' ? 'rgba(163, 217, 119, 0.65)' : 'rgba(124, 209, 255, 0.38)');
+        ctx.fillRect(gaugeX + bandStart, gaugeY, bandEnd - bandStart, gaugeH);
+        ctx.fillStyle = player.isInFlowZone ? '#fff3c4' : '#a3d977';
+        ctx.fillRect(gaugeX + bandStart, gaugeY, 2, gaugeH);
+        ctx.fillRect(gaugeX + bandEnd - 2, gaugeY, 2, gaugeH);
+
+        // Crisp effort cursor needle showing exact position vs. sweet-spot
+        const cursorX = gaugeX + Math.max(2, Math.min(gaugeW - 4, toGaugePx(player.targetEffort) - 2));
+        ctx.fillStyle = '#090c0a';
+        ctx.fillRect(cursorX - 1, gaugeY - 2, 6, gaugeH + 4);
+        ctx.fillStyle = player.isInFlowZone ? '#ffd166' : (player.zoneGuidance === 'PERFECT' ? '#ffffff' : effortColor);
+        ctx.fillRect(cursorX, gaugeY - 1, 4, gaugeH + 2);
 
         const pulseBoxBorder = isRedline ? '#ff4d4d' : (isElevated ? '#e09f3e' : '#4a6b53');
         this.ui.drawNatureBox(ctx, x + 148, effortY + 22, 172, 48, 255, pulseBoxBorder);
@@ -304,7 +348,54 @@ export class HUD {
         this.ui.drawBeatingHeart(ctx, x + 164, effortY + 39, isBeatPeak, isRedline ? '#ff4d4d' : '#e65c4f');
         this.ui.drawPixelText(ctx, `${bpm} BPM`, x + 306, effortY + 35, 3, bpmColor, 'right');
 
-        const clockY = effortY + 82;
+        // Compact live "IM FLOW" / "IN THE ZONE" rhythm bar tucked seamlessly under Kraft & Puls
+        const flowY = effortY + 76;
+        const flowW = 320;
+        const flowH = 26;
+        const inZone = player.isInFlowZone;
+        const flowPct = Math.max(0, Math.min(1, player.zoneCharge / 100));
+        const flowBorder = inZone ? '#ffd166' : (player.zoneGuidance === 'PERFECT' ? '#588c5c' : '#4a5652');
+        this.ui.drawNatureBox(ctx, x, flowY, flowW, flowH, 288, flowBorder);
+
+        const innerBarX = x + 6;
+        const innerBarY = flowY + 5;
+        const innerBarW = flowW - 12;
+        const innerBarH = flowH - 10;
+        ctx.fillStyle = '#121814';
+        ctx.fillRect(innerBarX, innerBarY, innerBarW, innerBarH);
+        const fillW = Math.round(innerBarW * flowPct);
+        if (fillW > 0) {
+            ctx.fillStyle = inZone ? '#d99b29' : '#2d6142';
+            ctx.fillRect(innerBarX, innerBarY, fillW, innerBarH);
+            ctx.fillStyle = inZone ? '#ffd166' : '#8cb369';
+            ctx.fillRect(innerBarX, innerBarY, fillW, 3);
+        }
+
+        const leftFlowLabel = inZone
+            ? tr('★ IM FLOW!', '★ IN THE ZONE!')
+            : tr('FLOW-MODUS', 'FLOW ZONE');
+        const rightFlowLabel = inZone
+            ? `${(player.zoneStreakMeters / 1000).toFixed(1)} KM`
+            : (player.zoneGuidance === 'EASE_OFF'
+                ? tr('↓ KRAFT SENKEN', '↓ EASE OFF')
+                : (player.zoneGuidance === 'PUSH_MORE'
+                    ? tr('↑ TEMPO ERHÖHEN', '↑ PUSH PACE')
+                    : (player.zoneGuidance === 'CRISIS'
+                        ? tr('ERST VERSORGEN', 'FIX STATUS')
+                        : `${Math.round(player.zoneCharge)}%`)));
+
+        this.ui.drawPixelText(ctx, leftFlowLabel, x + 14, flowY + 6, 2, inZone ? '#fff8d6' : '#cfe3d2', 'left');
+        this.ui.drawPixelText(
+            ctx,
+            rightFlowLabel,
+            x + flowW - 14,
+            flowY + 6,
+            2,
+            inZone ? '#fff8d6' : (player.zoneGuidance === 'PERFECT' ? '#a3d977' : '#ffd166'),
+            'right'
+        );
+
+        const clockY = flowY + 34;
         const atm = snapshot.atmosphere;
         const timeInfo = atm.getFormattedClock();
         const weather = atm.getWeather();
@@ -331,23 +422,67 @@ export class HUD {
             'right'
         );
 
-        // Compact Phone Tools Row ([H] Handy-Navi & [F] Photo)
-        let statusY = clockY + 56;
+        // Compact Permanent Tools Stack (all cleanly aligned to the 320px left column!):
+        // Row 1: [H] Handy & [F] Foto · Row 2: [M] Musik / Headphones status
+        let statusY = clockY + 54;
         const nav = snapshot.navStatus;
+        const musicOn = Boolean(snapshot.trailMusicOn);
         const phoneUrgent = nav.offTrackMeters > 0 || nav.activeJunction;
-        const phoneCol = nav.offTrackMeters > 0 ? '#ff6b5b' : (nav.activeJunction ? '#ffd166' : '#4a6b53');
-        this.ui.drawNatureBox(ctx, x, statusY, 356, 36, 306, phoneCol);
+        const phoneCol = nav.offTrackMeters > 0
+            ? '#ff6b5b'
+            : (nav.activeJunction ? '#ffd166' : '#4a6b53');
+        const toolsW = 356;
+        const toolsShakeX = (nav.activeJunction && musicOn && ((Date.now() % 1050) < 160))
+            ? (Math.floor(Date.now() / 32) % 2 === 0 ? -2 : 2)
+            : 0;
+        this.ui.drawNatureBox(ctx, x + toolsShakeX, statusY, toolsW, 34, 306, phoneCol);
         this.ui.drawPixelText(
             ctx,
             tr(`[H] HANDY ${nav.battery}%`, `[H] PHONE ${nav.battery}%`),
-            x + 16,
-            statusY + 11,
+            x + toolsShakeX + 14,
+            statusY + 10,
             2,
             nav.battery <= 15 ? '#ff6b5b' : (phoneUrgent ? '#ffd166' : '#7cd1ff'),
             'left'
         );
-        this.ui.drawPixelText(ctx, `[F] ${tr('FOTO', 'PHOTO')} ${player.capturedPhotos.length}/${player.maxPhotosPerStage}`, x + 340, statusY + 11, 2, '#ffd166', 'right');
-        statusY += 44;
+        this.ui.drawPixelText(
+            ctx,
+            `[F] ${tr('FOTO', 'PHOTO')} ${player.capturedPhotos.length}/${player.maxPhotosPerStage}`,
+            x + toolsShakeX + toolsW - 14,
+            statusY + 10,
+            2,
+            '#ffd166',
+            'right'
+        );
+        statusY += 40;
+
+        this.ui.drawNatureBox(ctx, x, statusY, toolsW, 34, 307, musicOn ? '#ffd166' : '#3d5244');
+        const track = snapshot.trailTrack;
+        const leftMusicLabel = musicOn && track
+            ? `[M] ${track.index + 1}/${track.total} ${track.shortTitle}`
+            : tr('[M] MUSIK', '[M] MUSIC');
+        const rightMusicLabel = musicOn
+            ? '[N] >>'
+            : tr('AUS - NATUR', 'OFF - NATURE');
+        this.ui.drawPixelText(
+            ctx,
+            leftMusicLabel,
+            x + 14,
+            statusY + 10,
+            2,
+            musicOn ? '#ffd166' : '#9ab5a3',
+            'left'
+        );
+        this.ui.drawPixelText(
+            ctx,
+            rightMusicLabel,
+            x + toolsW - 14,
+            statusY + 10,
+            2,
+            musicOn ? '#7cd1ff' : '#809988',
+            'right'
+        );
+        statusY += 42;
 
         // Only calm passive buffs remain below (urgent warnings moved to Top-Center Action Alert!)
         const statusW = 356;
@@ -780,6 +915,47 @@ export class HUD {
         const availRight = fpsX - 10;
         const barX = Math.max(availLeft, Math.min(availRight - barW, Math.floor((width - barW) / 2)));
         const barY = height - barH - 16;
+
+        // Cozy scenic Bench Rest Bar while chilling on a wooden trail bench!
+        if (snapshot.benchRestSeconds !== undefined) {
+            const benchW = Math.min(barW, 840);
+            const benchX = Math.floor((width - benchW) / 2);
+            const musicOn = Boolean(snapshot.trailMusicOn);
+            const track = snapshot.trailTrack;
+            const sec = Math.floor(snapshot.benchRestSeconds);
+            const mm = Math.floor(sec / 60).toString().padStart(2, '0');
+            const ss = (sec % 60).toString().padStart(2, '0');
+
+            this.ui.drawNatureBox(ctx, benchX, barY, benchW, barH, 912, musicOn ? '#ffd166' : '#a3d977');
+            const headerTxt = musicOn && track
+                ? tr(
+                    `BANK-PAUSE ${mm}:${ss} - ${track.index + 1}/${track.total} ${track.shortTitle} (${track.moodLabel})`,
+                    `BENCH REST ${mm}:${ss} - ${track.index + 1}/${track.total} ${track.shortTitle} (${track.moodLabel})`
+                )
+                : tr(
+                    `PAUSE AUF DER BANK - ${mm}:${ss} - ${Math.round(player.heartRate)} BPM`,
+                    `RESTING ON BENCH - ${mm}:${ss} - ${Math.round(player.heartRate)} BPM`
+                );
+            this.ui.drawPixelText(
+                ctx,
+                headerTxt,
+                benchX + Math.floor(benchW / 2),
+                barY + 13,
+                2,
+                '#fff4d2',
+                'center'
+            );
+
+            const musicTxt = musicOn
+                ? tr('[M] MUSIK: AN', '[M] MUSIC: ON')
+                : tr('[M] MUSIK AN', '[M] MUSIC ON');
+            this.ui.drawPixelText(ctx, musicTxt, benchX + 24, barY + 43, 2, musicOn ? '#ffd166' : '#7cd1ff', 'left');
+            this.ui.drawPixelText(ctx, tr('[N] SONG >>', '[N] NEXT >>'), benchX + Math.floor(benchW * 0.37), barY + 43, 2, musicOn ? '#7cd1ff' : '#9ab5a3', 'center');
+            this.ui.drawPixelText(ctx, tr('[F] FOTO', '[F] PHOTO'), benchX + Math.floor(benchW * 0.62), barY + 43, 2, '#cbd9de', 'center');
+            this.ui.drawPixelText(ctx, tr('[SPACE / ↑] WEITER', '[SPACE / ↑] WALK'), benchX + benchW - 24, barY + 43, 2, '#a3d977', 'right');
+            return;
+        }
+
         const hasFlow = player.flowMetersRemaining > 0;
         const weather = snapshot.atmosphere.getWeather();
         const isWet = weather === 'RAIN' || weather === 'STORM';
@@ -800,7 +976,7 @@ export class HUD {
         };
         if (player.stamina < 45 && player.waterCharges > 0) highlightSlot(barX, 180, '124, 209, 255');
         if ((player.mentalSlumpMeters > 0 || player.stamina < 38) && player.snackCharges > 0) highlightSlot(div1X, 180, '255, 209, 102');
-        if ((isWet && !player.isWearingRainJacket) || (weather === 'CLEAR' && player.isWearingRainJacket)) highlightSlot(div2X, 185, '255, 107, 91');
+        if (player.hasPackedRainJacket && ((isWet && !player.isWearingRainJacket) || (weather === 'CLEAR' && player.isWearingRainJacket))) highlightSlot(div2X, 185, '255, 107, 91');
         if (player.hasBlister && player.plasterCharges > 0) highlightSlot(div3X, 190, '255, 107, 91');
 
         [div1X, div2X, div3X, div4X].forEach(dx => {
@@ -820,9 +996,11 @@ export class HUD {
 
         this.ui.drawPixelText(ctx, tr('[1] WASSER', '[1] WATER'), s1X + 22, barY + 13, 2, hasWater ? '#ffffff' : '#7a7267', 'left');
         this.ui.drawPixelText(ctx, hasWater ? `${player.waterCharges}/${player.maxWaterCharges} (+11%)` : tr('LEER', 'EMPTY'), s1X + 22, barY + 33, 2, hasWater ? '#7cd1ff' : '#e65c4f', 'left');
-        for (let w = 0; w < player.maxWaterCharges; w++) {
+        const waterMax = Math.max(1, player.maxWaterCharges);
+        const waterPipW = Math.floor((150 - (waterMax - 1) * 5) / waterMax);
+        for (let w = 0; w < waterMax; w++) {
             ctx.fillStyle = w < player.waterCharges ? '#4da6ff' : '#1c1815';
-            ctx.fillRect(s1X + w * 50, barY + 55, 44, 6);
+            ctx.fillRect(s1X + w * (waterPipW + 5), barY + 55, waterPipW, 6);
         }
 
         // Slot 2: [2] Snack
@@ -835,23 +1013,29 @@ export class HUD {
 
         this.ui.drawPixelText(ctx, tr('[2] RIEGEL', '[2] SNACK'), s2X + 22, barY + 13, 2, hasSnack ? '#ffffff' : '#7a7267', 'left');
         this.ui.drawPixelText(ctx, hasSnack ? `${player.snackCharges}/${player.maxSnackCharges} (+15%)` : tr('LEER', 'EMPTY'), s2X + 22, barY + 33, 2, hasSnack ? '#ffd166' : '#e65c4f', 'left');
-        for (let s = 0; s < player.maxSnackCharges; s++) {
+        const snackMax = Math.max(1, player.maxSnackCharges);
+        const snackPipW = Math.floor((150 - (snackMax - 1) * 5) / snackMax);
+        for (let s = 0; s < snackMax; s++) {
             ctx.fillStyle = s < player.snackCharges ? '#f4b942' : '#1c1815';
-            ctx.fillRect(s2X + s * 50, barY + 55, 44, 6);
+            ctx.fillRect(s2X + s * (snackPipW + 5), barY + 55, snackPipW, 6);
         }
 
         // Slot 3: [3] Rain Jacket
         const s3X = div2X + 16;
-        ctx.fillStyle = player.isWearingRainJacket ? '#f4b942' : '#3b464f';
+        ctx.fillStyle = !player.hasPackedRainJacket ? '#242b2e' : (player.isWearingRainJacket ? '#f4b942' : '#3b464f');
         ctx.fillRect(s3X, barY + 16, 16, 24);
-        this.ui.drawPixelText(ctx, tr('[3] JACKE', '[3] JACKET'), s3X + 22, barY + 13, 2, '#ffffff', 'left');
+        this.ui.drawPixelText(ctx, tr('[3] JACKE', '[3] JACKET'), s3X + 22, barY + 13, 2, player.hasPackedRainJacket ? '#ffffff' : '#7a7267', 'left');
 
-        let jacketStatus = player.isWearingRainJacket ? tr('AN (SCHUTZ)', 'ON (SAFE)') : tr('RUCKSACK', 'PACKED');
-        let jacketCol = player.isWearingRainJacket ? '#ffd166' : '#a3d977';
-        if (isWet && !player.isWearingRainJacket) {
+        let jacketStatus = !player.hasPackedRainJacket
+            ? tr('DAHEIM', 'LEFT HOME')
+            : (player.isWearingRainJacket ? tr('AN (SCHUTZ)', 'ON (SAFE)') : tr('RUCKSACK', 'PACKED'));
+        let jacketCol = !player.hasPackedRainJacket
+            ? (isWet ? '#ff6b5b' : '#7a8b99')
+            : (player.isWearingRainJacket ? '#ffd166' : '#a3d977');
+        if (player.hasPackedRainJacket && isWet && !player.isWearingRainJacket) {
             jacketStatus = tr('ANZIEHEN!', 'PUT ON!');
             jacketCol = '#ff6b5b';
-        } else if (weather === 'CLEAR' && player.isWearingRainJacket) {
+        } else if (player.hasPackedRainJacket && weather === 'CLEAR' && player.isWearingRainJacket) {
             jacketStatus = tr('HITZESTAU!', 'TOO HOT!');
             jacketCol = '#ff6b5b';
         }

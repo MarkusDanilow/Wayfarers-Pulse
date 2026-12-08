@@ -14,12 +14,12 @@ export class WildlifeSynthesizer {
     public playCricketChirp(pan = 0.2): void {
         const nodes = this.audio.getNodes();
         if (this.audio.getIsMuted() || !nodes) return;
-        const { ctx, masterGain } = nodes;
+        const { ctx, envBus } = nodes;
         try {
             const now = ctx.currentTime;
             const panner = ctx.createStereoPanner();
             panner.pan.value = pan;
-            panner.connect(masterGain);
+            panner.connect(envBus);
 
             for (let i = 0; i < 4; i++) {
                 const t = now + i * 0.05;
@@ -43,7 +43,7 @@ export class WildlifeSynthesizer {
     public playThunder(): void {
         const nodes = this.audio.getNodes();
         if (this.audio.getIsMuted() || !nodes) return;
-        const { ctx, masterGain, pinkNoiseBuffer } = nodes;
+        const { ctx, envBus, pinkNoiseBuffer } = nodes;
         try {
             const now = ctx.currentTime;
             const src = ctx.createBufferSource();
@@ -61,7 +61,7 @@ export class WildlifeSynthesizer {
 
             src.connect(filter);
             filter.connect(gain);
-            gain.connect(masterGain);
+            gain.connect(envBus);
             src.start(now, 0, 2.6);
         } catch { }
     }
@@ -69,12 +69,12 @@ export class WildlifeSynthesizer {
     public playLeafRustle(pan = 0): void {
         const nodes = this.audio.getNodes();
         if (this.audio.getIsMuted() || !nodes) return;
-        const { ctx, masterGain, pinkNoiseBuffer } = nodes;
+        const { ctx, envBus, pinkNoiseBuffer } = nodes;
         try {
             const now = ctx.currentTime;
             const panner = ctx.createStereoPanner();
             panner.pan.value = Math.max(-0.9, Math.min(0.9, pan));
-            panner.connect(masterGain);
+            panner.connect(envBus);
 
             const bursts = 3 + Math.floor(Math.random() * 3);
             for (let i = 0; i < bursts; i++) {
@@ -105,14 +105,14 @@ export class WildlifeSynthesizer {
     public playBirdSong(pan = (Math.random() * 1.4 - 0.7)): void {
         const nodes = this.audio.getNodes();
         if (this.audio.getIsMuted() || !nodes) return;
-        const { ctx, masterGain } = nodes;
+        const { ctx, envBus } = nodes;
         try {
             if (ctx.state === 'suspended') ctx.resume().catch(() => { });
             const now = ctx.currentTime;
 
             const panner = ctx.createStereoPanner();
             panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
-            panner.connect(masterGain);
+            panner.connect(envBus);
 
             const species = Math.floor(Math.random() * 4);
             const notes = species === 0 ? 5 : (species === 1 ? 3 : 4);
@@ -162,12 +162,12 @@ export class WildlifeSynthesizer {
     public playOwlHoot(pan = 0): void {
         const nodes = this.audio.getNodes();
         if (this.audio.getIsMuted() || !nodes || nodes.ctx.state !== 'running') return;
-        const { ctx, masterGain } = nodes;
+        const { ctx, envBus } = nodes;
         try {
             const now = ctx.currentTime;
             const panner = ctx.createStereoPanner();
             panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
-            panner.connect(masterGain);
+            panner.connect(envBus);
 
             const notes = [
                 { t: 0, dur: 0.22, f1: 420, f2: 390 },
@@ -193,12 +193,12 @@ export class WildlifeSynthesizer {
     public playWoodpeckerTap(pan = 0, distanceScale = 1.0): void {
         const nodes = this.audio.getNodes();
         if (this.audio.getIsMuted() || this.audio.getIsAmbienceStopped() || !nodes || nodes.ctx.state !== 'running') return;
-        const { ctx, masterGain } = nodes;
+        const { ctx, envBus } = nodes;
         try {
             const now = ctx.currentTime;
             const panner = ctx.createStereoPanner();
             panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
-            panner.connect(masterGain);
+            panner.connect(envBus);
 
             const taps = 5 + Math.floor(Math.random() * 4);
             const spacing = 0.044 + Math.random() * 0.012;
@@ -236,12 +236,12 @@ export class WildlifeSynthesizer {
     public playSquirrelChatter(pan = 0): void {
         const nodes = this.audio.getNodes();
         if (this.audio.getIsMuted() || this.audio.getIsAmbienceStopped() || !nodes || nodes.ctx.state !== 'running') return;
-        const { ctx, masterGain } = nodes;
+        const { ctx, envBus } = nodes;
         try {
             const now = ctx.currentTime;
             const panner = ctx.createStereoPanner();
             panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
-            panner.connect(masterGain);
+            panner.connect(envBus);
 
             const chirps = [
                 { t: 0, dur: 0.055, f1: 1450, f2: 2050 },
@@ -270,12 +270,12 @@ export class WildlifeSynthesizer {
     public playRabbitHop(pan = 0): void {
         const nodes = this.audio.getNodes();
         if (this.audio.getIsMuted() || this.audio.getIsAmbienceStopped() || !nodes || nodes.ctx.state !== 'running') return;
-        const { ctx, masterGain } = nodes;
+        const { ctx, envBus } = nodes;
         try {
             const now = ctx.currentTime;
             const panner = ctx.createStereoPanner();
             panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
-            panner.connect(masterGain);
+            panner.connect(envBus);
 
             for (let i = 0; i < 4; i++) {
                 const t = now + i * 0.11;
@@ -300,12 +300,12 @@ export class WildlifeSynthesizer {
     public playDeerAlert(pan = 0, isIbex = false): void {
         const nodes = this.audio.getNodes();
         if (this.audio.getIsMuted() || this.audio.getIsAmbienceStopped() || !nodes || nodes.ctx.state !== 'running') return;
-        const { ctx, masterGain } = nodes;
+        const { ctx, envBus } = nodes;
         try {
             const now = ctx.currentTime;
             const panner = ctx.createStereoPanner();
             panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
-            panner.connect(masterGain);
+            panner.connect(envBus);
 
             const callOsc = ctx.createOscillator();
             const callFilter = ctx.createBiquadFilter();

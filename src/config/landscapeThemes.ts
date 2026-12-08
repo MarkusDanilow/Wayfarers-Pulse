@@ -24,6 +24,7 @@ export function getLandscapeThemeForLevel(level: number): LandscapeTheme {
     if (lvl === 2) return 'MEADOW';
     if (lvl === 3) return 'VILLAGE';
     if (lvl === 4) return 'CITY';
+    if (lvl === 50 || lvl === 100) return 'ALPINE';
 
     const roll = Math.abs((Math.sin(lvl * 31.7 + 5.1) * 43758.5453) % 1);
     if (lvl >= 60) {

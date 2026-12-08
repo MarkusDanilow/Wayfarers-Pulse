@@ -1,5 +1,13 @@
 import { normalizeAppearance } from '../domain/appearance';
+import type { FieldGuideProgress } from '../domain/fieldGuide';
+import {
+    normalizeLoadout,
+    normalizeOwnedGear,
+    type OwnedGearInventory,
+    type PackLoadout
+} from '../domain/gearCatalog';
 import { normalizeUpgrades } from '../domain/upgrades';
+import { normalizeTrailFamilyProgress, type TrailFamilyProgress } from '../domain/trailFamily';
 import type { PlayerAppearance, PlayerUpgrades } from '../domain/types';
 
 export interface StorageLike {
@@ -9,7 +17,8 @@ export interface StorageLike {
 }
 
 /**
- * Exact legacy localStorage keys preserved 1:1 for zero savegame loss.
+ * Exact legacy localStorage keys preserved 1:1 for zero savegame loss,
+ * plus forward-compatible keys for gear wardrobe, default loadout, and Field Guide progress.
  */
 export const STORAGE_KEYS = {
     level: 'wanderer_player_level_v2',
@@ -21,7 +30,11 @@ export const STORAGE_KEYS = {
     appearanceLegacyV3: 'wanderer_appearance_v3',
     upgrades: 'wanderer_upgrades_v1',
     seenCoachTips: 'wanderer_seen_coach_tips_v2',
-    musicMuted: 'wanderer_music_muted'
+    musicMuted: 'wanderer_music_muted',
+    ownedGear: 'wanderer_owned_gear_v1',
+    defaultLoadout: 'wanderer_default_loadout_v1',
+    fieldGuide: 'wanderer_field_guide_v1',
+    trailFamily: 'wanderer_trail_family_v1'
 } as const;
 
 export interface PlayerProgressState {
@@ -32,6 +45,10 @@ export interface PlayerProgressState {
     hasCreatedCharacter: boolean;
     appearance: PlayerAppearance;
     upgrades: PlayerUpgrades;
+    ownedGear: OwnedGearInventory;
+    defaultLoadout: PackLoadout;
+    fieldGuide: FieldGuideProgress;
+    trailFamily: TrailFamilyProgress;
 }
 
 class NoopStorage implements StorageLike {
@@ -74,6 +91,7 @@ export class SaveRepository {
             if (rawTimes) bestStageTimes = JSON.parse(rawTimes);
         } catch { }
 
+        const ownedGear = this.loadOwnedGear();
         return {
             playerLevel,
             trailPoints,
@@ -81,11 +99,23 @@ export class SaveRepository {
             bestStageTimes,
             hasCreatedCharacter,
             appearance: this.loadAppearance(),
-            upgrades: this.loadUpgrades()
+            upgrades: this.loadUpgrades(),
+            ownedGear,
+            defaultLoadout: this.loadDefaultLoadout(ownedGear),
+            fieldGuide: this.loadFieldGuide(),
+            trailFamily: this.loadTrailFamily()
         };
     }
 
-    public saveProgress(state: Omit<PlayerProgressState, 'hasCreatedCharacter'> & { hasCreatedCharacter?: boolean }): void {
+    public saveProgress(
+        state: Omit<PlayerProgressState, 'hasCreatedCharacter' | 'ownedGear' | 'defaultLoadout' | 'fieldGuide' | 'trailFamily'> & {
+            hasCreatedCharacter?: boolean;
+            ownedGear?: OwnedGearInventory;
+            defaultLoadout?: PackLoadout;
+            fieldGuide?: FieldGuideProgress;
+            trailFamily?: TrailFamilyProgress;
+        }
+    ): void {
         this.safeSet(STORAGE_KEYS.level, state.playerLevel.toString());
         this.safeSet(STORAGE_KEYS.trailPoints, state.trailPoints.toString());
         this.safeSet(STORAGE_KEYS.stageStars, JSON.stringify(state.stageStars));
@@ -95,6 +125,10 @@ export class SaveRepository {
         }
         this.saveAppearance(state.appearance);
         this.saveUpgrades(state.upgrades);
+        if (state.ownedGear) this.saveOwnedGear(state.ownedGear);
+        if (state.defaultLoadout) this.saveDefaultLoadout(state.defaultLoadout);
+        if (state.fieldGuide) this.saveFieldGuide(state.fieldGuide);
+        if (state.trailFamily) this.saveTrailFamily(state.trailFamily);
     }
 
     public markCharacterCreated(): void {
@@ -159,6 +193,59 @@ export class SaveRepository {
 
     public saveMusicMuted(muted: boolean): void {
         this.safeSet(STORAGE_KEYS.musicMuted, muted ? 'true' : 'false');
+    }
+
+    public loadOwnedGear(): OwnedGearInventory {
+        try {
+            const raw = this.safeGet(STORAGE_KEYS.ownedGear);
+            if (raw) return normalizeOwnedGear(JSON.parse(raw));
+        } catch { }
+        return normalizeOwnedGear(null);
+    }
+
+    public saveOwnedGear(gear: OwnedGearInventory): void {
+        this.safeSet(STORAGE_KEYS.ownedGear, JSON.stringify(gear));
+    }
+
+    public loadDefaultLoadout(owned = this.loadOwnedGear()): PackLoadout {
+        try {
+            const raw = this.safeGet(STORAGE_KEYS.defaultLoadout);
+            if (raw) return normalizeLoadout(JSON.parse(raw), owned);
+        } catch { }
+        return normalizeLoadout(null, owned);
+    }
+
+    public saveDefaultLoadout(loadout: PackLoadout): void {
+        this.safeSet(STORAGE_KEYS.defaultLoadout, JSON.stringify(loadout));
+    }
+
+    public loadFieldGuide(): FieldGuideProgress {
+        try {
+            const raw = this.safeGet(STORAGE_KEYS.fieldGuide);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                    return parsed as FieldGuideProgress;
+                }
+            }
+        } catch { }
+        return {};
+    }
+
+    public saveFieldGuide(progress: FieldGuideProgress): void {
+        this.safeSet(STORAGE_KEYS.fieldGuide, JSON.stringify(progress));
+    }
+
+    public loadTrailFamily(): TrailFamilyProgress {
+        try {
+            const raw = this.safeGet(STORAGE_KEYS.trailFamily);
+            if (raw) return normalizeTrailFamilyProgress(JSON.parse(raw));
+        } catch { }
+        return {};
+    }
+
+    public saveTrailFamily(progress: TrailFamilyProgress): void {
+        this.safeSet(STORAGE_KEYS.trailFamily, JSON.stringify(progress));
     }
 
     private safeGet(key: string): string | null {

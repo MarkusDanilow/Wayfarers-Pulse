@@ -3,16 +3,20 @@ import type { SaveRepository } from '../persistence/SaveRepository';
 export interface ReadyAudioNodes {
     ctx: AudioContext;
     masterGain: GainNode;
+    /** Dedicated environmental bus (lowpass + gain) muffled smoothly when headphones/music are ON. */
+    envBus: AudioNode;
     pinkNoiseBuffer: AudioBuffer;
 }
 
 /**
  * Owns the single shared Web Audio AudioContext, master gain/compressor chain,
- * shared pink-noise buffer, mute state, and user-gesture unlock lifecycle.
+ * headphone-muffled environment bus, shared pink-noise buffer, mute state, and user-gesture unlock lifecycle.
  */
 export class AudioContextManager {
     private ctx?: AudioContext;
     private masterGain?: GainNode;
+    private envFilter?: BiquadFilterNode;
+    private envGain?: GainNode;
     private compressor?: DynamicsCompressorNode;
     private pinkNoiseBuffer?: AudioBuffer;
     private unlockAbort?: AbortController;
@@ -20,6 +24,7 @@ export class AudioContextManager {
     private isMuted = false;
     private isMusicMuted = false;
     private isAmbienceStopped = false;
+    private headphonesMode = false;
     private readonly onFirstInitCallbacks: Array<(nodes: ReadyAudioNodes) => void> = [];
     private readonly saveRepo?: SaveRepository;
 
@@ -48,10 +53,11 @@ export class AudioContextManager {
     }
 
     public onFirstInit(callback: (nodes: ReadyAudioNodes) => void): void {
-        if (this.ctx && this.masterGain && this.pinkNoiseBuffer) {
+        if (this.ctx && this.masterGain && this.envFilter && this.pinkNoiseBuffer) {
             callback({
                 ctx: this.ctx,
                 masterGain: this.masterGain,
+                envBus: this.envFilter,
                 pinkNoiseBuffer: this.pinkNoiseBuffer
             });
             return;
@@ -61,8 +67,10 @@ export class AudioContextManager {
 
     public initAudio(): void {
         this.isAmbienceStopped = false;
+        if (typeof window === 'undefined') return;
         if (!this.ctx) {
             const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+            if (!AudioCtx) return;
             this.ctx = new AudioCtx();
 
             this.compressor = this.ctx.createDynamicsCompressor();
@@ -75,6 +83,16 @@ export class AudioContextManager {
             this.masterGain = this.ctx.createGain();
             this.masterGain.gain.value = 1.05;
 
+            this.envFilter = this.ctx.createBiquadFilter();
+            this.envFilter.type = 'lowpass';
+            this.envFilter.Q.value = 0.7;
+            this.envFilter.frequency.value = this.headphonesMode ? 420 : 20000;
+
+            this.envGain = this.ctx.createGain();
+            this.envGain.gain.value = this.headphonesMode ? 0.22 : 1.0;
+
+            this.envFilter.connect(this.envGain);
+            this.envGain.connect(this.masterGain);
             this.masterGain.connect(this.compressor);
             this.compressor.connect(this.ctx.destination);
 
@@ -83,6 +101,7 @@ export class AudioContextManager {
             const ready: ReadyAudioNodes = {
                 ctx: this.ctx,
                 masterGain: this.masterGain,
+                envBus: this.envFilter,
                 pinkNoiseBuffer: this.pinkNoiseBuffer
             };
             while (this.onFirstInitCallbacks.length > 0) {
@@ -95,12 +114,29 @@ export class AudioContextManager {
     }
 
     public getNodes(): ReadyAudioNodes | null {
-        if (!this.ctx || !this.masterGain || !this.pinkNoiseBuffer) return null;
+        if (!this.ctx || !this.masterGain || !this.envFilter || !this.pinkNoiseBuffer) return null;
         return {
             ctx: this.ctx,
             masterGain: this.masterGain,
+            envBus: this.envFilter,
             pinkNoiseBuffer: this.pinkNoiseBuffer
         };
+    }
+
+    /**
+     * Smoothly muffles & ducks all outside-world ambience/wildlife/footsteps as if wearing headphones
+     * while music plays, and restores crisp open-air clarity when headphones come off.
+     */
+    public setHeadphonesMode(enabled: boolean): void {
+        this.headphonesMode = enabled;
+        if (!this.ctx || !this.envFilter || !this.envGain) return;
+        const now = this.ctx.currentTime;
+        this.envFilter.frequency.setTargetAtTime(enabled ? 420 : 20000, now, 0.18);
+        this.envGain.gain.setTargetAtTime(enabled ? 0.22 : 1.0, now, 0.18);
+    }
+
+    public isHeadphonesMode(): boolean {
+        return this.headphonesMode;
     }
 
     public ensureNodes(): ReadyAudioNodes | null {
@@ -137,6 +173,8 @@ export class AudioContextManager {
         }
         this.ctx = undefined;
         this.masterGain = undefined;
+        this.envFilter = undefined;
+        this.envGain = undefined;
         this.compressor = undefined;
         this.pinkNoiseBuffer = undefined;
     }

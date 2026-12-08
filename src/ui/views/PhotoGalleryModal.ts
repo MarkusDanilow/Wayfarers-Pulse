@@ -1,4 +1,24 @@
+import {
+    FIELD_GUIDE_CATALOG,
+    getFieldGuideCompletion,
+    getFieldGuideMotifHint,
+    getFieldGuideMotifName,
+    type FieldGuideCategory,
+    type FieldGuideProgress
+} from '../../domain/fieldGuide';
+import {
+    TRAIL_FAMILY_CATALOG,
+    getBondStarsString,
+    getCompanionBondTier,
+    getCompanionNickname,
+    getCompanionPerk,
+    getNextBondTierXp,
+    getTrailFamilySummary,
+    type TrailFamilyProgress
+} from '../../domain/trailFamily';
 import type { GalleryPhotoRecord } from '../../domain/types';
+
+export type JournalTab = 'GALLERY' | 'GUIDE' | 'FAMILY';
 import { getLanguage, tr } from '../../i18n/i18n';
 import { groupPhotosByStage } from '../../persistence/PhotoGalleryRepository';
 import { bindModalKeys, renderModalKeyFooter } from '../modals/modalKeyboard';
@@ -36,20 +56,25 @@ function buildDownloadFilename(photo: GalleryPhotoRecord): string {
         .replace(/[^a-z0-9äöüß]+/gi, '-')
         .replace(/^-+|-+$/g, '')
         .slice(0, 32) || 'foto';
-    return `wayfarers-pulse-${stagePart}-${cleanLabel}.png`;
+    return `rush-and-rest-${stagePart}-${cleanLabel}.png`;
 }
 
 /**
- * Interactive persistent photo gallery grouped by stage (Level 1 => N photos, Level 2 => M photos, ...),
- * featuring stage filter chips, full-size pixel-crisp lightbox, PNG download, delete, and unified keyboard controls.
+ * Interactive dual-tab persistent Photo Album & Foto-Bestimmungsbuch (Field Guide):
+ * Tab 1 shows stage-grouped postcards (Level 1 => N photos, Level 2 => M photos, ...) + Lightbox/PNG export.
+ * Tab 2 tracks all 24 collectible motifs including the 10 exclusive Tour Signature Landmarks!
  */
 export function renderPhotoGalleryModal(
     container: HTMLElement,
     initialPhotos: GalleryPhotoRecord[],
     initialStageFilter: number | 'ALL',
-    callbacks: PhotoGalleryModalCallbacks
+    callbacks: PhotoGalleryModalCallbacks,
+    fieldGuide: FieldGuideProgress = {},
+    initialTab: JournalTab = 'GALLERY',
+    trailFamily: TrailFamilyProgress = {}
 ): () => void {
     let photos: GalleryPhotoRecord[] = [...initialPhotos];
+    let activeTab: JournalTab = initialTab;
     let activeStageFilter: number | 'ALL' = initialStageFilter;
     let lightboxPhotoId: string | null = null;
     let closed = false;
@@ -262,26 +287,231 @@ export function renderPhotoGalleryModal(
             `;
         })() : '';
 
+        const completion = getFieldGuideCompletion(fieldGuide);
+        const completionPct = Math.round((completion.discovered / Math.max(1, completion.total)) * 100);
+
+        const renderGuideSection = (cat: FieldGuideCategory, title: string, accentCol: string) => {
+            const items = FIELD_GUIDE_CATALOG.filter(m => m.category === cat);
+            const discCount = items.filter(m => Boolean(fieldGuide[m.id])).length;
+            const cards = items.map(m => {
+                const entry = fieldGuide[m.id];
+                const matchedPhoto = entry
+                    ? (photos.find(p => p.id === entry.photoId) ?? photos.find(p => p.motifId === m.id) ?? null)
+                    : null;
+
+                if (entry) {
+                    return `
+                        <div class="trail-well ${matchedPhoto ? 'pg-guide-open-photo' : ''}" ${matchedPhoto ? `data-photo-id="${escapeHtml(matchedPhoto.id)}"` : ''} style="
+                            padding: 8px;
+                            border-color: ${accentCol};
+                            background: rgba(255, 209, 102, 0.08);
+                            cursor: ${matchedPhoto ? 'pointer' : 'default'};
+                            display: flex; flex-direction: column; gap: 6px;
+                        ">
+                            <div style="background: #060908; border: 2px solid ${accentCol}; aspect-ratio: 16 / 9; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                                ${matchedPhoto
+                                    ? `<img src="${matchedPhoto.dataUrl}" alt="${escapeHtml(getFieldGuideMotifName(m))}" style="width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; display: block;">`
+                                    : `<span style="font-size: 30px;">${m.icon}</span>`}
+                            </div>
+                            <div style="font-size: 13px; font-weight: 700; color: #ffffff;">
+                                ${m.icon} ${escapeHtml(getFieldGuideMotifName(m))}
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 11px; color: #a3d977; font-weight: 700;">
+                                <span>✓ ${tr('ENTDECKT', 'LOGGED')}</span>
+                                <span>${entry.stageLevel > 0 ? tr(`Etappe #${entry.stageLevel}`, `Stage #${entry.stageLevel}`) : tr('Training', 'Training')}</span>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                const stageTag = m.stageLevel
+                    ? `<span style="font-size: 11px; font-weight: 700; color: #ffd166;">🌟 ${tr(`Tour #${m.stageLevel}`, `Stage #${m.stageLevel}`)}</span>`
+                    : `<span style="font-size: 11px; color: #7cd1ff;">+${m.firstDiscoveryBonusTp} TP</span>`;
+
+                return `
+                    <div class="trail-well" style="
+                        padding: 8px;
+                        border-color: rgba(255,255,255,0.14);
+                        background: rgba(0, 0, 0, 0.42);
+                        display: flex; flex-direction: column; gap: 6px;
+                        opacity: 0.86;
+                    ">
+                        <div style="background: #0b110e; border: 2px dashed rgba(255,255,255,0.18); aspect-ratio: 16 / 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
+                            <span style="font-size: 24px; filter: grayscale(0.7); opacity: 0.65;">${m.icon}</span>
+                            <span style="font-size: 11px; color: #9cb0c2; font-weight: 700;">🔒 ${tr('UNENTDECKT', 'UNDISCOVERED')}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
+                            <span style="font-size: 13px; font-weight: 700; color: #cbd9de;">${escapeHtml(getFieldGuideMotifName(m))}</span>
+                            ${stageTag}
+                        </div>
+                        <div style="font-size: 11px; color: #8fa39b; line-height: 1.35;">
+                            ${escapeHtml(getFieldGuideMotifHint(m))}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="trail-well" style="margin-bottom: 14px; border-color: rgba(255,255,255,0.14);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <span style="font-size: 15px; font-weight: 700; color: ${accentCol};">${title}</span>
+                        <span class="trail-pill" style="font-size: 12px; padding: 3px 9px; border-color: ${accentCol}; color: ${accentCol};">${discCount} / ${items.length}</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 10px;">
+                        ${cards}
+                    </div>
+                </div>
+            `;
+        };
+
+        const guideBodyHtml = `
+            <div class="trail-well" style="border-color: #ffd166; margin-bottom: 14px; padding: 12px 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 7px;">
+                    <span style="font-size: 15px; font-weight: 700; color: #ffd166;">
+                        📖 ${tr('FORTSCHRITT IM BESTIMMUNGSBUCH', 'FIELD GUIDE COMPLETION')}: ${completion.discovered} / ${completion.total} (${completionPct}%)
+                    </span>
+                    <span style="font-size: 13px; font-weight: 700; color: #7cd1ff;">
+                        🌟 ${tr('Sonder-Wahrzeichen', 'Signature Sights')}: ${completion.signaturesDiscovered} / ${completion.signaturesTotal}
+                    </span>
+                </div>
+                <div style="height: 11px; background: #090e0b; border: 2px solid rgba(255,255,255,0.18); overflow: hidden;">
+                    <div style="width: ${completionPct}%; height: 100%; background: linear-gradient(90deg, #8cb369, #ffd166);"></div>
+                </div>
+            </div>
+            ${renderGuideSection('SIGNATURE', tr('🌟 SONDER-SEHENSWÜRDIGKEITEN (EXKLUSIVE TOUR-WAHRZEICHEN)', '🌟 SIGNATURE SIGHTS (EXCLUSIVE TOUR MONUMENTS)'), '#ffd166')}
+            ${renderGuideSection('WILDLIFE', tr('🦌 WILDTIERE & NATURWUNDER', '🦌 WILDLIFE & NATURAL WONDERS'), '#a3d977')}
+            ${renderGuideSection('HIGHLIGHTS', tr('🌤️ HIGHLIGHTS, BURGEN & ATMOSPHÄRE', '🌤️ HIGHLIGHTS, CASTLES & ATMOSPHERE'), '#7cd1ff')}
+        `;
+
+        const familySummary = getTrailFamilySummary(trailFamily);
+        const familyCardsHtml = TRAIL_FAMILY_CATALOG.map(c => {
+            const rec = trailFamily[c.id];
+            const bondXp = rec?.bondXp ?? 0;
+            const encounters = rec?.encounters ?? 0;
+            const tier = getCompanionBondTier(bondXp);
+            const nextXp = getNextBondTierXp(bondXp);
+            const met = encounters > 0;
+            const tierPct = nextXp === null ? 100 : Math.min(100, Math.round((bondXp / nextXp) * 100));
+
+            if (!met) {
+                return `
+                    <div class="trail-well" style="
+                        border-color: rgba(255,255,255,0.12);
+                        background: rgba(8, 13, 10, 0.55);
+                        padding: 14px 16px;
+                        display: flex;
+                        align-items: center;
+                        gap: 12px;
+                        opacity: 0.72;
+                    ">
+                        <span style="
+                            display: inline-block;
+                            width: 38px;
+                            height: 38px;
+                            flex-shrink: 0;
+                            border-radius: 3px;
+                            background: #1c2621;
+                            border: 3px solid #35453c;
+                            box-shadow: inset 0 10px 0 #121a16;
+                        "></span>
+                        <div style="min-width: 0; flex: 1;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                                <span style="font-size: 15px; font-weight: 700; color: #9ab0a4;">${c.icon} ${escapeHtml(c.name)}</span>
+                                <span style="font-size: 13px; color: #46574f;">☆☆☆</span>
+                            </div>
+                            <div style="font-size: 12px; color: #6e8278; margin-top: 4px;">
+                                ${tr('Unterwegs auf dem Trail treffen', 'Meet out on the trail')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const borderCol = tier >= 3 ? '#ffd166' : c.visuals.badgeCol;
+            return `
+                <div class="trail-well" style="
+                    border-color: ${borderCol};
+                    background: rgba(18, 30, 22, 0.78);
+                    padding: 14px 16px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                ">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span style="
+                            display: inline-block;
+                            width: 38px;
+                            height: 38px;
+                            flex-shrink: 0;
+                            border-radius: 3px;
+                            background: ${c.visuals.skinCol};
+                            border: 4px solid ${c.visuals.jacketCol};
+                            box-shadow: inset 0 10px 0 ${c.visuals.hatCol}, 2px 2px 0 #090d0b;
+                        "></span>
+                        <div style="min-width: 0; flex: 1;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                                <span style="font-size: 16px; font-weight: 700; color: #ffffff;">${c.icon} ${escapeHtml(c.name)}</span>
+                                <span style="font-size: 15px; font-weight: 700; color: #ffd166; letter-spacing: 1px;">${getBondStarsString(tier)}</span>
+                            </div>
+                            <div style="font-size: 12px; color: ${c.visuals.badgeCol}; margin-top: 2px;">
+                                ${escapeHtml(getCompanionNickname(c))}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="font-size: 12px; font-weight: 700; color: #d8e8dc;">
+                        🎁 ${escapeHtml(getCompanionPerk(c))}
+                    </div>
+
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 11px; color: #9cb0c2; margin-bottom: 4px;">
+                            <span>${tr(`Etappe #${rec?.lastStageSeen ?? 1} · ${encounters}× getroffen`, `Stage #${rec?.lastStageSeen ?? 1} · Met ${encounters}×`)}</span>
+                            <span style="color: #ffd166; font-weight: 700;">${nextXp === null ? 'MAX' : `${bondXp}/${nextXp}`}</span>
+                        </div>
+                        <div style="height: 6px; background: #090e0b; border: 1px solid rgba(255,255,255,0.16); overflow: hidden;">
+                            <div style="width: ${tierPct}%; height: 100%; background: ${tier >= 3 ? '#ffd166' : c.visuals.badgeCol};"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        const familyBodyHtml = `
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; padding: 4px 2px;">
+                ${familyCardsHtml}
+            </div>
+        `;
+
+        const headerPillText = activeTab === 'GALLERY'
+            ? `🖼️ ${photos.length} ${tr('Fotos', 'Photos')}`
+            : (activeTab === 'GUIDE'
+                ? `📖 ${completion.discovered} / ${completion.total}`
+                : `🤝 ${familySummary.metCount} / ${familySummary.totalCount}`);
+
         container.innerHTML = `
             <div class="menu-backdrop" style="z-index: 50;">
                 <div class="pixel-panel trail-dialog" style="
                     border-color: #7cd1ff;
-                    max-width: 1020px;
+                    max-width: 1040px;
                     width: 95%;
                     max-height: 92vh;
                     display: flex;
                     flex-direction: column;
                 ">
-                    <div class="trail-header" style="align-items: center; flex-shrink: 0;">
+                    <div class="trail-header" style="align-items: center; flex-shrink: 0; margin-bottom: 12px; padding-bottom: 10px;">
                         <div>
-                            <div class="trail-kicker" style="color: #7cd1ff;">📷 ${tr('WANDER-FOTOALBUM', 'TRAIL PHOTO ALBUM')}</div>
-                            <div class="trail-title" style="color: #ffd166; font-size: 26px;">
-                                ${tr('DEINE POSTKARTEN-GALERIE', 'YOUR POSTCARD GALLERY')}
+                            <div class="trail-kicker" style="color: #7cd1ff;">📷 ${tr('WANDER-TAGEBUCH', 'TRAIL JOURNAL')}</div>
+                            <div class="trail-title" style="color: #ffd166; font-size: 25px;">
+                                ${activeTab === 'GALLERY'
+                                    ? tr('DEINE POSTKARTEN-GALERIE', 'YOUR POSTCARD GALLERY')
+                                    : (activeTab === 'GUIDE'
+                                        ? tr('FOTO-BESTIMMUNGSBUCH', 'TRAIL FIELD GUIDE')
+                                        : tr('FREUNDE & TRAIL-FAMILIE', 'FRIENDS & TRAIL FAMILY'))}
                             </div>
                         </div>
                         <div style="display: flex; align-items: center; gap: 10px;">
                             <span class="trail-pill" style="border-color: #7cd1ff; color: #7cd1ff;">
-                                🖼️ ${photos.length} ${tr('Fotos', 'Photos')} · ${groups.length} ${tr('Etappen', 'Stages')}
+                                ${headerPillText}
                             </span>
                             <button id="btn-close-gallery" class="pixel-btn trail-secondary-btn" style="width: auto; padding: 8px 14px; font-size: 14px;">
                                 ✕ <kbd class="trail-keycap-dark">ESC</kbd>
@@ -289,8 +519,26 @@ export function renderPhotoGalleryModal(
                         </div>
                     </div>
 
-                    <div style="overflow-y: auto; padding-right: 4px; flex: 1; min-height: 0;">
-                        ${activePhoto ? lightboxHtml : `${filterChipsHtml}${stageSectionsHtml}`}
+                    ${!activePhoto ? `
+                        <div class="pack-tabbar" role="tablist" style="flex-shrink: 0;">
+                            <button id="pg-tab-gallery" role="tab" aria-selected="${activeTab === 'GALLERY'}" class="pack-tab ${activeTab === 'GALLERY' ? 'pack-tab--active' : ''}">
+                                📷 ${tr('MEINE FOTOS', 'MY PHOTOS')} (${photos.length})
+                            </button>
+                            <button id="pg-tab-guide" role="tab" aria-selected="${activeTab === 'GUIDE'}" class="pack-tab ${activeTab === 'GUIDE' ? 'pack-tab--active' : ''}">
+                                📖 ${tr('BESTIMMUNGSBUCH', 'FIELD GUIDE')} (${completion.discovered}/${completion.total})
+                            </button>
+                            <button id="pg-tab-family" role="tab" aria-selected="${activeTab === 'FAMILY'}" class="pack-tab ${activeTab === 'FAMILY' ? 'pack-tab--active' : ''}">
+                                🤝 ${tr('FREUNDE', 'FRIENDS')} (${familySummary.metCount}/${familySummary.totalCount})
+                            </button>
+                        </div>
+                    ` : ''}
+
+                    <div class="${!activePhoto ? 'canvas-mat canvas-mat--tabbed' : ''}" style="overflow-y: auto; flex: 1; min-height: 0; ${!activePhoto ? 'padding: 12px 14px;' : 'padding-right: 4px;'}">
+                        ${activePhoto
+                            ? lightboxHtml
+                            : (activeTab === 'GALLERY'
+                                ? `${filterChipsHtml}${stageSectionsHtml}`
+                                : (activeTab === 'GUIDE' ? guideBodyHtml : familyBodyHtml))}
                     </div>
 
                     <div style="flex-shrink: 0;">
@@ -308,6 +556,21 @@ export function renderPhotoGalleryModal(
         `;
 
         container.querySelector('#btn-close-gallery')?.addEventListener('click', finishClose);
+        container.querySelector('#pg-tab-gallery')?.addEventListener('click', () => { activeTab = 'GALLERY'; render(); });
+        container.querySelector('#pg-tab-guide')?.addEventListener('click', () => { activeTab = 'GUIDE'; render(); });
+        container.querySelector('#pg-tab-family')?.addEventListener('click', () => { activeTab = 'FAMILY'; render(); });
+
+        container.querySelectorAll('.pg-guide-open-photo').forEach(el => {
+            el.addEventListener('click', () => {
+                const id = (el as HTMLElement).getAttribute('data-photo-id');
+                if (id) {
+                    activeTab = 'GALLERY';
+                    activeStageFilter = 'ALL';
+                    lightboxPhotoId = id;
+                    render();
+                }
+            });
+        });
 
         container.querySelectorAll('.pg-filter-btn').forEach(btn => {
             btn.addEventListener('click', () => {

@@ -1,4 +1,4 @@
-# WAYFARER’S PULSE — Game Systems, Formulas & Balancing Reference
+# RUSH & REST — Game Systems, Formulas & Balancing Reference
 
 Technische Spezifikation der mathematischen Modelle, Simulations-Regeln und Ökonomie-Kurven. Alle Werte sind unmittelbar aus [balanceConfig.ts](file:///m:/UntitledHikingGame/elevation-zone/src/config/balanceConfig.ts), [gameConfig.ts](file:///m:/UntitledHikingGame/elevation-zone/src/config/gameConfig.ts), [upgrades.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/upgrades.ts), [EventGenerator.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/EventGenerator.ts) und [Player.ts](file:///m:/UntitledHikingGame/elevation-zone/src/entities/Player.ts) abgeleitet.
 

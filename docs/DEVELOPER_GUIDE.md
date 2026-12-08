@@ -1,4 +1,4 @@
-# WAYFARER’S PULSE — Developer & Testing Guide
+# RUSH & REST — Developer & Testing Guide
 
 Leitfaden für Entwicklung, Build, automatisierte Tests, Code-Qualität und typsichere Erweiterung der Codebasis.
 

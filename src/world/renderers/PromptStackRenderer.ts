@@ -22,7 +22,8 @@ export function drawForegroundPrompts(
     pendingCards: ForegroundCardData[],
     pendingFloatingTexts: readonly FloatingTextItem[],
     terrain: TerrainSampler,
-    player?: Player
+    player?: Player,
+    suppressWorldCards = false
 ): void {
     ctx.save();
 
@@ -90,10 +91,10 @@ export function drawForegroundPrompts(
         return candidate;
     };
 
-    // 1. Focus-only Interaction / Quest Card:
-    // Always prioritize actionable [SPACE] cards (e.g. berries/spring/helpable NPC) ahead of
-    // non-actionable info cards (e.g. NPC needing an item the player doesn't have, or already collected spots)!
-    if (pendingCards.length > 0) {
+    // 1. Focus-only Interaction / Quest Card (strictly max 1 at a time):
+    // Suppressed while an urgent GPX junction [H], modal dialog, or bench rest is active!
+    let hasRenderedActionCard = false;
+    if (!suppressWorldCards && pendingCards.length > 0) {
         pendingCards.sort((a, b) => {
             const aAct = a.actionable !== false ? 0 : 1;
             const bAct = b.actionable !== false ? 0 : 1;
@@ -104,47 +105,44 @@ export function drawForegroundPrompts(
         const { bw, bh, hasSpaceKey, cleanTitle } = measureActionCard(primaryCard);
         const rect = placeRect(primaryCard.anchorX - bw / 2, primaryCard.anchorY - bh - 6, bw, bh);
         renderActionCard(ctx, primaryCard, cleanTitle, hasSpaceKey, rect.x, rect.y, bw, bh);
+        hasRenderedActionCard = true;
     }
 
-    // 2. Compact Floating Micro-Toasts (max 2 visible at once to keep viewport clean & calm)
+    // 2. Compact Floating Micro-Toast (strictly max 1 visible at a time — never stacked!)
     if (player) {
         const allNotifs = player.getNotifications();
-        const visibleNotifs = allNotifs.slice(-2);
-        const anchor = player.getDrawAnchor(terrain, screenHeight);
-
-        for (let i = visibleNotifs.length - 1; i >= 0; i--) {
-            const n = visibleNotifs[i];
-            const progress = 1 - Math.min(1, n.timer / Math.max(0.1, n.maxTimer));
+        const latest = allNotifs.length > 0 ? allNotifs[allNotifs.length - 1] : null;
+        if (latest) {
+            const anchor = player.getDrawAnchor(terrain, screenHeight);
+            const progress = 1 - Math.min(1, latest.timer / Math.max(0.1, latest.maxTimer));
             const floatLift = Math.round(progress * 14);
-            const tm = PixelFont.measureText(n.text, { pixelSize: 2, bold: true });
+            const tm = PixelFont.measureText(latest.text, { pixelSize: 2, bold: true });
             const tw = tm.width + 26;
             const th = 30;
             const rect = placeRect(anchor.x - tw / 2, anchor.y - th - 6 - floatLift, tw, th);
 
-            const alpha = Math.min(1, n.timer / 0.35);
+            const alpha = Math.min(1, latest.timer / 0.35);
             ctx.save();
             ctx.globalAlpha = alpha;
             ctx.fillStyle = 'rgba(7, 11, 9, 0.90)';
             ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-            // Crisp left color accent stripe + hairline border
-            ctx.fillStyle = n.color;
+            ctx.fillStyle = latest.color;
             ctx.fillRect(rect.x, rect.y, 5, rect.h);
             ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
             ctx.fillRect(rect.x + 5, rect.y, rect.w - 5, 2);
-            PixelFont.drawText(ctx, n.text, rect.x + 15, rect.y + 6, {
+            PixelFont.drawText(ctx, latest.text, rect.x + 15, rect.y + 6, {
                 pixelSize: 2,
                 bold: true,
-                color: n.color,
+                color: latest.color,
                 align: 'left'
             });
             ctx.restore();
         }
     }
 
-    // 3. Whisper-light Ambient World Callouts (capped at 2 so chatter stays cozy, never cluttered)
-    const maxAmbient = Math.min(2, pendingFloatingTexts.length);
-    for (let i = 0; i < maxAmbient; i++) {
-        const ft = pendingFloatingTexts[i];
+    // 3. Whisper-light Ambient World Callout (0 while an action card or modal/junction is active; max 1 otherwise!)
+    if (!suppressWorldCards && !hasRenderedActionCard && pendingFloatingTexts.length > 0) {
+        const ft = pendingFloatingTexts[0];
         const tm = PixelFont.measureText(ft.text, { pixelSize: 2, bold: false });
         const tw = tm.width + 20;
         const th = 26;
@@ -366,5 +364,39 @@ function drawCardIcon(ctx: CanvasRenderingContext2D, ix: number, iy: number, typ
         ctx.fillRect(ix + 14, iy + 2, 2, 7);
         ctx.fillStyle = '#d93829';
         ctx.fillRect(ix + 16, iy + 2, 7, 4);
+    } else if (type === 'SIGNATURE') {
+        // Golden world-wonder star / monument crest
+        ctx.fillStyle = '#291f0c';
+        ctx.fillRect(ix + 4, iy + 4, 24, 24);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(ix + 13, iy + 3, 6, 26);
+        ctx.fillRect(ix + 3, iy + 13, 26, 6);
+        ctx.fillRect(ix + 8, iy + 8, 16, 16);
+        ctx.fillStyle = '#fff5cc';
+        ctx.fillRect(ix + 12, iy + 12, 8, 8);
+    } else if (type === 'COMPANION') {
+        // Warm golden Trail-Familie friendship heart / emblem
+        ctx.fillStyle = '#2b1b12';
+        ctx.fillRect(ix + 3, iy + 5, 26, 22);
+        ctx.fillStyle = '#ff9f43';
+        ctx.fillRect(ix + 5, iy + 7, 9, 9);
+        ctx.fillRect(ix + 18, iy + 7, 9, 9);
+        ctx.fillRect(ix + 7, iy + 13, 18, 8);
+        ctx.fillRect(ix + 11, iy + 21, 10, 4);
+        ctx.fillStyle = '#fff3c4';
+        ctx.fillRect(ix + 7, iy + 9, 4, 4);
+        ctx.fillRect(ix + 13, iy + 13, 6, 4);
+    } else if (type === 'BENCH') {
+        // Cozy wooden park bench icon
+        ctx.fillStyle = '#1f140d';
+        ctx.fillRect(ix + 3, iy + 7, 26, 20);
+        ctx.fillStyle = '#a87246';
+        ctx.fillRect(ix + 5, iy + 9, 22, 4);
+        ctx.fillRect(ix + 5, iy + 15, 22, 4);
+        ctx.fillStyle = '#d49a62';
+        ctx.fillRect(ix + 4, iy + 20, 24, 4);
+        ctx.fillStyle = '#5c3c24';
+        ctx.fillRect(ix + 7, iy + 24, 3, 5);
+        ctx.fillRect(ix + 22, iy + 24, 3, 5);
     }
 }

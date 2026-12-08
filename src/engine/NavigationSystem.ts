@@ -13,6 +13,7 @@ export class NavigationSystem {
     private nextNavCheckKm = 3.2;
     private junctionActive = false;
     private junctionMetersLeft = 0;
+    private junctionSecondBuzzSent = false;
     private trueDirection: NavDirection = 'LEFT';
 
     constructor(stageLevel: number) {
@@ -23,8 +24,8 @@ export class NavigationSystem {
     public scheduleInitialCheck(): void {
         const theme = getLandscapeThemeForLevel(this.stageLevel);
         this.nextNavCheckKm = (theme === 'CITY' || theme === 'VILLAGE')
-            ? 2.2 + Math.random() * 1.4
-            : 3.1 + Math.random() * 1.8;
+            ? 2.8 + Math.random() * 1.6
+            : 4.2 + Math.random() * 2.0;
     }
 
     public getStatus(player: Player): NavStatus {
@@ -47,6 +48,7 @@ export class NavigationSystem {
     public clearJunction(): void {
         this.junctionActive = false;
         this.junctionMetersLeft = 0;
+        this.junctionSecondBuzzSent = false;
     }
 
     public update(
@@ -56,12 +58,19 @@ export class NavigationSystem {
         activeVpKmList: readonly number[],
         player: Player,
         onPhonePing: () => void,
-        onMissedJunction: () => void
+        onMissedJunction: () => void,
+        onPhoneVibration?: () => void,
+        canTriggerJunction = true
     ): void {
         if (this.junctionActive) {
             this.junctionMetersLeft -= forwardStepMeters;
+            if (player.isListeningToMusic && !this.junctionSecondBuzzSent && this.junctionMetersLeft <= 170 && this.junctionMetersLeft > 20) {
+                this.junctionSecondBuzzSent = true;
+                onPhoneVibration?.();
+            }
             if (this.junctionMetersLeft <= 0) {
                 this.junctionActive = false;
+                this.junctionSecondBuzzSent = false;
                 const detour = 320 + Math.floor(Math.random() * 200);
                 player.triggerLostDetour(detour);
                 onMissedJunction();
@@ -70,26 +79,41 @@ export class NavigationSystem {
         }
 
         if (currentDistKm >= this.nextNavCheckKm && player.offTrackMeters <= 0) {
+            if (!canTriggerJunction) {
+                // Politely wait until the trail is calm and completely free of landmarks/benches/events
+                this.nextNavCheckKm = currentDistKm + 0.45;
+                return;
+            }
+
             const theme = getLandscapeThemeForLevel(this.stageLevel);
             this.nextNavCheckKm = currentDistKm + (
                 (theme === 'CITY' || theme === 'VILLAGE')
-                    ? 2.5 + Math.random() * 1.8
-                    : 3.6 + Math.random() * 2.2
+                    ? 3.6 + Math.random() * 2.0
+                    : 5.2 + Math.random() * 2.4
             );
 
             const farFromFinish = !targetDistanceKm || (targetDistanceKm - currentDistKm > 1.2);
             const farFromVp = !activeVpKmList.some(vp => Math.abs(vp - currentDistKm) < 0.7);
 
             if (farFromFinish && farFromVp) {
+                const withHeadphones = player.isListeningToMusic;
                 this.junctionActive = true;
-                this.junctionMetersLeft = 230;
+                this.junctionSecondBuzzSent = false;
+                // Wearing headphones sharpens focus & triggers clear pocket vibration with extra reaction room!
+                this.junctionMetersLeft = withHeadphones ? 380 : 320;
                 this.trueDirection = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
                 player.notifySimple(
-                    tr('📱 ABZWEIGUNG! [H] HANDY-NAVI!', '📱 JUNCTION! [H] PHONE NAVI!'),
-                    '#7cd1ff',
-                    3.0
+                    withHeadphones
+                        ? tr('((📱)) VIBRIERT! ABZWEIGUNG · [H]', '((📱)) BUZZ! JUNCTION · [H]')
+                        : tr('📱 ABZWEIGUNG! [H] HANDY-NAVI!', '📱 JUNCTION! [H] PHONE NAVI!'),
+                    withHeadphones ? '#ffd166' : '#7cd1ff',
+                    3.4
                 );
-                onPhonePing();
+                if (withHeadphones) {
+                    onPhoneVibration?.();
+                } else {
+                    onPhonePing();
+                }
             }
         }
     }

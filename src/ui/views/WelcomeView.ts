@@ -39,12 +39,15 @@ export function renderWelcomeView(
                     ">🇬🇧 ENGLISH</button>
                 </div>
 
-                <div class="trail-kicker" style="font-size: 15px;">${tr('WILLKOMMEN BEI', 'WELCOME TO')}</div>
-                <div style="font-size: 38px; font-weight: 700; color: #ffd166; letter-spacing: 2px; margin-bottom: 4px;">
-                    🥾 WAYFARER’S PULSE
+                <div class="trail-kicker" style="font-size: 14px;">${tr('WILLKOMMEN BEI', 'WELCOME TO')}</div>
+                <div style="display: flex; justify-content: center; align-items: center; gap: 12px; margin-bottom: 4px;">
+                    <img src="/rush-and-rest-icon.png" alt="Rush & Rest" style="width: 46px; height: 46px; image-rendering: pixelated; display: block;">
+                    <div style="font-size: 38px; font-weight: 700; color: #ffd166; letter-spacing: 2px;">
+                        RUSH &amp; REST
+                    </div>
                 </div>
-                <div style="font-size: 17px; font-weight: 600; color: #ffffff; margin-bottom: 14px;">
-                    ${tr('Pixel, Puls & Blasenpflaster – Das Weitwander-Abenteuer', 'Pixels, Pulse & Blister Plasters – The Thru-Hiking Adventure')}
+                <div style="font-size: 16px; font-weight: 600; color: #ffffff; margin-bottom: 14px;">
+                    ${tr('Zwischen Gipfel-Flow & Pausenbank – Das Weitwander-Abenteuer', 'Between Trail Flow & Park Benches – The Thru-Hiking Adventure')}
                 </div>
 
                 <div class="pixel-panel" style="

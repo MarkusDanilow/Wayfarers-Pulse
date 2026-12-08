@@ -27,6 +27,8 @@ export class Atmosphere {
 
     private timeOfDay = 0.25;
     private currentWeather: WeatherType = 'CLEAR';
+    private forecastWeather: WeatherType = 'CLEAR';
+    private forecastRainBias = 0.35;
     private weatherTimer = 32;
     private windTimer = 16;
     private isWindyPhase = false;
@@ -117,6 +119,31 @@ export class Atmosphere {
         }
     }
 
+    /**
+     * Aligns initial weather & transition probabilities with the pre-hike StageForecast
+     * shown in the Pack Editor so reading the weather report genuinely pays off!
+     */
+    public configureFromForecast(primaryWeather: WeatherType, rainChancePct: number): void {
+        this.forecastWeather = primaryWeather;
+        this.forecastRainBias = Math.max(0.08, Math.min(0.92, rainChancePct / 100));
+
+        if (primaryWeather === 'MIST') {
+            this.currentWeather = 'MIST';
+            this.mistIntensity = 0.55;
+            this.weatherTimer = 26 + Math.random() * 14;
+        } else if (primaryWeather === 'RAIN') {
+            this.currentWeather = 'CLEAR';
+            this.weatherTimer = 14 + Math.random() * 10; // Rain arrives early after scenic start!
+        } else if (primaryWeather === 'STORM') {
+            this.currentWeather = 'MIST';
+            this.mistIntensity = 0.4;
+            this.weatherTimer = 12 + Math.random() * 8; // Storm rolls in quickly!
+        } else {
+            this.currentWeather = 'CLEAR';
+            this.weatherTimer = 42 + Math.random() * 24;
+        }
+    }
+
     public update(elapsedMarchSeconds: number, dtSeconds = 0.016): void {
         const startHourSeconds = 6 * 3600;
         const currentDaySeconds = (startHourSeconds + elapsedMarchSeconds) % 86400;
@@ -142,19 +169,25 @@ export class Atmosphere {
                 }
             } else {
                 const roll = Math.random();
-                if (roll < 0.38) {
-                    this.currentWeather = 'CLEAR';
-                    this.isWindyPhase = true;
-                    this.weatherTimer = 30 + Math.random() * 20;
-                } else if (roll < 0.56) {
+                const wetThreshold = this.forecastRainBias;
+                if (roll < wetThreshold) {
+                    if (this.forecastWeather === 'STORM' && Math.random() < 0.62) {
+                        this.currentWeather = 'STORM';
+                        this.weatherTimer = 22 + Math.random() * 14;
+                    } else if (this.forecastWeather === 'MIST' && Math.random() < 0.55) {
+                        this.currentWeather = 'MIST';
+                        this.weatherTimer = 24 + Math.random() * 16;
+                    } else {
+                        this.currentWeather = Math.random() < 0.78 ? 'RAIN' : 'STORM';
+                        this.weatherTimer = 24 + Math.random() * 18;
+                    }
+                } else if (roll < wetThreshold + 0.16 && this.forecastWeather !== 'CLEAR') {
                     this.currentWeather = 'MIST';
-                    this.weatherTimer = 24 + Math.random() * 16;
-                } else if (roll < 0.84) {
-                    this.currentWeather = 'RAIN';
-                    this.weatherTimer = 26 + Math.random() * 18;
+                    this.weatherTimer = 22 + Math.random() * 14;
                 } else {
-                    this.currentWeather = 'STORM';
-                    this.weatherTimer = 20 + Math.random() * 14;
+                    this.currentWeather = 'CLEAR';
+                    this.isWindyPhase = Math.random() < 0.45;
+                    this.weatherTimer = 34 + Math.random() * 22;
                 }
             }
         }

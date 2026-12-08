@@ -7,6 +7,7 @@ export interface CharacterSpriteOptions {
     hasBlister?: boolean;
     isChilled?: boolean;
     isOverheated?: boolean;
+    isListeningToMusic?: boolean;
     activeAction?: PlayerActionType;
     showPlayerArrow?: boolean;
 }
@@ -35,6 +36,9 @@ export interface PlayerRenderState {
     appearance: PlayerAppearance;
     isWearingRainJacket: boolean;
     flowMetersRemaining: number;
+    isInFlowZone?: boolean;
+    isSittingOnBench?: boolean;
+    isListeningToMusic?: boolean;
     hasBlister: boolean;
     isChilled: boolean;
     isOverheated: boolean;
@@ -358,6 +362,18 @@ export function drawCharacterSprite(
         ctx.fillRect(headX + 4 * P, headY, 3 * P, P);
     }
 
+    // 7b. Crisp over-ear headphones band & earcup when listening to chill music!
+    if (opts?.isListeningToMusic) {
+        ctx.fillStyle = outline;
+        ctx.fillRect(headX, headY - 3 * P, 4 * P, P);
+        ctx.fillRect(headX, headY + P, 3 * P, 3 * P);
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(headX + P, headY - 2 * P, 2 * P, P);
+        ctx.fillRect(headX + P, headY + P, P, 2 * P);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(headX + P, headY + 2 * P, P, P);
+    }
+
     // 8. Articulated front arm + trekking pole OR active item animation
     const armSwing = Math.round(-stride * 2);
     const armY = py - heightBoost;
@@ -441,16 +457,36 @@ export function drawPlayerEntity(
     const px = Math.round(player.x);
     const camX = Math.round(terrain.getOffset());
     const groundY = Math.floor(terrain.getHeightAt(px + camX, canvasHeight * 0.64) / P) * P;
+
+    if (player.isSittingOnBench) {
+        drawSittingOnBenchSprite(ctx, px, groundY, P, player);
+        return;
+    }
+
     const bob = Math.abs(Math.sin(player.stepPhase)) > 0.62 ? P : 0;
     const py = groundY - bob;
     const hasFlow = player.flowMetersRemaining > 0;
+    const inFlowZone = Boolean(player.isInFlowZone);
 
     ctx.save();
 
-    // Soft golden Flow-Boost aura behind the hiker
-    if (hasFlow) {
-        const pulseAlpha = 0.24 + Math.sin(Date.now() / 150) * 0.08;
-        drawPixelGlow(ctx, px, py - 11 * P, 48, '255, 209, 102', pulseAlpha);
+    // Soft golden Flow / In-The-Zone aura & crisp golden cadence trail motes behind boots
+    if (hasFlow || inFlowZone) {
+        const pulseAlpha = (hasFlow ? 0.24 : 0.16) + Math.sin(Date.now() / 170) * 0.06;
+        drawPixelGlow(ctx, px, py - 11 * P, hasFlow ? 48 : 40, hasFlow ? '255, 209, 102' : '163, 217, 119', pulseAlpha);
+        if (inFlowZone) {
+            const t = Date.now() / 160;
+            for (let i = 0; i < 3; i++) {
+                const phase = (t + i * 2.1) % 3.2;
+                const mx = Math.round(px - 6 * P - phase * 10);
+                const my = Math.round(groundY - 2 * P - Math.sin(phase * 2.2) * 5 - i * 3);
+                const alpha = Math.max(0, (1 - phase / 3.2) * 0.72);
+                ctx.fillStyle = i % 2 === 0
+                    ? `rgba(255, 209, 102, ${alpha.toFixed(2)})`
+                    : `rgba(163, 217, 119, ${alpha.toFixed(2)})`;
+                ctx.fillRect(mx, my, P, P);
+            }
+        }
     }
 
     // Compact rain-cloud above head during mental slump
@@ -470,9 +506,23 @@ export function drawPlayerEntity(
         hasBlister: player.hasBlister,
         isChilled: player.isChilled,
         isOverheated: player.isOverheated,
+        isListeningToMusic: player.isListeningToMusic,
         activeAction: player.actionTimer > 0 ? player.activeAction : 'NONE',
         showPlayerArrow: true
     });
+
+    // Subtle floating golden music note while walking with headphones ON!
+    if (player.isListeningToMusic) {
+        const nt = Date.now() / 520;
+        const phase = nt % 3.4;
+        const nx = Math.round(px - 6 * P - phase * 6);
+        const ny = Math.round(py - 24 * P - phase * 8);
+        const alpha = Math.max(0, Math.min(0.88, (1 - phase / 3.4) * 0.9));
+        ctx.fillStyle = `rgba(255, 209, 102, ${alpha.toFixed(2)})`;
+        ctx.fillRect(nx, ny + 4, 4, 3);
+        ctx.fillRect(nx + 3, ny - 2, 2, 7);
+        ctx.fillRect(nx + 5, ny - 2, 3, 2);
+    }
 
     for (const bp of player.breathPuffs) {
         ctx.fillStyle = `rgba(225, 242, 248, ${bp.alpha})`;
@@ -506,6 +556,124 @@ export function drawPlayerEntity(
         ctx.closePath();
         ctx.fill();
         ctx.restore();
+    }
+
+    ctx.restore();
+}
+
+/**
+ * Renders the hiker sitting peacefully on a wooden trail bench, backpack set down beside them,
+ * trekking pole leaning against the armrest, and floating golden music notes when chill music plays!
+ */
+function drawSittingOnBenchSprite(
+    ctx: CanvasRenderingContext2D,
+    px: number,
+    groundY: number,
+    P: number,
+    player: PlayerRenderState
+): void {
+    const app = player.appearance;
+    const outline = '#0c100e';
+    const isRain = player.isWearingRainJacket;
+    const jacketBase = isRain ? '#f4b942' : (app.jacketColor || '#2b6e5e');
+    const jacketDark = shadeHex(jacketBase, -0.18);
+    const jacketLight = shadeHex(jacketBase, 0.16);
+    const packBase = isRain ? '#c85a32' : (app.packColor || '#8c4227');
+    const packLight = shadeHex(packBase, 0.14);
+    const pantsBase = app.pantsColor || '#2c4033';
+    const bootBase = app.shoeColor || '#6b4730';
+    const skinBase = app.skinTone;
+    const hairBase = app.hairColor || '#3b2314';
+
+    const t = Date.now() / 650;
+    const musicNod = player.isListeningToMusic ? Math.round(Math.sin(t * 2.2) * 1.5) : 0;
+    const seatY = groundY - 6 * P;
+
+    ctx.save();
+
+    // Soft warm glow behind resting hiker
+    drawPixelGlow(ctx, px, seatY - 6 * P, 42, player.isListeningToMusic ? '255, 209, 102' : '163, 217, 119', 0.16);
+
+    // Backpack set down neatly on the left side of the bench seat!
+    const bx = px - 12 * P;
+    ctx.fillStyle = outline;
+    ctx.fillRect(bx, seatY - 9 * P, 6 * P, 9 * P);
+    ctx.fillStyle = packBase;
+    ctx.fillRect(bx + P, seatY - 8 * P, 4 * P, 7 * P);
+    ctx.fillStyle = packLight;
+    ctx.fillRect(bx + P, seatY - 8 * P, 2 * P, 5 * P);
+    ctx.fillStyle = '#d4b86a';
+    ctx.fillRect(bx + P, seatY - 10 * P, 4 * P, 2 * P);
+    // Trekking pole leaning against right armrest
+    ctx.fillStyle = '#d0dde3';
+    ctx.fillRect(px + 11 * P, groundY - 14 * P, 2, 14 * P);
+    ctx.fillStyle = '#252b30';
+    ctx.fillRect(px + 10 * P, groundY - 15 * P, 2 * P, 2 * P);
+
+    // Seated torso
+    const tx = px - 3 * P;
+    const ty = seatY - 8 * P;
+    ctx.fillStyle = outline;
+    ctx.fillRect(tx - P, ty - P, 8 * P, 9 * P);
+    ctx.fillStyle = jacketBase;
+    ctx.fillRect(tx, ty, 6 * P, 7 * P);
+    ctx.fillStyle = jacketLight;
+    ctx.fillRect(tx, ty, 5 * P, 2 * P);
+    ctx.fillStyle = jacketDark;
+    ctx.fillRect(tx, ty + 5 * P, 6 * P, 2 * P);
+
+    // Bent seated legs & dangling resting hiking boots
+    ctx.fillStyle = outline;
+    ctx.fillRect(px - P, seatY - P, 7 * P, 4 * P);
+    ctx.fillRect(px + 2 * P, seatY + P, 4 * P, 6 * P);
+    ctx.fillStyle = pantsBase;
+    ctx.fillRect(px, seatY, 5 * P, 2 * P);
+    ctx.fillRect(px + 3 * P, seatY + P, 2 * P, 4 * P);
+    ctx.fillStyle = bootBase;
+    ctx.fillRect(px + 3 * P, groundY - 2 * P, 5 * P, 2 * P);
+    ctx.fillStyle = '#181412';
+    ctx.fillRect(px + 3 * P, groundY, 5 * P, P);
+
+    // Relaxed arm resting on lap/knee
+    ctx.fillStyle = outline;
+    ctx.fillRect(px + P, ty + 3 * P, 5 * P, 3 * P);
+    ctx.fillStyle = jacketBase;
+    ctx.fillRect(px + P, ty + 4 * P, 3 * P, P);
+    ctx.fillStyle = skinBase;
+    ctx.fillRect(px + 4 * P, ty + 4 * P, 2 * P, P);
+
+    // Head (gently bobbing when listening to chill music!)
+    const hx = px - 2 * P;
+    const hy = ty - 6 * P + musicNod;
+    ctx.fillStyle = outline;
+    ctx.fillRect(hx - P, hy - P, 7 * P, 7 * P);
+    ctx.fillStyle = skinBase;
+    ctx.fillRect(hx, hy, 5 * P, 5 * P);
+    // Peaceful relaxed eye
+    ctx.fillStyle = '#141210';
+    ctx.fillRect(hx + 3 * P, hy + 2 * P, P, P);
+    // Hair / headgear cap
+    ctx.fillStyle = outline;
+    ctx.fillRect(hx - P, hy - 2 * P, 7 * P, 3 * P);
+    ctx.fillStyle = isRain ? '#f4b942' : hairBase;
+    ctx.fillRect(hx, hy - P, 5 * P, 2 * P);
+
+    // Floating warm golden music notes when chill music is ON!
+    if (player.isListeningToMusic) {
+        const noteT = Date.now() / 420;
+        for (let i = 0; i < 3; i++) {
+            const p = (noteT + i * 1.4) % 4.2;
+            const nx = Math.round(px + 8 * P + Math.sin(p * 2.1 + i) * 10 + i * 5);
+            const ny = Math.round(hy - 4 * P - p * 10);
+            const alpha = Math.max(0, Math.min(1, (1 - p / 4.2) * 0.95));
+            ctx.fillStyle = i % 2 === 0
+                ? `rgba(255, 209, 102, ${alpha.toFixed(2)})`
+                : `rgba(163, 217, 119, ${alpha.toFixed(2)})`;
+            // Crisp pixel eighth-note ♪
+            ctx.fillRect(nx, ny + 4, 4, 3);
+            ctx.fillRect(nx + 3, ny - 3, 2, 8);
+            ctx.fillRect(nx + 5, ny - 3, 3, 2);
+        }
     }
 
     ctx.restore();

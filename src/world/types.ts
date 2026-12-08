@@ -1,3 +1,5 @@
+import type { BondTier, CompanionId } from '../domain/trailFamily';
+
 export type HighlightType =
     | 'STREAM_BRIDGE'
     | 'WATERFALL_CLIFF'
@@ -13,7 +15,8 @@ export type HighlightType =
     | 'SQUIRREL_TREE'
     | 'WOODPECKER_TREE'
     | 'CASTLE_RUIN'
-    | 'LOOKOUT_TOWER';
+    | 'LOOKOUT_TOWER'
+    | 'REST_BENCH';
 
 export interface SectorHighlight {
     worldX: number;
@@ -27,7 +30,13 @@ export interface WildlifeState {
     spotted?: boolean;
 }
 
-export type HikerNeedType = 'NONE' | 'NEED_WATER' | 'NEED_SNACK' | 'NEED_PLASTER' | 'NEED_DIRECTIONS';
+export type HikerNeedType =
+    | 'NONE'
+    | 'NEED_WATER'
+    | 'NEED_SNACK'
+    | 'NEED_PLASTER'
+    | 'NEED_DIRECTIONS'
+    | 'COMPANION_GREET';
 
 export interface HikerNPC {
     id: number;
@@ -48,6 +57,15 @@ export interface HikerNPC {
     interacted: boolean;
     greetedSoundPlayed: boolean;
     celebratingFinish?: boolean;
+    // Persistent Trail-Familie companion metadata
+    companionId?: CompanionId;
+    companionName?: string;
+    companionIcon?: string;
+    companionBadgeCol?: string;
+    companionBondTier?: BondTier;
+    companionGreetLine?: string;
+    companionWalkLine?: string;
+    walkingWithPlayerMeters?: number;
 }
 
 export type CardIconType =
@@ -61,7 +79,10 @@ export type CardIconType =
     | 'SHRINE'
     | 'DIRECTIONS'
     | 'CASTLE'
-    | 'TOWER';
+    | 'TOWER'
+    | 'SIGNATURE'
+    | 'COMPANION'
+    | 'BENCH';
 
 export interface ForegroundCardData {
     anchorX: number;
@@ -92,6 +113,9 @@ export type WorldInteractionResult =
     | 'TRAIL_SHRINE'
     | 'CASTLE_RUIN'
     | 'LOOKOUT_TOWER'
+    | 'SIGNATURE_LANDMARK'
+    | 'COMPANION_INTERACT'
+    | 'REST_BENCH'
     | 'NPC_HELPED'
     | 'NPC_NO_ITEM'
     | null;

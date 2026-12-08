@@ -1,7 +1,7 @@
-# WAYFARER’S PULSE — Software Architecture & Design Document
+# RUSH & REST — Software Architecture & Design Document
 
 > **Dokumenttyp:** Engineering Architecture Document (Arc42 / Google Design Doc Style)  
-> **Projekt:** WAYFARER’S PULSE (`elevation-zone`)  
+> **Projekt:** RUSH & REST (`elevation-zone`)  
 > **Runtime-Dependencies:** `0` (100 % Vanilla TypeScript, HTML5 Canvas 2D, Web Audio API)  
 > **Build-Toolchain:** TypeScript ~6.0 (strict), Vite 8, Node 22 (`node:test`)
 
@@ -9,7 +9,7 @@
 
 ## 1. Systemkontext & Architekturziele
 
-**WAYFARER’S PULSE** ist eine vollständig clientseitige, taktische 2D-Weitwander-Simulation im Pixel-Art-Stil mit 100 prozeduralen Etappen, dynamischem Bergwetter, physiologischer Puls-/Ausdauer-Simulation, Smartphone-GPX-Navigation, In-Game-Fotomodus und zweisprachiger Oberfläche (`DE`/`EN`).
+**RUSH & REST** ist eine vollständig clientseitige, taktische 2D-Weitwander-Simulation im Pixel-Art-Stil mit 100 prozeduralen Etappen, dynamischem Bergwetter, physiologischer Puls-/Ausdauer-Simulation, Smartphone-GPX-Navigation, In-Game-Fotomodus und zweisprachiger Oberfläche (`DE`/`EN`).
 
 ### Zentrale Architektur-Treiber (Quality Attributes)
 

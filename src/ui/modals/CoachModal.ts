@@ -1,12 +1,16 @@
 import type { CoachTip } from '../../domain/types';
 import { tr } from '../../i18n/i18n';
-import { bindModalKeys, renderModalKeyFooter } from './modalKeyboard';
+import { bindModalKeys } from './modalKeyboard';
 
 export interface CoachModalCallbacks {
     onClose: () => void;
     onResetTips?: () => void;
 }
 
+/**
+ * Diegetic Pocket Field-Guide Note Card ("Wanderführer-Notiz"):
+ * crisp cream parchment card pinned at the top — quick to read, warm, and distinct from the dark game world.
+ */
 export function renderCoachModal(
     container: HTMLElement,
     tip: CoachTip,
@@ -24,64 +28,54 @@ export function renderCoachModal(
 
     container.innerHTML = `
         <div class="menu-backdrop" style="z-index: 40;">
-            <div class="pixel-panel trail-dialog" style="border-color: ${tip.borderCol}; max-width: 660px; width: 94%;">
-                <div class="trail-header" style="align-items: center;">
-                    <div style="display: flex; align-items: center; gap: 16px;">
-                        <div class="pixel-panel" style="
-                            font-size: 38px;
-                            background: #14201a;
-                            border: 3px solid ${tip.borderCol};
-                            width: 68px;
-                            height: 68px;
-                            display: flex;
-                            align-items: center;
-                            justify-content: center;
-                            flex-shrink: 0;
-                        ">${tip.icon}</div>
-                        <div>
-                            <div class="trail-kicker" style="color: ${tip.borderCol};">
-                                🧭 ${tr('WANDER-COACH', 'TRAIL COACH')}
-                            </div>
-                            <div class="trail-title" style="font-size: 26px;">${tip.title}</div>
-                        </div>
+            <div class="paper-sheet" style="max-width: 560px; width: 94%; padding: 20px 24px;">
+                <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 2px dashed #c4b087;">
+                    <div style="
+                        width: 54px; height: 54px; flex-shrink: 0;
+                        background: #2b4d32; border: 3px solid #1b3020; border-radius: 4px;
+                        display: flex; align-items: center; justify-content: center; font-size: 30px;
+                    ">${tip.icon}</div>
+                    <div>
+                        <div class="paper-kicker">🧭 ${tr('WANDERFÜHRER-TIPP', 'TRAIL GUIDE NOTE')}</div>
+                        <div class="paper-title" style="font-size: 21px;">${tip.title}</div>
                     </div>
                 </div>
 
-                <div class="trail-well" style="margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;">
-                    <div style="font-size: 19px; font-weight: 600; color: #ffffff; line-height: 1.38;">
-                        • ${tip.bullet1}
-                    </div>
-                    <div style="font-size: 19px; font-weight: 600; color: #a3d977; line-height: 1.38;">
-                        • ${tip.bullet2}
-                    </div>
+                <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; font-size: 16px; font-weight: 600; color: #2b2117; line-height: 1.4;">
+                    <div>• ${tip.bullet1}</div>
+                    <div>• ${tip.bullet2}</div>
                 </div>
 
-                <div class="pixel-panel" style="
-                    background: rgba(255, 209, 102, 0.12);
-                    border: 3px solid #ffd166;
-                    padding: 14px 18px;
-                    margin-bottom: 18px;
-                    font-size: 20px;
+                <div style="
+                    background: #24472c;
+                    border: 3px solid #162e1b;
+                    border-radius: 4px;
+                    padding: 11px 14px;
+                    margin-bottom: 14px;
+                    font-size: 16px;
                     font-weight: 700;
-                    color: #ffd166;
+                    color: #fff3b0;
                     text-align: center;
-                    line-height: 1.3;
                 ">
                     👉 ${tip.actionRule}
                 </div>
 
-                <button id="btn-close-coach" class="pixel-btn trail-primary-btn">
+                <button id="btn-close-coach" class="pixel-btn trail-primary-btn" style="padding: 13px 16px; font-size: 18px;">
                     <span>👍 ${tr('VERSTANDEN – WEITER', 'GOT IT – CONTINUE')}</span>
                     <kbd class="trail-keycap-dark">SPACE</kbd>
                 </button>
 
                 ${showResetOption ? `
-                    <button id="btn-reset-coach" class="pixel-btn trail-secondary-btn" style="margin-top: 10px; font-size: 15px; padding: 10px 14px;">
-                        🔄 ${tr('Alle Coach-Tipps zurücksetzen', 'Reset all coach tips')}
-                    </button>
+                    <button id="btn-reset-coach" class="pixel-btn" style="
+                        width: 100%; margin-top: 8px; padding: 8px 12px; cursor: pointer;
+                        background: #e3d5b3; border: 2px solid #8c734f; color: #3d2e1e;
+                        font-size: 13px; font-weight: 700;
+                    ">🔄 ${tr('Alle Tipps zurücksetzen', 'Reset all tips')}</button>
                 ` : ''}
 
-                ${renderModalKeyFooter(tr('Weiter', 'Continue'), tr('Schließen', 'Close'))}
+                <div style="margin-top: 10px; text-align: center; font-size: 12px; font-weight: 700; color: #5c4934;">
+                    <kbd class="trail-keycap">SPACE</kbd> ${tr('Weiter', 'Continue')} · <kbd class="trail-keycap">ESC</kbd> ${tr('Schließen', 'Close')}
+                </div>
             </div>
         </div>
     `;

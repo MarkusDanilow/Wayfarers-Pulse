@@ -483,7 +483,7 @@ export function drawSpringFountain(
             borderCol: collected ? '#8cb369' : '#7cd1ff',
             line1Text: collected ? tr('✓ BERGQUELLE GENUTZT', '✓ SPRING REFRESHED') : tr('[SPACE] BERGQUELLE', '[SPACE] MOUNTAIN SPRING'),
             line1Col: '#ffffff',
-            line2Text: tr('+5% KRAFT · +1 WASSER · +10 TP', '+5% STAMINA · +1 WATER · +10 TP'),
+            line2Text: tr('+1 💧 WASSER AUFFÜLLEN · +8 TP', 'REFILL +1 💧 WATER · +8 TP'),
             line2Col: collected ? '#a3d977' : '#7cd1ff',
             actionable: !collected
         });
@@ -538,7 +538,7 @@ export function drawSummitVista(
             borderCol: '#ffd166',
             line1Text: collected ? tr('★ GIPFEL-FLOW AKTIV', '★ SUMMIT FLOW ACTIVE') : tr('[SPACE] GIPFELKREUZ', '[SPACE] SUMMIT CROSS'),
             line1Col: '#ffd166',
-            line2Text: tr('+4% KRAFT · 600M FLOW · +10 TP', '+4% STAMINA · 600M FLOW · +10 TP'),
+            line2Text: tr('350M FLOW · KOPF FREI · +10 TP', '350M FLOW · CLEAR MIND · +10 TP'),
             line2Col: '#a3d977',
             actionable: !collected
         });
@@ -616,7 +616,7 @@ export function drawMountainLake(
             borderCol: collected ? '#8cb369' : '#7cd1ff',
             line1Text: collected ? tr('★ SEE-FRISCHE AKTIV', '★ LAKE BREEZE ACTIVE') : tr('[SPACE] BERGSEE-RAST', '[SPACE] ALPINE LAKE'),
             line1Col: '#ffffff',
-            line2Text: tr('+4% KRAFT · 500M FLOW · +10 TP', '+4% STAMINA · 500M FLOW · +10 TP'),
+            line2Text: tr('KÜHLT AB · 300M FLOW · +10 TP', 'COOLS DOWN · 300M FLOW · +10 TP'),
             line2Col: collected ? '#a3d977' : '#7cd1ff',
             actionable: !collected
         });
@@ -663,7 +663,7 @@ export function drawBerryPatch(
             borderCol: collected ? '#8cb369' : '#ff6b7a',
             line1Text: collected ? tr('✓ BEEREN GENASCHT', '✓ BERRIES PICKED') : tr('[SPACE] WALDBEEREN', '[SPACE] WILD BERRIES'),
             line1Col: '#ffffff',
-            line2Text: tr('+4% KRAFT · +5 TP', '+4% STAMINA · +5 TP'),
+            line2Text: tr('+2% KRAFT · +5 TP', '+2% STAMINA · +5 TP'),
             line2Col: collected ? '#a3d977' : '#ffd166',
             actionable: !collected
         });
@@ -713,7 +713,7 @@ export function drawTrailShrine(
             borderCol: collected ? '#8cb369' : '#ffd166',
             line1Text: collected ? tr('✓ STEMPEL IM PASS', '✓ STAMP LOGGED') : tr('[SPACE] WANDER-STEMPEL', '[SPACE] TRAIL STAMP'),
             line1Col: '#ffd166',
-            line2Text: tr('+5% KRAFT · 400M FLOW · +10 TP', '+5% STAMINA · 400M FLOW · +10 TP'),
+            line2Text: tr('250M FLOW · +10 TP', '250M FLOW · +10 TP'),
             line2Col: '#a3d977',
             actionable: !collected
         });
@@ -873,7 +873,7 @@ export function drawCastleRuin(
             borderCol: collected ? '#8cb369' : '#ffd166',
             line1Text: collected ? tr('★ BURGRUINE ERKUNDET', '★ CASTLE EXPLORED') : tr('[SPACE] BURGRUINE', '[SPACE] CASTLE RUIN'),
             line1Col: '#ffd166',
-            line2Text: tr('+5% KRAFT · 500M FLOW · +15 TP', '+5% STAMINA · 500M FLOW · +15 TP'),
+            line2Text: tr('300M FLOW · +12 TP', '300M FLOW · +12 TP'),
             line2Col: '#a3d977',
             actionable: !collected
         });
@@ -913,9 +913,78 @@ export function drawLookoutTower(
             borderCol: collected ? '#8cb369' : '#7cd1ff',
             line1Text: collected ? tr('★ WEITBLICK GENOSSEN', '★ PANORAMA ENJOYED') : tr('[SPACE] AUSSICHTSTURM', '[SPACE] LOOKOUT TOWER'),
             line1Col: '#ffffff',
-            line2Text: tr('+5% KRAFT · 600M FLOW · +15 TP', '+5% STAMINA · 600M FLOW · +15 TP'),
+            line2Text: tr('350M FLOW · +12 TP', '350M FLOW · +12 TP'),
             line2Col: collected ? '#a3d977' : '#7cd1ff',
             actionable: !collected
+        });
+    }
+}
+
+/**
+ * Scenic wooden trail bench ("Rastbank") where the player can sit down live in the world,
+ * lower their heart rate, chill out, and listen to cozy acoustic trail music.
+ */
+export function drawRestBench(
+    ctx: CanvasRenderingContext2D,
+    sx: number,
+    y: number,
+    absDist: number,
+    isPlayerSittingHere: boolean,
+    pendingCards: ForegroundCardData[]
+): void {
+    // Grounded contact shadow & tiny wildflowers beneath bench
+    ctx.fillStyle = 'rgba(6, 10, 8, 0.42)';
+    ctx.fillRect(sx - 15 * U, y - U, 30 * U, 2 * U);
+    ctx.fillStyle = '#3f7349';
+    ctx.fillRect(sx - 18 * U, y - 3 * U, 3 * U, 3 * U);
+    ctx.fillRect(sx + 15 * U, y - 3 * U, 3 * U, 3 * U);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(sx - 17 * U, y - 4 * U, U, U);
+    ctx.fillStyle = '#ff9eb5';
+    ctx.fillRect(sx + 16 * U, y - 4 * U, U, U);
+
+    // Backrest support posts (dark iron/oak)
+    fillOutlinedPixelRect(ctx, sx - 12 * U, y - 14 * U, 2 * U, 14 * U, '#3d281a', '#140d08', U);
+    fillOutlinedPixelRect(ctx, sx + 10 * U, y - 14 * U, 2 * U, 14 * U, '#3d281a', '#140d08', U);
+
+    // Two warm sunlit wooden backrest slats
+    fillOutlinedPixelRect(ctx, sx - 14 * U, y - 14 * U, 28 * U, 3 * U, '#8c5d38', '#1a110b', U);
+    ctx.fillStyle = '#b57e4f';
+    ctx.fillRect(sx - 13 * U, y - 14 * U, 26 * U, U);
+    fillOutlinedPixelRect(ctx, sx - 14 * U, y - 10 * U, 28 * U, 3 * U, '#7a5030', '#1a110b', U);
+    ctx.fillStyle = '#a36e43';
+    ctx.fillRect(sx - 13 * U, y - 10 * U, 26 * U, U);
+
+    // Cozy bench seat plank & front legs
+    fillOutlinedPixelRect(ctx, sx - 15 * U, y - 6 * U, 30 * U, 3 * U, '#9c693e', '#1a110b', U);
+    ctx.fillStyle = '#c48d5a';
+    ctx.fillRect(sx - 14 * U, y - 6 * U, 28 * U, U);
+    fillOutlinedPixelRect(ctx, sx - 13 * U, y - 3 * U, 2 * U, 3 * U, '#472f1f', '#140d08', U);
+    fillOutlinedPixelRect(ctx, sx + 11 * U, y - 3 * U, 2 * U, 3 * U, '#472f1f', '#140d08', U);
+
+    // Subtle wooden armrest caps
+    ctx.fillStyle = '#634026';
+    ctx.fillRect(sx - 15 * U, y - 8 * U, 3 * U, 2 * U);
+    ctx.fillRect(sx + 12 * U, y - 8 * U, 3 * U, 2 * U);
+
+    // Small charming wooden signpost with warm coffee/bench icon beside it
+    fillOutlinedPixelRect(ctx, sx + 18 * U, y - 18 * U, 2 * U, 18 * U, '#543824', '#140d08', U);
+    fillOutlinedPixelRect(ctx, sx + 15 * U, y - 22 * U, 8 * U, 6 * U, '#7a5233', '#140d08', U);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(sx + 17 * U, y - 20 * U, 4 * U, 2 * U);
+
+    if (!isPlayerSittingHere && absDist < 175) {
+        pendingCards.push({
+            anchorX: sx,
+            anchorY: y - 22 * U,
+            distToPlayer: absDist,
+            iconType: 'BENCH',
+            borderCol: '#f4b942',
+            line1Text: tr('[SPACE] AUF BANK PAUSIEREN', '[SPACE] REST ON BENCH'),
+            line1Col: '#fff4d2',
+            line2Text: tr('Puls senken · 🎵 Musik hören · einfach chillen', 'Lower pulse · 🎵 chill music · take a breather'),
+            line2Col: '#a3d977',
+            actionable: true
         });
     }
 }

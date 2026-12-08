@@ -3,6 +3,7 @@ import type { BiomeConfig } from '../config/landscapeThemes';
 import type { WeatherType } from '../domain/types';
 import { tr } from '../i18n/i18n';
 import { deterministicHash } from '../utils/math';
+import { findClearWorldXInRange, isWorldXClear, type ReservedZone } from './EventClearance';
 import { sampleTerrainNoise } from './TerrainMath';
 import type { HighlightType, SectorHighlight, WildlifeState } from './types';
 
@@ -16,50 +17,106 @@ export class HighlightSpawner {
     private runSeed = Math.floor(Math.random() * 1_000_000) + 1;
     private randomSpecialSectors = new Map<number, HighlightType>();
     private sectorHighlightCache = new Map<number, SectorHighlight | null>();
+    private reservedZones: ReservedZone[] = [];
 
     public readonly triggeredSpots = new Set<number>();
     public readonly cuePlayedSpots = new Set<number>();
     public readonly collectedSpots = new Set<number>();
+    public readonly benchBonusClaimedSectors = new Set<number>();
     private readonly photoCapturedSectors = new Set<number>();
     public readonly wildlifeStates = new Map<number, WildlifeState>();
 
-    public randomizeStageSpecials(activeVpList: readonly number[], distanceKm?: number): void {
+    public static isInteractiveHighlight(type: HighlightType): boolean {
+        return (
+            type === 'SPRING_FOUNTAIN' ||
+            type === 'SUMMIT_VISTA' ||
+            type === 'MOUNTAIN_LAKE' ||
+            type === 'BERRY_PATCH' ||
+            type === 'TRAIL_SHRINE' ||
+            type === 'CASTLE_RUIN' ||
+            type === 'LOOKOUT_TOWER' ||
+            type === 'REST_BENCH'
+        );
+    }
+
+    public randomizeStageSpecials(
+        activeVpList: readonly number[],
+        distanceKm?: number,
+        reservedZones: readonly ReservedZone[] = []
+    ): void {
         this.runSeed = Math.floor(Math.random() * 1_000_000) + 1;
         this.randomSpecialSectors.clear();
         this.sectorHighlightCache.clear();
+        this.reservedZones = [...reservedZones];
         this.triggeredSpots.clear();
         this.cuePlayedSpots.clear();
         this.collectedSpots.clear();
+        this.benchBonusClaimedSectors.clear();
         this.photoCapturedSectors.clear();
         this.wildlifeStates.clear();
 
-        const maxKm = distanceKm ?? 75;
-        const maxSector = Math.max(3, Math.floor(((maxKm * 1000) - 600) / this.sectorSize));
+        const maxKm = distanceKm ?? 60;
+        const maxSector = Math.max(3, Math.floor(((maxKm * 1000) - 700) / this.sectorSize));
         const candidates: number[] = [];
 
-        for (let s = 1; s <= maxSector; s++) {
+        for (let s = 2; s <= maxSector; s++) {
             const approxKm = Math.round((s * this.sectorSize + 410 - GAME_CONFIG.player.startX) / 1000);
             if (approxKm > 0 && (activeVpList.includes(approxKm) || approxKm % 5 === 0)) continue;
+            const minWx = s * this.sectorSize + 170;
+            const maxWx = s * this.sectorSize + 620;
+            if (findClearWorldXInRange(s * this.sectorSize + 390, minWx, maxWx, this.reservedZones) === null) {
+                continue;
+            }
             candidates.push(s);
         }
 
-        // Fisher-Yates shuffle for unpredictable berry & stamp placement across the entire stage
-        for (let i = candidates.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+        // 1. Place inviting wooden Trail Benches (~1 every 3.5-4.5 km, strictly clear of landmarks/VPs/forks/companions!)
+        const benchTargetCount = distanceKm !== undefined
+            ? Math.max(2, Math.min(8, Math.round(distanceKm / 4.2)))
+            : 4;
+        const benchInterval = Math.max(3, Math.floor(maxSector / (benchTargetCount + 0.6)));
+        const usedSectors = new Set<number>();
+
+        for (let b = 0; b < benchTargetCount; b++) {
+            const idealSector = Math.min(maxSector, Math.max(2, Math.round((b + 0.7) * benchInterval)));
+            const picked = candidates.find(
+                s => Math.abs(s - idealSector) <= 2 && !usedSectors.has(s) && !usedSectors.has(s - 1) && !usedSectors.has(s + 1)
+            );
+            if (picked !== undefined) {
+                this.randomSpecialSectors.set(picked, 'REST_BENCH');
+                usedSectors.add(picked);
+            }
         }
 
-        const maxBerries = distanceKm !== undefined ? Math.min(6, 1 + Math.floor(distanceKm / 7)) : 5;
-        const maxShrines = distanceKm !== undefined ? Math.min(4, 1 + Math.floor(distanceKm / 10)) : 4;
+        // 2. Place sparse, special Berry Patches & Trail Stamps (far calmer pacing — never back-to-back!)
+        const remaining = candidates.filter(s => !usedSectors.has(s) && !usedSectors.has(s - 1) && !usedSectors.has(s + 1));
+        for (let i = remaining.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+        }
+
+        const maxBerries = distanceKm !== undefined ? Math.min(3, Math.max(1, Math.floor(distanceKm / 12))) : 2;
+        const maxShrines = distanceKm !== undefined ? Math.min(2, Math.max(1, Math.floor(distanceKm / 18))) : 1;
         const berryCount = Math.floor(Math.random() * (maxBerries + 1));
         const shrineCount = Math.floor(Math.random() * (maxShrines + 1));
 
-        let cursor = 0;
-        for (let i = 0; i < berryCount && cursor < candidates.length; i++, cursor++) {
-            this.randomSpecialSectors.set(candidates[cursor], 'BERRY_PATCH');
-        }
-        for (let i = 0; i < shrineCount && cursor < candidates.length; i++, cursor++) {
-            this.randomSpecialSectors.set(candidates[cursor], 'TRAIL_SHRINE');
+        let placedBerries = 0;
+        let placedShrines = 0;
+        for (const s of remaining) {
+            if (usedSectors.has(s - 1) || usedSectors.has(s + 1) || usedSectors.has(s - 2) || usedSectors.has(s + 2)) {
+                continue;
+            }
+            if (placedBerries < berryCount) {
+                this.randomSpecialSectors.set(s, 'BERRY_PATCH');
+                usedSectors.add(s);
+                placedBerries++;
+            } else if (placedShrines < shrineCount) {
+                this.randomSpecialSectors.set(s, 'TRAIL_SHRINE');
+                usedSectors.add(s);
+                placedShrines++;
+            } else {
+                break;
+            }
         }
     }
 
@@ -91,18 +148,29 @@ export class HighlightSpawner {
             return true;
         };
 
+        const isInteractiveSpotClear = (wx: number) =>
+            isClearOf5KmSign(wx) && isWorldXClear(wx, this.reservedZones);
+
         const specialType = this.randomSpecialSectors.get(sectorIndex);
         if (specialType) {
-            const wx = sectorIndex * this.sectorSize + 170 + Math.floor(deterministicHash(sectorIndex * 7.1 + this.runSeed) * 430);
-            const res: SectorHighlight = isClearOf5KmSign(wx)
-                ? { worldX: wx, type: specialType }
-                : { worldX: sectorIndex * this.sectorSize + 360, type: specialType };
+            const minWx = sectorIndex * this.sectorSize + 170;
+            const maxWx = sectorIndex * this.sectorSize + 620;
+            const preferredWx = minWx + Math.floor(deterministicHash(sectorIndex * 7.1 + this.runSeed) * 430);
+            const clearWx = findClearWorldXInRange(preferredWx, minWx, maxWx, this.reservedZones, isClearOf5KmSign);
+            const res: SectorHighlight | null = clearWx !== null ? { worldX: clearWx, type: specialType } : null;
             this.sectorHighlightCache.set(sectorIndex, res);
             return res;
         }
 
+        // Enforce calm breathing room between interactive spots (no two interactive popups in adjacent sectors!)
+        const prevSectorHl = sectorIndex > 1 ? this.sectorHighlightCache.get(sectorIndex - 1) : null;
+        const nextSpecial = this.randomSpecialSectors.get(sectorIndex + 1);
+        const allowInteractiveHere =
+            !(prevSectorHl && HighlightSpawner.isInteractiveHighlight(prevSectorHl.type)) &&
+            !nextSpecial;
+
         const roll = deterministicHash(sectorIndex * 19.37 + this.runSeed);
-        if (roll > 0.56) {
+        if (roll > 0.34) {
             this.sectorHighlightCache.set(sectorIndex, null);
             return null;
         }
@@ -110,16 +178,16 @@ export class HighlightSpawner {
         const { peakX, valleyX } = this.findSectorPeakOrValley(sectorIndex, biome);
         const typeRoll = deterministicHash(sectorIndex * 41.9 + this.runSeed * 0.73);
 
-        if (peakX !== null && typeRoll < 0.36 && isClearOf5KmSign(peakX)) {
+        if (allowInteractiveHere && peakX !== null && typeRoll < 0.24 && isInteractiveSpotClear(peakX)) {
             let peakType: HighlightType = 'SUMMIT_VISTA';
-            if (typeRoll < 0.11 && biome.theme !== 'CITY') peakType = 'CASTLE_RUIN';
-            else if (typeRoll < 0.22) peakType = 'LOOKOUT_TOWER';
+            if (typeRoll < 0.08 && biome.theme !== 'CITY') peakType = 'CASTLE_RUIN';
+            else if (typeRoll < 0.16) peakType = 'LOOKOUT_TOWER';
             const res: SectorHighlight = { worldX: peakX, type: peakType };
             this.sectorHighlightCache.set(sectorIndex, res);
             return res;
         }
 
-        if (valleyX !== null && typeRoll >= 0.36 && typeRoll < 0.50 && isClearOf5KmSign(valleyX)) {
+        if (allowInteractiveHere && valleyX !== null && typeRoll >= 0.24 && typeRoll < 0.34 && isInteractiveSpotClear(valleyX)) {
             const res: SectorHighlight = { worldX: valleyX, type: 'MOUNTAIN_LAKE' };
             this.sectorHighlightCache.set(sectorIndex, res);
             return res;
@@ -131,22 +199,86 @@ export class HighlightSpawner {
             return null;
         }
 
+        const canPlaceInteractiveAtWorldX = allowInteractiveHere && isWorldXClear(worldX, this.reservedZones);
+
+        // Favor calm passive scenery & wildlife (zero popups!) while keeping interactive spots rare & meaningful
         let type: HighlightType = 'WILDLIFE';
-        if (typeRoll < 0.12) type = 'STREAM_BRIDGE';
-        else if (typeRoll < 0.21) type = 'WIDE_RIVER';
-        else if (typeRoll < 0.29) type = biome.theme === 'CITY' ? 'STREAM_BRIDGE' : 'WATERFALL_CLIFF';
-        else if (typeRoll < 0.38) type = 'SPRING_FOUNTAIN';
-        else if (typeRoll < 0.44 && biome.theme !== 'CITY') type = 'CASTLE_RUIN';
-        else if (typeRoll < 0.50) type = 'LOOKOUT_TOWER';
-        else if (typeRoll < 0.66) type = 'WILDLIFE';
-        else if (typeRoll < 0.76) type = 'SQUIRREL_TREE';
-        else if (typeRoll < 0.85) type = 'OWL_TREE';
-        else if (typeRoll < 0.93) type = 'WOODPECKER_TREE';
+        if (typeRoll < 0.18) type = 'STREAM_BRIDGE';
+        else if (typeRoll < 0.30) type = 'WIDE_RIVER';
+        else if (typeRoll < 0.42) type = biome.theme === 'CITY' ? 'STREAM_BRIDGE' : 'WATERFALL_CLIFF';
+        else if (canPlaceInteractiveAtWorldX && typeRoll < 0.49) type = 'SPRING_FOUNTAIN';
+        else if (canPlaceInteractiveAtWorldX && typeRoll < 0.53 && biome.theme !== 'CITY') type = 'CASTLE_RUIN';
+        else if (canPlaceInteractiveAtWorldX && typeRoll < 0.57) type = 'LOOKOUT_TOWER';
+        else if (typeRoll < 0.72) type = 'WILDLIFE';
+        else if (typeRoll < 0.81) type = 'SQUIRREL_TREE';
+        else if (typeRoll < 0.89) type = 'OWL_TREE';
+        else if (typeRoll < 0.95) type = 'WOODPECKER_TREE';
         else type = 'RUSTLING_BUSH';
 
         const res: SectorHighlight = { worldX, type };
         this.sectorHighlightCache.set(sectorIndex, res);
         return res;
+    }
+
+    /**
+     * Checks whether ANY interactive world highlight (bench, spring, berries, shrine, vista, ruin, tower, lake)
+     * exists within `radiusM` of `worldX` — used for spatial spawn deconfliction (e.g., needy NPCs).
+     */
+    public hasInteractiveHighlightWithin(
+        worldX: number,
+        radiusM: number,
+        biome: BiomeConfig,
+        activeVpList: readonly number[],
+        targetDistanceKm?: number
+    ): boolean {
+        const minSector = Math.max(1, Math.floor((worldX - radiusM) / this.sectorSize) - 1);
+        const maxSector = Math.ceil((worldX + radiusM) / this.sectorSize) + 1;
+        for (let s = minSector; s <= maxSector; s++) {
+            const hl = this.getSectorHighlight(s, biome, activeVpList, targetDistanceKm);
+            if (!hl || !HighlightSpawner.isInteractiveHighlight(hl.type)) continue;
+            if (Math.abs(hl.worldX - worldX) < radiusM) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Checks whether an active (uncollected or bench) interactive highlight lies within
+     * `[-behindM, +aheadM]` of the player — prevents GPX junctions or coach dialogs overlapping world prompts.
+     */
+    public hasActiveInteractivePromptNear(
+        playerWorldX: number,
+        aheadM: number,
+        behindM: number,
+        biome: BiomeConfig,
+        activeVpList: readonly number[],
+        targetDistanceKm?: number
+    ): boolean {
+        const minSector = Math.max(1, Math.floor((playerWorldX - behindM) / this.sectorSize) - 1);
+        const maxSector = Math.ceil((playerWorldX + aheadM) / this.sectorSize) + 1;
+        for (let s = minSector; s <= maxSector; s++) {
+            const hl = this.getSectorHighlight(s, biome, activeVpList, targetDistanceKm);
+            if (!hl || !HighlightSpawner.isInteractiveHighlight(hl.type)) continue;
+            if (hl.type !== 'REST_BENCH' && this.collectedSpots.has(s)) continue;
+            const dx = hl.worldX - playerWorldX;
+            if (dx >= -behindM && dx <= aheadM) return true;
+        }
+        return false;
+    }
+
+    public findBenchNear(
+        playerWorldX: number,
+        biome: BiomeConfig,
+        activeVpList: readonly number[],
+        targetDistanceKm?: number
+    ): { sectorIndex: number; worldX: number } | null {
+        const currentSector = Math.floor(playerWorldX / this.sectorSize);
+        for (let s = currentSector - 1; s <= currentSector + 1; s++) {
+            const hl = this.getSectorHighlight(s, biome, activeVpList, targetDistanceKm);
+            if (hl && hl.type === 'REST_BENCH' && Math.abs(hl.worldX - playerWorldX) < 175) {
+                return { sectorIndex: s, worldX: hl.worldX };
+            }
+        }
+        return null;
     }
 
     public tryCollectSpotNear(
@@ -185,11 +317,13 @@ export class HighlightSpawner {
         targetDistanceKm: number | undefined,
         isNight: boolean,
         hasRainbow: boolean,
-        weather: WeatherType
-    ): { label: string; bonusTp: number } {
+        weather: WeatherType,
+        photoRangeMult = 1.0
+    ): { label: string; bonusTp: number; motifId?: string } {
+        const range = Math.round(340 * Math.max(1.0, photoRangeMult));
         if (targetDistanceKm !== undefined) {
             const finishWx = GAME_CONFIG.player.startX + targetDistanceKm * 1000;
-            if (Math.abs(finishWx - playerWorldX) < 320 && !this.photoCapturedSectors.has(-999)) {
+            if (Math.abs(finishWx - playerWorldX) < range && !this.photoCapturedSectors.has(-999)) {
                 this.photoCapturedSectors.add(-999);
                 return { label: tr('ZIEL-PANORAMA', 'FINISH PANORAMA'), bonusTp: 18 };
             }
@@ -199,21 +333,23 @@ export class HighlightSpawner {
         for (let s = currentSector - 1; s <= currentSector + 1; s++) {
             const hl = this.getSectorHighlight(s, biome, activeVpList, targetDistanceKm);
             if (!hl) continue;
-            if (Math.abs(hl.worldX - playerWorldX) < 340 && !this.photoCapturedSectors.has(s)) {
+            if (Math.abs(hl.worldX - playerWorldX) < range && !this.photoCapturedSectors.has(s)) {
                 this.photoCapturedSectors.add(s);
                 switch (hl.type) {
-                    case 'CASTLE_RUIN': return { label: tr('BURGRUINE-PANORAMA', 'CASTLE RUIN VIEW'), bonusTp: 22 };
-                    case 'LOOKOUT_TOWER': return { label: tr('AUSSICHTSTURM-BLICK', 'LOOKOUT TOWER VIEW'), bonusTp: 20 };
-                    case 'OWL_TREE': return { label: tr('WALDKAUZ-PORTRÄT', 'OWL PORTRAIT'), bonusTp: 20 };
-                    case 'WOODPECKER_TREE': return { label: tr('SPECHT AM STAMM', 'WOODPECKER SHOT'), bonusTp: 20 };
-                    case 'SQUIRREL_TREE': return { label: tr('EICHHÖRNCHEN-KLICK', 'SQUIRREL SNAP'), bonusTp: 18 };
-                    case 'WILDLIFE': return { label: tr('WILDTIER-SCHNAPPSCHUSS', 'WILDLIFE SNAPSHOT'), bonusTp: 20 };
-                    case 'WATERFALL_CLIFF': return { label: tr('WASSERFALL-MOTIV', 'WATERFALL SHOT'), bonusTp: 15 };
-                    case 'MOUNTAIN_LAKE': return { label: tr('BERGSEE-SPIEGELUNG', 'ALPINE LAKE VIEW'), bonusTp: 15 };
-                    case 'SUMMIT_VISTA': return { label: tr('GIPFEL-PANORAMA', 'SUMMIT PANORAMA'), bonusTp: 15 };
-                    case 'SPRING_FOUNTAIN': return { label: tr('ALPEN-BRUNNEN', 'ALPINE SPRING'), bonusTp: 12 };
+                    case 'CASTLE_RUIN': return { label: tr('BURGRUINE-PANORAMA', 'CASTLE RUIN VIEW'), bonusTp: 22, motifId: 'highlight_castle_ruin' };
+                    case 'LOOKOUT_TOWER': return { label: tr('AUSSICHTSTURM-BLICK', 'LOOKOUT TOWER VIEW'), bonusTp: 20, motifId: 'highlight_lookout_tower' };
+                    case 'OWL_TREE': return { label: tr('WALDKAUZ-PORTRÄT', 'OWL PORTRAIT'), bonusTp: 20, motifId: 'wildlife_owl' };
+                    case 'WOODPECKER_TREE': return { label: tr('SPECHT AM STAMM', 'WOODPECKER SHOT'), bonusTp: 20, motifId: 'wildlife_woodpecker' };
+                    case 'SQUIRREL_TREE': return { label: tr('EICHHÖRNCHEN-KLICK', 'SQUIRREL SNAP'), bonusTp: 18, motifId: 'wildlife_squirrel' };
+                    case 'WILDLIFE': return { label: tr('WILDTIER-SCHNAPPSCHUSS', 'WILDLIFE SNAPSHOT'), bonusTp: 20, motifId: 'wildlife_deer_ibex' };
+                    case 'RUSTLING_BUSH': return { label: tr('FUCHS / IGEL IM BUSCH', 'CRITTER IN THE BRUSH'), bonusTp: 18, motifId: 'wildlife_bush_critter' };
+                    case 'WATERFALL_CLIFF': return { label: tr('WASSERFALL-MOTIV', 'WATERFALL SHOT'), bonusTp: 15, motifId: 'nature_waterfall' };
+                    case 'MOUNTAIN_LAKE': return { label: tr('BERGSEE-SPIEGELUNG', 'ALPINE LAKE VIEW'), bonusTp: 15, motifId: 'nature_lake' };
+                    case 'SUMMIT_VISTA': return { label: tr('GIPFEL-PANORAMA', 'SUMMIT PANORAMA'), bonusTp: 15, motifId: 'highlight_summit' };
+                    case 'SPRING_FOUNTAIN': return { label: tr('ALPEN-BRUNNEN', 'ALPINE SPRING'), bonusTp: 12, motifId: 'nature_spring' };
                     case 'TRAIL_SHRINE': return { label: tr('STEMPEL-IDYLLE', 'STAMP SHRINE'), bonusTp: 12 };
                     case 'BERRY_PATCH': return { label: tr('WALDBEEREN-MAKRO', 'WILD BERRIES'), bonusTp: 10 };
+                    case 'REST_BENCH': return { label: tr('PAUSENBANK-IDYLLE', 'TRAIL BENCH VIEW'), bonusTp: 10 };
                     case 'WIDE_RIVER':
                     case 'STREAM_BRIDGE': return { label: tr('FLUSSBRÜCKEN-BLICK', 'RIVER BRIDGE VIEW'), bonusTp: 12 };
                     default: break;
@@ -223,11 +359,11 @@ export class HighlightSpawner {
 
         if (hasRainbow && !this.photoCapturedSectors.has(-777)) {
             this.photoCapturedSectors.add(-777);
-            return { label: tr('REGENBOGEN-WUNDER', 'RAINBOW WONDER'), bonusTp: 20 };
+            return { label: tr('REGENBOGEN-WUNDER', 'RAINBOW WONDER'), bonusTp: 20, motifId: 'atmosphere_rainbow' };
         }
         if (isNight && !this.photoCapturedSectors.has(-555)) {
             this.photoCapturedSectors.add(-555);
-            return { label: tr('STERNENHIMMEL-TOUR', 'STARRY NIGHT HIKE'), bonusTp: 12 };
+            return { label: tr('STERNENHIMMEL-TOUR', 'STARRY NIGHT HIKE'), bonusTp: 12, motifId: 'atmosphere_night' };
         }
         if (weather === 'MIST' && !this.photoCapturedSectors.has(-444)) {
             this.photoCapturedSectors.add(-444);
@@ -239,7 +375,8 @@ export class HighlightSpawner {
             this.photoCapturedSectors.add(urbanKey);
             return {
                 label: biome.theme === 'CITY' ? tr('ALTSTADT-KULISSE', 'OLD TOWN VIEW') : tr('FACHWERK-IDYLLE', 'VILLAGE CHARM'),
-                bonusTp: 10
+                bonusTp: 10,
+                motifId: 'atmosphere_urban'
             };
         }
 

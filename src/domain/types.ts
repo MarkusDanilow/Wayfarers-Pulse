@@ -36,6 +36,7 @@ export interface CapturedPhoto {
     dataUrl: string;
     label: string;
     bonusTp: number;
+    motifId?: string;
     distanceKm?: number;
     capturedAt?: number;
 }
@@ -48,6 +49,7 @@ export interface GalleryPhotoRecord {
     biomeIcon: string;
     label: string;
     bonusTp: number;
+    motifId?: string;
     distanceKm: number;
     capturedAt: number;
     dataUrl: string;
@@ -91,6 +93,10 @@ export interface GameOverStats {
     capturedPhotos: CapturedPhoto[];
     navSuccessCount: number;
     offTrackCount: number;
+    flowZoneMeters?: number;
+    flowZoneMaxStreakMeters?: number;
+    flowZoneTp?: number;
+    companionEncountersCount?: number;
     reason: 'EXHAUSTED' | 'TIMEOUT' | 'FINISHED';
 }
 

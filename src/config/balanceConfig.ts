@@ -2,30 +2,31 @@ export const BALANCE_CONFIG = {
     upgrades: {
         maxLevel: 25,
         baseCostTp: 280,
-        costGrowthBase: 1.30,
-        costLinearStep: 115,
+        costGrowthBase: 1.12,
+        costLinearStep: 80,
         shoe: {
-            frictionDiscountPerLevel: 0.025,
+            frictionDiscountPerLevel: 0.017,
             minFrictionMult: 0.60,
-            speedBonusPerLevel: 0.004,
+            speedBonusPerLevel: 0.003,
             maxSpeedBonus: 0.07,
             extraPlasterUnlockLevel: 6,
             plasterImmunityBonusPerLevel: 200
         },
         cardio: {
-            bpmDiscountPerLevel: 0.60,
+            bpmDiscountPerLevel: 0.38,
             maxBpmDiscount: 9,
             rangeKmPerLevel: 1.8
         },
         pack: {
-            drainDiscountPerLevel: 0.011,
+            drainDiscountPerLevel: 0.0067,
             maxDrainDiscount: 0.16,
+            capacityBonusKgPerLevel: 0.1,
             snackLevel2Unlock: 5,
             snackLevel3Unlock: 10,
             waterLevel3Unlock: 7
         },
         weather: {
-            resistPerLevel: 0.025,
+            resistPerLevel: 0.017,
             minResistMult: 0.60,
             downhillRecoveryPerLevel: 0.015
         }

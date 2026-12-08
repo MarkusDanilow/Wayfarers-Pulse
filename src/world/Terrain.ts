@@ -2,12 +2,20 @@ import type { WorldAudioPort } from '../audio/SoundManager';
 import type { SpatialWaterKind } from '../audio/AmbienceEngine';
 import { GAME_CONFIG } from '../config/gameConfig';
 import { buildBiomeConfig, type BiomeConfig } from '../config/landscapeThemes';
+import {
+    getSignatureLandmarkForLevel,
+    getSignatureLandmarkName,
+    getSignatureLandmarkWorldX,
+    type SignatureLandmarkDef
+} from '../domain/signatureLandmarks';
+import type { CompanionInteractionEvent, TrailFamilyProgress } from '../domain/trailFamily';
 import type { TerrainSampler, WeatherType } from '../domain/types';
 import type { Player } from '../entities/Player';
 import { tr } from '../i18n/i18n';
 import { LightingPostFx } from '../rendering/LightingPostFx';
 import { ParticleSystem } from '../rendering/ParticleSystem';
 import { SpriteAtlasCache } from '../rendering/SpriteAtlasCache';
+import { isWorldXClear, type ReservedZone } from './EventClearance';
 import { HighlightSpawner } from './HighlightSpawner';
 import { NpcSystem } from './NpcSystem';
 import {
@@ -27,6 +35,7 @@ import {
     drawMountainLake,
     drawPixelFinishArena,
     drawPixelStartArch,
+    drawRestBench,
     drawSpringFountain,
     drawStandardKmSign,
     drawStreamWithBridge,
@@ -37,7 +46,8 @@ import {
 import { drawDynamicHikers } from './renderers/NpcRenderer';
 import { drawForegroundGrassSilhouette, drawParallaxLayers } from './renderers/ParallaxRenderer';
 import { drawForegroundPrompts } from './renderers/PromptStackRenderer';
-import { drawGroundProfile, drawSceneryProps } from './renderers/SceneryRenderer';
+import { drawGroundProfile, drawSceneryProps, type SceneryClearingZone } from './renderers/SceneryRenderer';
+import { drawSignatureLandmark } from './renderers/SignatureLandmarkRenderer';
 import { drawTrailSurfaceGrit } from './renderers/TrailGritRenderer';
 import {
     drawFleeingWildlife,
@@ -63,6 +73,7 @@ export class Terrain implements TerrainSampler {
     private level = 1;
     private biome: BiomeConfig;
     private activeVpList: number[] = [];
+    private reservedZones: ReservedZone[] = [];
 
     private readonly spawner = new HighlightSpawner();
     private readonly npcSystem = new NpcSystem();
@@ -78,6 +89,14 @@ export class Terrain implements TerrainSampler {
         startWorldX: -1,
         endWorldX: -1
     };
+
+    private signatureLandmark: {
+        def: SignatureLandmarkDef;
+        worldX: number;
+        visited: boolean;
+        photographed: boolean;
+        announcedApproach: boolean;
+    } | null = null;
 
     constructor(level = 1) {
         this.level = level;
@@ -102,8 +121,170 @@ export class Terrain implements TerrainSampler {
         return this.activeVpList;
     }
 
+    public getReservedZones(): readonly ReservedZone[] {
+        return this.reservedZones;
+    }
+
+    public getSignatureLandmarkWorldX(): number | null {
+        return this.signatureLandmark?.worldX ?? null;
+    }
+
+    public configureStageCompanions(distanceKm: number | undefined, progress: TrailFamilyProgress): void {
+        const placed = this.npcSystem.configureStageCompanions(
+            this.level,
+            distanceKm,
+            this.activeVpList,
+            progress,
+            this.reservedZones
+        );
+        const nonCompanionZones = this.reservedZones.filter(z => z.kind !== 'COMPANION');
+        for (const cx of placed) {
+            nonCompanionZones.push({ worldX: cx, radius: 560, kind: 'COMPANION' });
+        }
+        this.reservedZones = nonCompanionZones;
+    }
+
+    /**
+     * Unified zero-overlap stage layout builder: places Signature Landmark -> Planned Forks ->
+     * Trail-Familie Companions -> Benches & Interactive Highlights in strict priority order so
+     * NO two interactive world events can ever overlap spatially!
+     */
+    public configureStageEvents(
+        distanceKm: number,
+        progress: TrailFamilyProgress,
+        plannedForkKms: readonly number[]
+    ): void {
+        const startX = GAME_CONFIG.player.startX;
+        const sigDef = getSignatureLandmarkForLevel(this.level);
+        if (sigDef) {
+            this.signatureLandmark = {
+                def: sigDef,
+                worldX: getSignatureLandmarkWorldX(sigDef, distanceKm, this.activeVpList),
+                visited: false,
+                photographed: false,
+                announcedApproach: false
+            };
+        } else {
+            this.signatureLandmark = null;
+        }
+
+        const zones: ReservedZone[] = [
+            { worldX: startX, radius: 900, kind: 'START' },
+            { worldX: startX + distanceKm * 1000, radius: 900, kind: 'FINISH' }
+        ];
+        for (const vpKm of this.activeVpList) {
+            zones.push({ worldX: startX + vpKm * 1000, radius: 640, kind: 'VP' });
+        }
+        if (this.signatureLandmark) {
+            zones.push({ worldX: this.signatureLandmark.worldX, radius: 620, kind: 'SIGNATURE' });
+        }
+        for (const forkKm of plannedForkKms) {
+            zones.push({ worldX: startX + forkKm * 1000, radius: 580, kind: 'FORK' });
+        }
+
+        const companionWorldXs = this.npcSystem.configureStageCompanions(
+            this.level,
+            distanceKm,
+            this.activeVpList,
+            progress,
+            zones
+        );
+        for (const cx of companionWorldXs) {
+            zones.push({ worldX: cx, radius: 560, kind: 'COMPANION' });
+        }
+
+        this.reservedZones = zones;
+        this.spawner.randomizeStageSpecials(this.activeVpList, distanceKm, this.reservedZones);
+    }
+
+    public consumeLastCompanionEvent(): CompanionInteractionEvent | null {
+        return this.npcSystem.consumeLastCompanionEvent();
+    }
+
     public randomizeStageSpecials(distanceKm?: number): void {
-        this.spawner.randomizeStageSpecials(this.activeVpList, distanceKm);
+        const startX = GAME_CONFIG.player.startX;
+        const sigDef = distanceKm !== undefined ? getSignatureLandmarkForLevel(this.level) : null;
+        if (sigDef && distanceKm !== undefined) {
+            this.signatureLandmark = {
+                def: sigDef,
+                worldX: getSignatureLandmarkWorldX(sigDef, distanceKm, this.activeVpList),
+                visited: false,
+                photographed: false,
+                announcedApproach: false
+            };
+        } else {
+            this.signatureLandmark = null;
+        }
+
+        const zones: ReservedZone[] = [{ worldX: startX, radius: 900, kind: 'START' }];
+        if (distanceKm !== undefined) {
+            zones.push({ worldX: startX + distanceKm * 1000, radius: 900, kind: 'FINISH' });
+        }
+        for (const vpKm of this.activeVpList) {
+            zones.push({ worldX: startX + vpKm * 1000, radius: 640, kind: 'VP' });
+        }
+        if (this.signatureLandmark) {
+            zones.push({ worldX: this.signatureLandmark.worldX, radius: 620, kind: 'SIGNATURE' });
+        }
+        this.reservedZones = zones;
+        this.spawner.randomizeStageSpecials(this.activeVpList, distanceKm, this.reservedZones);
+    }
+
+    /**
+     * Returns true if any active interactive event (Signature Landmark, VP, Interactive Highlight / Bench,
+     * Companion, or Needy Hiker) lies within `[-behindM, +aheadM]` of the player — used to prevent
+     * GPX junctions and Coach popups from ever colliding with in-world interactions.
+     */
+    public hasInteractiveEventNear(playerScreenX: number, aheadM = 520, behindM = 240): boolean {
+        const playerWorldX = this.offset + playerScreenX;
+
+        if (this.signatureLandmark) {
+            const dx = this.signatureLandmark.worldX - playerWorldX;
+            if (dx >= -behindM && dx <= aheadM) return true;
+        }
+
+        const startX = GAME_CONFIG.player.startX;
+        for (const vpKm of this.activeVpList) {
+            const dx = (startX + vpKm * 1000) - playerWorldX;
+            if (dx >= -behindM && dx <= aheadM) return true;
+        }
+
+        if (this.npcSystem.hasActionableNpcNear(playerWorldX, aheadM, behindM)) {
+            return true;
+        }
+
+        if (
+            this.spawner.hasActiveInteractivePromptNear(
+                playerWorldX,
+                aheadM,
+                behindM,
+                this.biome,
+                this.activeVpList,
+                this.targetDistanceKm
+            )
+        ) {
+            return true;
+        }
+
+        return false;
+    }
+
+    public getSignatureLandmark(): SignatureLandmarkDef | null {
+        return this.signatureLandmark?.def ?? null;
+    }
+
+    /**
+     * Fires once ~460m before reaching the stage's exclusive Signature Landmark so the player
+     * has plenty of time to get the camera [F] ready!
+     */
+    public consumeSignatureApproachAlert(playerScreenX: number): SignatureLandmarkDef | null {
+        if (!this.signatureLandmark || this.signatureLandmark.announcedApproach) return null;
+        const dist = this.signatureLandmark.worldX - (this.offset + playerScreenX);
+        if (dist <= 480 && dist > 120) {
+            this.signatureLandmark.announcedApproach = true;
+            return this.signatureLandmark.def;
+        }
+        return null;
     }
 
     public getVpNumber(km: number): number {
@@ -147,7 +328,7 @@ export class Terrain implements TerrainSampler {
         this.lighting.renderLightingPass(ctx, width, height, sunElevation, nightFactor);
     }
 
-    public update(speed: number, dtScale = 1.0): void {
+    public update(speed: number, dtScale = 1.0, playerScreenX?: number): void {
         const stepMeters = speed * dtScale;
         this.offset += stepMeters;
         this.bgOffset += (speed * 0.22) * dtScale;
@@ -157,12 +338,36 @@ export class Terrain implements TerrainSampler {
             this.offset,
             dtScale,
             this.targetDistanceKm,
-            (wx) => this.getSlopeAt(wx, 500)
+            (wx) => this.getSlopeAt(wx, 500),
+            playerScreenX !== undefined ? this.offset + playerScreenX : undefined,
+            speed,
+            (wx) =>
+                isWorldXClear(wx, this.reservedZones) &&
+                !this.spawner.hasInteractiveHighlightWithin(wx, 520, this.biome, this.activeVpList, this.targetDistanceKm)
         );
     }
 
     public addBonusOffsetMeters(meters: number): void {
         this.offset += meters;
+    }
+
+    public setOffset(worldOffset: number): void {
+        this.offset = Math.max(0, worldOffset);
+    }
+
+    public findBenchNear(playerScreenX: number): { sectorIndex: number; worldX: number } | null {
+        return this.spawner.findBenchNear(
+            this.offset + playerScreenX,
+            this.biome,
+            this.activeVpList,
+            this.targetDistanceKm
+        );
+    }
+
+    public claimBenchBonus(sectorIndex: number): boolean {
+        if (this.spawner.benchBonusClaimedSectors.has(sectorIndex)) return false;
+        this.spawner.benchBonusClaimedSectors.add(sectorIndex);
+        return true;
     }
 
     public getOffset(): number {
@@ -179,10 +384,21 @@ export class Terrain implements TerrainSampler {
 
     public tryInteractAtPlayer(playerScreenX: number, player?: Player): WorldInteractionResult {
         const playerWorldX = this.offset + playerScreenX;
+
+        if (
+            this.signatureLandmark &&
+            !this.signatureLandmark.visited &&
+            Math.abs(this.signatureLandmark.worldX - playerWorldX) < 230
+        ) {
+            this.signatureLandmark.visited = true;
+            return 'SIGNATURE_LANDMARK';
+        }
+
         let npcMissingItem = false;
 
         if (player) {
             const npcHit = this.npcSystem.tryInteractAt(playerWorldX, player);
+            if (npcHit === 'COMPANION_INTERACT') return 'COMPANION_INTERACT';
             if (npcHit === 'NPC_HELPED') return 'NPC_HELPED';
             if (npcHit === 'NPC_NO_ITEM') npcMissingItem = true;
         }
@@ -197,6 +413,14 @@ export class Terrain implements TerrainSampler {
         );
         if (spotHit) return spotHit;
 
+        const benchHit = this.spawner.findBenchNear(
+            playerWorldX,
+            this.biome,
+            this.activeVpList,
+            this.targetDistanceKm
+        );
+        if (benchHit) return 'REST_BENCH';
+
         return npcMissingItem ? 'NPC_NO_ITEM' : null;
     }
 
@@ -204,9 +428,33 @@ export class Terrain implements TerrainSampler {
         playerScreenX: number,
         isNight: boolean,
         hasRainbow: boolean,
-        weather: WeatherType
-    ): { label: string; bonusTp: number } {
+        weather: WeatherType,
+        photoRangeMult = 1.0
+    ): { label: string; bonusTp: number; motifId?: string } {
         const playerWorldX = this.offset + playerScreenX;
+
+        if (this.signatureLandmark) {
+            const sigRange = Math.round(440 * Math.max(1.0, photoRangeMult));
+            if (Math.abs(this.signatureLandmark.worldX - playerWorldX) < sigRange) {
+                const def = this.signatureLandmark.def;
+                const firstShot = !this.signatureLandmark.photographed;
+                this.signatureLandmark.photographed = true;
+                return {
+                    label: `${def.icon} ${getSignatureLandmarkName(def).toUpperCase()}`,
+                    bonusTp: firstShot ? def.photoBonusTp : 15,
+                    motifId: def.id
+                };
+            }
+        }
+
+        const nearbyCompanion = this.npcSystem.findNearbyCompanion(playerWorldX, Math.round(330 * Math.max(1.0, photoRangeMult)));
+        if (nearbyCompanion && nearbyCompanion.companionName) {
+            return {
+                label: `${nearbyCompanion.companionIcon ?? '🤝'} ${tr('TRAIL-FAMILIE', 'TRAIL FAMILY')}: ${nearbyCompanion.companionName.toUpperCase()}`,
+                bonusTp: 25
+            };
+        }
+
         return this.spawner.inspectPhotoSubject(
             playerWorldX,
             this.biome,
@@ -214,7 +462,8 @@ export class Terrain implements TerrainSampler {
             this.targetDistanceKm,
             isNight,
             hasRainbow,
-            weather
+            weather,
+            photoRangeMult
         );
     }
 
@@ -252,6 +501,10 @@ export class Terrain implements TerrainSampler {
         const startWorldX = Math.floor(camX / propStep) * propStep;
         const endWorldX = startWorldX + width + propStep * 2;
 
+        // Collect clean architectural/scenic clearing zones around Signature Landmarks, VPs, bridges & monuments
+        // so houses and tall trees NEVER spawn awkwardly behind or across focal monuments!
+        const clearingZones = this.collectClearingZones(startWorldX, endWorldX, playerScreenX);
+
         // 2. Pre-baked high-fidelity midground scenery (trees, deadwood, weathered houses, cows, Holzpolter, Hochsitz)
         drawSceneryProps(
             ctx,
@@ -268,7 +521,8 @@ export class Terrain implements TerrainSampler {
             this.lighting,
             windStrength,
             this.level,
-            yGrid
+            yGrid,
+            clearingZones
         );
 
         // 3. Active footpath ribbon, worn cobbles, wild weeds & geological subsoil (world-locked 6px columns)
@@ -279,6 +533,28 @@ export class Terrain implements TerrainSampler {
 
         // 4. Sector highlights, water audio proximity & detailed wildlife
         this.drawSectorHighlights(ctx, width, height, camX, startWorldX, endWorldX, playerScreenX, dtScale, nightFactor, getPixelY, soundManager, player);
+
+        // 4b. Stage-exclusive Signature Sightseeing Landmark (e.g. Iron Tower on Tour #12!)
+        if (this.signatureLandmark) {
+            const sigSx = Math.round(this.signatureLandmark.worldX) - camX;
+            if (sigSx > -380 && sigSx < width + 380) {
+                const sigY = getPixelY(this.signatureLandmark.worldX);
+                const absDist = Math.abs(sigSx - playerScreenX);
+                drawSignatureLandmark(
+                    ctx,
+                    this.signatureLandmark.def,
+                    sigSx,
+                    sigY,
+                    absDist,
+                    this.signatureLandmark.visited,
+                    this.signatureLandmark.photographed,
+                    nightFactor,
+                    this.pendingCards,
+                    this.pendingFloatingTexts,
+                    this.lighting
+                );
+            }
+        }
 
         // 5. Start arch, 5-km Wanderweg fingerposts, aid stations & finish arena
         const entityP = 3;
@@ -330,7 +606,8 @@ export class Terrain implements TerrainSampler {
         ctx: CanvasRenderingContext2D,
         screenWidth: number,
         screenHeight = 800,
-        player?: Player
+        player?: Player,
+        suppressWorldCards = false
     ): void {
         drawForegroundPrompts(
             ctx,
@@ -339,8 +616,57 @@ export class Terrain implements TerrainSampler {
             this.pendingCards,
             this.pendingFloatingTexts,
             this,
-            player
+            player,
+            suppressWorldCards
         );
+    }
+
+    private collectClearingZones(
+        startWorldX: number,
+        endWorldX: number,
+        playerScreenX: number
+    ): SceneryClearingZone[] {
+        const zones: SceneryClearingZone[] = [];
+
+        // 1. Grand dedicated scenic plaza / glade around stage-exclusive Signature Landmark
+        if (this.signatureLandmark) {
+            zones.push({ worldX: this.signatureLandmark.worldX, halfWidth: 265 });
+        }
+
+        // 2. Clean open space around Start arch, Aid Stations (VPs), and Finish Arena
+        const minKm = Math.max(0, Math.floor((startWorldX - playerScreenX - 420) / 1000));
+        const maxKm = Math.ceil((endWorldX - playerScreenX + 420) / 1000);
+        for (let km = minKm; km <= maxKm; km++) {
+            if (this.targetDistanceKm !== undefined && km > this.targetDistanceKm) continue;
+            const isFinish = this.targetDistanceKm !== undefined && km === this.targetDistanceKm;
+            if (km === 0 || isFinish || this.activeVpList.includes(km)) {
+                zones.push({ worldX: playerScreenX + km * 1000, halfWidth: 165 });
+            }
+        }
+
+        // 3. Dedicated clearings around major world highlights (ruins, towers, lakes, waterfalls, bridges, benches)
+        const startSector = Math.floor((startWorldX - 600) / this.spawner.sectorSize);
+        const endSector = Math.ceil((endWorldX + 600) / this.spawner.sectorSize);
+        for (let s = startSector; s <= endSector; s++) {
+            const hl = this.spawner.getSectorHighlight(s, this.biome, this.activeVpList, this.targetDistanceKm);
+            if (!hl) continue;
+            let halfWidth = 0;
+            if (hl.type === 'CASTLE_RUIN') halfWidth = 200;
+            else if (hl.type === 'LOOKOUT_TOWER') halfWidth = 185;
+            else if (hl.type === 'MOUNTAIN_LAKE') halfWidth = 195;
+            else if (hl.type === 'WATERFALL_CLIFF') halfWidth = 165;
+            else if (hl.type === 'WIDE_RIVER') halfWidth = 155;
+            else if (hl.type === 'SUMMIT_VISTA') halfWidth = 145;
+            else if (hl.type === 'STREAM_BRIDGE') halfWidth = 120;
+            else if (hl.type === 'REST_BENCH') halfWidth = 115;
+            else if (hl.type === 'SPRING_FOUNTAIN') halfWidth = 105;
+            else if (hl.type === 'TRAIL_SHRINE' || hl.type === 'BERRY_PATCH') halfWidth = 85;
+            if (halfWidth > 0) {
+                zones.push({ worldX: hl.worldX, halfWidth });
+            }
+        }
+
+        return zones;
     }
 
     private drawSectorHighlights(
@@ -440,6 +766,11 @@ export class Terrain implements TerrainSampler {
                 case 'TRAIL_SHRINE':
                     drawTrailShrine(ctx, sx, y, entityP, absDist, collected, this.pendingCards);
                     break;
+                case 'REST_BENCH': {
+                    const sittingHere = Boolean(player?.isSittingOnBench && absDist < 90);
+                    drawRestBench(ctx, sx, y, absDist, sittingHere, this.pendingCards);
+                    break;
+                }
                 case 'OWL_TREE':
                     drawOwlTree(ctx, sx, y, entityP, signedDx, s, nightFactor, this.spawner.triggeredSpots, this.pendingFloatingTexts, this.spriteAtlas, soundManager, player);
                     break;

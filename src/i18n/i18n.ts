@@ -43,8 +43,8 @@ function syncDocumentMetadata(lang: Language) {
     if (typeof document === 'undefined') return;
     document.documentElement.lang = lang;
     document.title = lang === 'en'
-        ? 'WAYFARER’S PULSE — Pixel-Art Hiking Adventure'
-        : 'WAYFARER’S PULSE — Pixel-Art Weitwander-Abenteuer';
+        ? 'RUSH & REST — Pixel-Art Hiking Adventure'
+        : 'RUSH & REST — Pixel-Art Weitwander-Abenteuer';
 }
 
 syncDocumentMetadata(currentLang);

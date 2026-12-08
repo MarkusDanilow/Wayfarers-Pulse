@@ -34,14 +34,17 @@ export function captureTrailPostcard(
             dataUrl = thumbCanvas.toDataURL('image/png');
         }
 
+        const loadoutStats = player.getLoadoutStats();
         const subject = terrain.inspectPhotoSubject(
             player.x,
             isNight,
             atmosphere.isRainbowVisible(),
-            atmosphere.getWeather()
+            atmosphere.getWeather(),
+            loadoutStats.photoRangeMult
         );
+        const scaledTp = Math.round(subject.bonusTp * loadoutStats.photoTpMult);
         const distanceKm = Math.round((terrain.getOffset() / 1000) * 10) / 10;
-        const photo = player.recordPhoto(dataUrl, subject.label, subject.bonusTp, distanceKm);
+        const photo = player.recordPhoto(dataUrl, subject.label, scaledTp, distanceKm, subject.motifId);
         soundManager.playCameraShutter();
         return photo;
     } catch {

@@ -156,7 +156,7 @@ export function renderCharacterCreatorModal(
                 ">
                     <div class="trail-header" style="align-items: center;">
                         <div>
-                            <div class="trail-kicker" style="color: #a3d977;">🥾 WAYFARER’S PULSE</div>
+                            <div class="trail-kicker" style="color: #a3d977;">🏔️ RUSH &amp; REST</div>
                             <div class="trail-title" style="color: #ffd166; font-size: 26px;">
                                 ${isFirstTimeOnboarding ? tr('ERSTELLE DEINE WANDER-FIGUR', 'CREATE YOUR HIKER') : tr('CHARAKTER ANPASSEN', 'CUSTOMIZE HIKER')}
                             </div>

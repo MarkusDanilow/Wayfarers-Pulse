@@ -39,6 +39,7 @@ const MENU_PROGRESSIONS: readonly ChordBar[] = [
 export class MenuMusicSequencer {
     private menuMusicInterval?: number;
     private isPlaying = false;
+    private isChillMode = false;
     private musicStep = 0;
     private readonly audio: AudioContextManager;
 
@@ -46,13 +47,23 @@ export class MenuMusicSequencer {
         this.audio = audio;
     }
 
-    public start(): void {
-        if (this.isPlaying) return;
+    public getIsPlaying(): boolean {
+        return this.isPlaying;
+    }
+
+    public getIsChillMode(): boolean {
+        return this.isPlaying && this.isChillMode;
+    }
+
+    public start(chillMode = false): void {
+        if (this.isPlaying && this.isChillMode === chillMode) return;
+        if (this.isPlaying) this.stop();
         this.isPlaying = true;
+        this.isChillMode = chillMode;
         this.musicStep = 0;
 
         const playStep = () => {
-            if (!this.isPlaying || this.audio.getIsMuted() || this.audio.getIsMusicMuted()) return;
+            if (!this.isPlaying || this.audio.getIsMuted() || (!this.isChillMode && this.audio.getIsMusicMuted())) return;
             const nodes = this.audio.getNodes();
             if (!nodes || nodes.ctx.state !== 'running') return;
 
@@ -60,23 +71,24 @@ export class MenuMusicSequencer {
             const stepInBar = this.musicStep % 8;
             const currentBar = MENU_PROGRESSIONS[barIdx];
             const now = nodes.ctx.currentTime;
+            const volScale = this.isChillMode ? 0.84 : 1.0;
 
             if (stepInBar === 0) {
-                this.playWarmPadNote(currentBar.bass, now, 2.65, 0.062);
-                this.playWarmPadNote(currentBar.notes[1], now, 2.35, 0.028);
+                this.playWarmPadNote(currentBar.bass, now, this.isChillMode ? 3.4 : 2.65, 0.062 * volScale);
+                this.playWarmPadNote(currentBar.notes[1], now, this.isChillMode ? 3.0 : 2.35, 0.028 * volScale);
             }
 
             const noteIdx = currentBar.pattern[stepInBar];
             if (noteIdx >= 0) {
                 const noteFreq = currentBar.notes[noteIdx];
                 const pan = ((stepInBar % 4) - 1.5) * 0.24;
-                const accent = stepInBar === 0 ? 0.068 : (stepInBar % 2 === 0 ? 0.056 : 0.042);
+                const accent = (stepInBar === 0 ? 0.068 : (stepInBar % 2 === 0 ? 0.056 : 0.042)) * volScale;
                 this.playPluckedStringNote(noteFreq, now, pan, accent);
             }
 
             const melFreq = currentBar.melody[stepInBar];
             if (melFreq !== null) {
-                this.playWarmPadNote(melFreq, now + 0.02, 1.15, 0.018);
+                this.playWarmPadNote(melFreq, now + 0.02, this.isChillMode ? 1.5 : 1.15, 0.018 * volScale);
             }
 
             this.musicStep = (this.musicStep + 1) % (MENU_PROGRESSIONS.length * 8);
@@ -86,11 +98,12 @@ export class MenuMusicSequencer {
         if (nodes && nodes.ctx.state === 'running') {
             playStep();
         }
-        this.menuMusicInterval = window.setInterval(playStep, 355);
+        this.menuMusicInterval = window.setInterval(playStep, chillMode ? 465 : 355);
     }
 
     public stop(): void {
         this.isPlaying = false;
+        this.isChillMode = false;
         if (this.menuMusicInterval !== undefined) {
             clearInterval(this.menuMusicInterval);
             this.menuMusicInterval = undefined;

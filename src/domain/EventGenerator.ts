@@ -13,6 +13,7 @@ export interface StageRewardBreakdown {
     karmaTp: number;
     discoveryTp: number;
     photoTp: number;
+    flowZoneTp: number;
     totalEarnedTp: number;
     earnedStars: 0 | 1 | 2 | 3;
     savedMinutes: number;
@@ -184,7 +185,8 @@ export class EventGenerator {
         const karmaTp = stats.karmaTp || 0;
         const discoveryTp = stats.discoveryTp || 0;
         const photoTp = stats.photoTp || 0;
-        const totalEarnedTp = distanceTp + finishBonusTp + speedBonusTp + pbBonusTp + karmaTp + discoveryTp + photoTp;
+        const flowZoneTp = stats.flowZoneTp || 0;
+        const totalEarnedTp = distanceTp + finishBonusTp + speedBonusTp + pbBonusTp + karmaTp + discoveryTp + photoTp + flowZoneTp;
 
         return {
             distanceTp,
@@ -194,6 +196,7 @@ export class EventGenerator {
             karmaTp,
             discoveryTp,
             photoTp,
+            flowZoneTp,
             totalEarnedTp,
             earnedStars,
             savedMinutes,

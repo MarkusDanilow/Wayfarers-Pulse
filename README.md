@@ -1,16 +1,17 @@
 <div align="center">
 
-# 🥾 WAYFARER’S PULSE
+<img src="docs/rush-and-rest-logo.png" alt="Rush & Rest" width="760" />
 
-### Pixels, Pulse & Blister Plasters – The Tactical 2D Thru-Hiking Simulation / Das taktische 2D-Weitwander-Abenteuer
+# 🏔️ RUSH & REST
+
+### Zwischen Gipfel-Flow & Pausenbank – Das taktische 2D-Weitwander-Abenteuer / Between Trail Flow & Park Benches – The Tactical 2D Thru-Hiking Simulation
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![HTML5 Canvas](https://img.shields.io/badge/Render-HTML5_Canvas_2D-E34F26?style=for-the-badge&logo=html5&logoColor=white)](#)
 [![Web Audio API](https://img.shields.io/badge/Audio-100%25_Procedural_Synth-8cb369?style=for-the-badge)](#)
-[![Zero External Assets](https://img.shields.io/badge/Assets-Zero_External_Resources-ffd166?style=for-the-badge)](#)
 [![Languages](https://img.shields.io/badge/i18n-DE_%7C_EN-7cd1ff?style=for-the-badge)](#)
 
-_„Kilometer 38. Es schüttet aus Kübeln. Dein Puls hämmert bei 174 BPM an einer 18%-Rampe, die Handy-Abzweigung blinkt, die Cutoff-Uhr tickt – und am Wegesrand bittet dich eine erschöpfte mitwandernde Person um dein allerletztes Blasenpflaster…“_
+_„Kilometer 38. Dein Puls arbeitet am Anstieg, der Wind rauscht durch die Tannen — gleich oben wartet eine sonnige Holzbank zum Durchatmen, Musik anmachen und Kraft tanken, bevor es im Flow weiter Richtung Ziel geht…“_
 
 </div>
 
@@ -18,21 +19,26 @@ _„Kilometer 38. Es schüttet aus Kübeln. Dein Puls hämmert bei 174 BPM an ei
 
 ## 🌲 Über das Spiel / About the Game
 
-**WAYFARER’S PULSE** ist eine atmosphärische, taktische **2D-Weitwander-, Ausdauer- und Ressourcen-Simulation** im einheitlichen Pixel-Art-Stil – komplett spielbar auf **Deutsch (`DE`) und Englisch (`EN`)**.
+**RUSH & REST** ist eine atmosphärische, taktische **2D-Weitwander-, Ausdauer- und Entschleunigungs-Simulation** im 16-Bit-Pixel-Art-Stil – komplett spielbar auf **Deutsch (`DE`) und Englisch (`EN`)**.
 
-Über **100 handgekurvte Etappen** (von der 12-km-Einsteigertour bis zum 150-km-Gletschermarsch) sowie im **Freien Training** stellst du dich wechselnden Landschaften, unberechenbarem Wetter, deinem Laktatwert, orientierungslosen Abzweigungen und echten Kameradschafts-Dilemmata.
+Über **100 Etappen** (von der 12-km-Waldrunde bis zum 150-km-Gletschermarsch) sowie im **Freien Training** wechselst du bewusst zwischen **Tempo & Flow** (`Rush`) und **bewussten Pausen auf Holz-Rastbänken, am Verpflegungsposten oder bei Begegnungen mit deiner Trail-Familie** (`Rest`).
 
-> 💡 **100 % Self-Contained / Zero-Dependency Runtime:** Keine Laufzeit-Abhängigkeiten, keine externen PNGs, keine MP3s, keine externen Webfonts oder CDN-Requests! Terrain, Animationen, Wetter, Tierlaute, Menü-Musik und sogar die **eigene Pixel-Art-TrueType-Schriftart (`TrailPixel`)** werden vollständig im Client generiert.
+> 💡 **Zero-Dependency Runtime:** Keine Laufzeit-Abhängigkeiten, keine externen Webfonts oder CDN-Requests! Terrain, Animationen, Wetter, Tierlaute, Akustik-Chill-Musik und die **eigene Pixel-Art-TrueType-Schriftart (`TrailPixel`)** werden vollständig im Client generiert.
 
 ---
 
 ## 🔥 Features & Spielmechaniken
 
-### 💓 1. Echte Berg-Biomechanik, Puls-Steuerung & Tempo-Prämie
-- **Mausrad / Tastatur als Gangschaltung:** Reguliere deinen Krafteinsatz (`30 %` bis `200 %`) stufenlos per Mausrad oder `↑`/`↓` (`W`/`S`).
-- **Träge Herzfrequenz & Laktatschwelle:** Hoher Einsatz an steilen Anstiegen treibt den Puls über **168 BPM**. Der Bildschirmrand pulsiert im Takt zum Herzschlag, ein Tunnelblick entsteht und deine maximale Ausdauer-Obergrenze (`MAX %`) erodiert doppelt so schnell.
-- **Bergab-Glockenkurve:** Leichtes Gefälle (`-3 %` bis `-9 %`) regeneriert moderat Energie; steile Abstiege (`<= -10 %`, *BREMSEN! / BRAKE!*) belasten Beine und Füße erneut.
-- **Tempo- & Bestzeit-Prämie:** Schneller als das Zeitlimit ins Ziel zu kommen zahlt sich durch eine dynamische **Tempo-Prämie** sowie einen **Bestzeit-Bonus** aus (`Trail-Punkte / TP`).
+### 💓 1. „IM FLOW“-Rhythmus, Rastbänke & Multi-Genre-Musik (`[M]` / `[N]`)
+- **Mausrad / Tastatur als Gangschaltung:** Reguliere deinen Krafteinsatz (`30 %` bis `200 %`) stufenlos per Mausrad oder `↑`/`↓` (`W`/`S`) und halte deinen Zeiger in der dynamischen **Flow-Zone** — nach wenigen Sekunden rastest du in **`★ IM FLOW!`** ein (sparsamerer Verbrauch, kühlerer Puls & `+15 TP` je Flow-Kilometer).
+- **Holz-Rastbänke unterwegs (`[SPACE]`):** Setz dich live in der Spielwelt auf sonnige Wanderbänke, lass Puls & Kopf zur Ruhe kommen und tanke Ausdauer — garantiert frei von überlappenden Events oder Dialogen.
+- **6-Song-Kopfhörer-Playlist (`[M]` / `[N]`):** Von ruhiger Akustik (*Morgenlicht*) und swung Rhodes-*Lo-Fi* über fröhlichen Indie-Folk (*Sonnenpfad*) und *Synth-Pop* (*Gipfelglück*) bis zu verzerrtem *Felsgrat-Rock* und 148-BPM-Electro-Rock (*Gipfelsturm!*). Mit aufgesetzten Kopfhörern wird die Umgebung realistisch dumpf & leiser, während Abzweigungen per fühlbarer Handy-Vibration auffallen.
+- **Träge Herzfrequenz & Bergab-Glockenkurve:** Hoher Einsatz an steilen Anstiegen treibt den Puls über **168 BPM**; leichtes Gefälle regeneriert moderat Energie, steile Abstiege (`<= -10 %`, *BREMSEN!*) fordern Beine und Füße.
+- **Hütten-Packtisch & Wetterbericht:** Packe vor jeder Tour virtuell Wasser, Riegel, Pflaster, Jacke, Schuhe, Rucksack und Gadgets passend zum Wetter- und Geländebericht.
+
+### 🤝 2. Freunde & Trail-Familie + Foto-Bestimmungsbuch
+- **6 wiederkehrende Gefährten** (Hannes, Mira, Kaito, Freya, Mateo & Oma Gerda) begegnen dir immer wieder auf den 100 Etappen, gehen ein Stück Seite an Seite mit dir und vertiefen eure Freundschaft.
+- **Persistente Postkarten-Galerie & Bestimmungsbuch:** Alle `[F]`-Schnappschüsse (inkl. 10 exklusiver Tour-Sonderwahrzeichen) bleiben dauerhaft nach Etappen sortiert gespeichert.
 
 ### 🗺️ 2. Abwechslungsreiche Landschaften (`5` Themen)
 Jede Etappe besitzt ein eigenes Landschafts-Thema samt passendem Etappen-Namen:
@@ -71,7 +77,9 @@ Jede Etappe besitzt ein eigenes Landschafts-Thema samt passendem Etappen-Namen:
 | **`[4]`** | Blasenpflaster kleben (heilt Blase, `2,5 km` Reibungsschutz) |
 | **`[H]`** | Handy-GPX-Navi checken / zurück auf den Track finden |
 | **`[F]`** | Kamera auslösen (Pixel-Postkarte & Motiv-Bonus) |
-| **`[LEERTASTE / SPACE]`** | Interaktion (Quellen, Gipfel, Seen, Beeren, Stempel, Burgruine, Turm, Mitwandernde) & **Weiter / Bestätigen** in allen Popups |
+| **`[M]`** | Kopfhörer-Musik an-/ausschalten (dämpft Umgebungsgeräusche & aktiviert Abzweig-Vibration) |
+| **`[N]`** | Nächster Song in der 6-Track-Playlist (Ruhig → Lo-Fi → Fröhlich → Upbeat → Rock → Power) |
+| **`[LEERTASTE / SPACE]`** | Auf Rastbank hinsetzen/aufstehen, Highlights, Gefährten & **Weiter / Bestätigen** in Popups |
 | **`[I]`** / **`[?]`** | Situativer Wander-Coach & Trail-Tipps |
 | **`[ESC]`** | Pause-Menü & **Schließen / Abbrechen** in allen Popups |
 

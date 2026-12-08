@@ -1,4 +1,4 @@
-# WAYFARER’S PULSE — Module & Class Reference
+# RUSH & REST — Module & Class Reference
 
 Vollständige technische Referenz aller **60 TypeScript-Module** unter `src/`, gegliedert nach Architektur-Schicht.
 

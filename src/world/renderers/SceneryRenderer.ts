@@ -13,6 +13,29 @@ import {
 } from '../TerrainMath';
 import { getTrailGritFactor } from './TrailGritRenderer';
 
+export interface SceneryClearingZone {
+    worldX: number;
+    halfWidth: number;
+}
+
+/**
+ * Pure helper checking whether a midground prop at `wx` falls inside a landmark/monument/VP clearing
+ * so buildings and trees NEVER overlap awkwardly behind or in front of Signature Landmarks or benches.
+ */
+export function isInsideSceneryClearing(
+    wx: number,
+    clearingZones: readonly SceneryClearingZone[],
+    extraMargin = 0
+): boolean {
+    for (let i = 0; i < clearingZones.length; i++) {
+        const z = clearingZones[i];
+        if (Math.abs(wx - z.worldX) < z.halfWidth + extraMargin) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /**
  * Renders pre-baked high-fidelity 16-bit midground scenery with authentic thru-hiking contrast:
  * alternating between pristine glades / restored cottages / cafés and overgrown forests
@@ -34,7 +57,8 @@ export function drawSceneryProps(
     lighting?: LightingPostFx,
     windStrength = 0.3,
     levelSeed = 1,
-    groundYGrid = 3
+    groundYGrid = 3,
+    clearingZones: readonly SceneryClearingZone[] = []
 ): void {
     const P = pixelSize;
     const isLit = nightFactor > 0.14;
@@ -50,8 +74,9 @@ export function drawSceneryProps(
         const sx = wx - camX;
         const groundY = samplePixelHeightAt(wx, rawBaseHeight, biome, groundYGrid, route);
 
-        // 1. Multi-story City Townhouses (organic mix of warm cafés & gritty weathered/graffiti buildings!)
+        // 1. Multi-story City Townhouses (never spawned inside landmark/monument/VP/bridge clearings!)
         if (biome.theme === 'CITY' && gridIndex % 36 === 0 && roll < 0.78) {
+            if (isInsideSceneryClearing(wx, clearingZones, 120)) continue;
             const isGritty = grit > 0.48 || deterministicHash(gridIndex * 29.1 + levelSeed) > 0.64;
             const spr = atlas.getCityBuilding(gridIndex, isLit, isGritty);
             ctx.drawImage(spr.canvas, sx - spr.anchorX, groundY - spr.anchorY);
@@ -66,8 +91,9 @@ export function drawSceneryProps(
             continue;
         }
 
-        // 2. Half-timbered Village Houses (restored cozy cottages vs. peeling, boarded derelict farmhouses!)
+        // 2. Half-timbered Village Houses (never spawned behind/overlapping landmarks, ruins, or benches!)
         if (biome.theme === 'VILLAGE' && gridIndex % 36 === 0 && roll < 0.66) {
+            if (isInsideSceneryClearing(wx, clearingZones, 110)) continue;
             const isDecayed = grit > 0.50 || deterministicHash(gridIndex * 23.7 + levelSeed) > 0.66;
             const spr = atlas.getVillageHouse(gridIndex, isLit, isDecayed);
             ctx.drawImage(spr.canvas, sx - spr.anchorX, groundY - spr.anchorY);
@@ -95,7 +121,7 @@ export function drawSceneryProps(
         const routeTreeMod = -routeFactor * 0.38;
         const effectiveTreeChance = Math.max(0.08, Math.min(0.92, biome.treeDensity * 0.85 + zoneWave * 0.16 + routeTreeMod));
 
-        if (gridIndex % 12 === 0 && roll < effectiveTreeChance) {
+        if (gridIndex % 12 === 0 && roll < effectiveTreeChance && !isInsideSceneryClearing(wx, clearingZones, 22)) {
             const deadRoll = deterministicHash(gridIndex * 41.3 + levelSeed);
             if (biome.theme !== 'CITY' && grit > 0.54 && deadRoll > 0.72) {
                 // Storm-snapped stump, mossy fallen log, or bleached deadwood snag!
@@ -134,7 +160,8 @@ export function drawSceneryProps(
             ctx.drawImage(thicket.canvas, sx - thicket.anchorX, groundY - thicket.anchorY);
         }
 
-        // 6. Authentic European Thru-Hiking Storytelling Props (Holzpolter, Hochsitz, Bildstock, Benches, Toadstools)
+        // 6. Authentic European Thru-Hiking Storytelling Props (skipped inside landmark clearings; no fake non-interactive benches!)
+        if (isInsideSceneryClearing(wx, clearingZones, 42)) continue;
         const storySlot = gridIndex % 96;
         if (storySlot === 18 && (biome.theme === 'FOREST' || biome.theme === 'MEADOW') && roll > 0.48) {
             const pile = atlas.getTimberLogPile();
@@ -148,8 +175,6 @@ export function drawSceneryProps(
             if (isLit && lighting) {
                 lighting.queueLight(sx, groundY - 64, 34, '255, 210, 112', nightFactor * 0.42);
             }
-        } else if (storySlot === 30 && biome.theme !== 'ALPINE' && roll > 0.56) {
-            drawTrailsideBench(ctx, sx, groundY);
         } else if (storySlot === 78 && (biome.theme === 'FOREST' || biome.theme === 'MEADOW') && roll > 0.72) {
             drawFairyMushroomCluster(ctx, sx, groundY, nowMs);
         }
@@ -337,21 +362,6 @@ function drawGrazingAlpineCow(
     ctx.fillRect(hx + 2 * U, hy - 2 * U, U, U);
     ctx.fillStyle = '#ffd166';
     ctx.fillRect(hx - U, hy + 4 * U, 2 * U, 2 * U);
-}
-
-function drawTrailsideBench(ctx: CanvasRenderingContext2D, sx: number, y: number): void {
-    const U = 3;
-    ctx.fillStyle = 'rgba(7, 13, 10, 0.32)';
-    ctx.fillRect(sx - 10 * U, y - U, 20 * U, 2 * U);
-    ctx.fillStyle = '#261811';
-    ctx.fillRect(sx - 8 * U, y - 6 * U, 2 * U, 6 * U);
-    ctx.fillRect(sx + 6 * U, y - 6 * U, 2 * U, 6 * U);
-    ctx.fillStyle = '#6e492e';
-    ctx.fillRect(sx - 9 * U, y - 10 * U, 18 * U, 2 * U);
-    ctx.fillStyle = '#8c5e3c';
-    ctx.fillRect(sx - 10 * U, y - 6 * U, 20 * U, 2 * U);
-    ctx.fillStyle = '#a8754e';
-    ctx.fillRect(sx - 10 * U, y - 6 * U, 20 * U, 2);
 }
 
 function drawFairyMushroomCluster(ctx: CanvasRenderingContext2D, sx: number, y: number, nowMs: number): void {

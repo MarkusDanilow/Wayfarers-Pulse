@@ -109,6 +109,8 @@ export function renderStageSummaryModal(
                     <span>⏱️ ${formatDurationHms(stats.elapsedSeconds)} (~${avgPace} km/h)</span>
                     <span>⛰️ +${stats.elevationHm} ${tr('HM', 'M')}</span>
                     <span>💓 Max ${stats.maxHeartRate} BPM</span>
+                    ${(stats.flowZoneMeters ?? 0) >= 100 ? `<span style="color: #ffd166;">✨ ${((stats.flowZoneMeters ?? 0) / 1000).toFixed(1)} km ${tr('im Flow', 'in Zone')}</span>` : ''}
+                    ${(stats.companionEncountersCount ?? 0) > 0 ? `<span style="color: #ff9f43;">🤝 ${stats.companionEncountersCount}× ${tr('Familie', 'Family')}</span>` : ''}
                     <span>🦌 ${stats.wildlifeCount} ${tr('Tiere', 'Wildlife')}</span>
                     <span>📱 ${stats.navSuccessCount} ${tr('Navi', 'Navi')}${stats.offTrackCount > 0 ? tr(` (${stats.offTrackCount}× verlaufen)`, ` (${stats.offTrackCount}× lost)`) : ''}</span>
                 </div>
@@ -145,6 +147,11 @@ export function renderStageSummaryModal(
                     <div style="display: flex; justify-content: space-between;">
                         <span>🏔️ ${tr(`Entdeckungen (${stats.discoveryCount}× Spots/Navi):`, `Discoveries (${stats.discoveryCount}× Spots/Navi):`)}</span>
                         <span style="color: #a3d977;">+${rewards.discoveryTp} TP</span>
+                    </div>` : ''}
+                    ${rewards.flowZoneTp > 0 ? `
+                    <div style="display: flex; justify-content: space-between;">
+                        <span>✨ ${tr(`IM FLOW-Bonus (Max-Serie ${((stats.flowZoneMaxStreakMeters ?? 0) / 1000).toFixed(1)} KM):`, `IN THE ZONE Bonus (Best ${((stats.flowZoneMaxStreakMeters ?? 0) / 1000).toFixed(1)} KM):`)}</span>
+                        <span style="color: #ffd166;">+${rewards.flowZoneTp} TP</span>
                     </div>` : ''}
                     ${rewards.photoTp > 0 ? `
                     <div style="display: flex; justify-content: space-between;">

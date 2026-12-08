@@ -10,6 +10,8 @@ export interface GameInputCallbacks {
     onUsePlaster: () => void;
     onPhoneNav: () => void;
     onTakePhoto: () => void;
+    onToggleTrailMusic?: () => void;
+    onNextTrailTrack?: () => void;
     onShowHelp: () => void;
     onInteract: () => void;
 }
@@ -69,6 +71,12 @@ export class InputController {
             } else if (e.key === 'f' || e.key === 'F') {
                 e.preventDefault();
                 callbacks.onTakePhoto();
+            } else if (e.key === 'm' || e.key === 'M') {
+                e.preventDefault();
+                callbacks.onToggleTrailMusic?.();
+            } else if (e.key === 'n' || e.key === 'N') {
+                e.preventDefault();
+                callbacks.onNextTrailTrack?.();
             } else if (e.key === 'i' || e.key === 'I' || e.key === '?') {
                 e.preventDefault();
                 callbacks.onShowHelp();

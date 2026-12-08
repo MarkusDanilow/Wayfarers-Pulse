@@ -1,8 +1,12 @@
 import { tr } from '../../i18n/i18n';
-import { bindModalKeys, renderModalKeyFooter } from './modalKeyboard';
+import { bindModalKeys } from './modalKeyboard';
 
 export type TrailForkChoice = 'RIDGE' | 'VALLEY';
 
+/**
+ * Diegetic Alpine Wooden Signpost (Wegweiser) right at the trail fork:
+ * two pointed wooden directional blades nailed to a weathered timber post — zero rectangular dialog clutter!
+ */
 export function renderTrailForkModal(
     container: HTMLElement,
     km: number,
@@ -18,42 +22,53 @@ export function renderTrailForkModal(
 
     container.innerHTML = `
         <div class="menu-backdrop">
-            <div class="pixel-panel trail-dialog" style="border-color: #8cb369; max-width: 660px; width: 94%;">
-                <div class="trail-header">
-                    <div>
-                        <div class="trail-kicker">🔀 ${tr('ROUTENWAHL AM WEGWEISER', 'TRAILHEAD DECISION')}</div>
-                        <div class="trail-title">${tr(`WEGGABELUNG (${km} KM)`, `TRAIL FORK (${km} KM)`)}</div>
-                        <div class="trail-subtitle">${tr('Wähle deine Strecke für die nächsten 2,5 KM:', 'Pick your route for the next 2.5 KM:')}</div>
-                    </div>
-                </div>
+            <div class="signpost-scene">
+                <div class="signpost-cap">🧭 ${tr(`WEGWEISER · KM ${km}`, `TRAIL SIGNPOST · KM ${km}`)}</div>
 
-                <div style="display: flex; flex-direction: column; gap: 12px;">
-                    <button id="btn-fork-ridge" class="pixel-btn trail-choice-card" style="background: #211912; border-color: #ffd166;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; color: #ffd166;">
-                            <span><kbd class="trail-keycap-dark">1</kbd> ⛰️ ${tr('FELSGRAT-ABKÜRZUNG', 'ROCKY RIDGE SHORTCUT')}</span>
-                            <span style="font-size: 14px; color: #ff8a80;">${tr('STEIL & KÜRZER', 'STEEP & SHORTER')}</span>
+                <div class="signpost-body">
+                    <div class="signpost-pole"></div>
+
+                    <button id="btn-fork-ridge" class="signpost-blade signpost-blade--ridge">
+                        <span class="signpost-nail"></span>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                            <span style="font-size: 22px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px;">
+                                <kbd class="trail-keycap-dark">1</kbd> ⛰️ ${tr('FELSGRAT-ABKÜRZUNG', 'ROCKY RIDGE SHORTCUT')}
+                            </span>
+                            <span style="display: inline-flex; gap: 2px; border: 2px solid #24180c;">
+                                <span style="width: 10px; height: 14px; background: #cc2929;"></span>
+                                <span style="width: 10px; height: 14px; background: #ffffff;"></span>
+                                <span style="width: 10px; height: 14px; background: #cc2929;"></span>
+                            </span>
                         </div>
-                        <div style="font-size: 16px; font-weight: 600; color: #f4f7f4;">
-                            ${tr('Spart 0,8 KM Weg (näher am Ziel)  ·  +120 HM  ·  Hoher Krafteinsatz', 'Saves 0.8 KM distance (closer to finish)  ·  +120 M climb  ·  Steep effort')}
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; font-weight: 700;">
+                            <span style="background: #1f4d28; color: #f6efe0; padding: 3px 9px; border-radius: 3px;">✂️ ${tr('0,8 KM KÜRZER', '0.8 KM SHORTER')}</span>
+                            <span style="background: #992620; color: #ffffff; padding: 3px 9px; border-radius: 3px;">⛰️ +120 HM · ${tr('STEIL', 'STEEP')}</span>
                         </div>
                     </button>
 
-                    <button id="btn-fork-valley" class="pixel-btn trail-choice-card trail-choice-card--recommended" style="border-color: #a3d977;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; color: #a3d977;">
-                            <span><kbd class="trail-keycap-dark">2</kbd> 🌲 ${tr('FLACHER UFERWEG', 'FLAT RIVERSIDE PATH')} <kbd class="trail-keycap">SPACE</kbd></span>
-                            <span style="font-size: 14px; color: #a3d977;">${tr('SICHER & ERHOLSAM', 'SAFE & EASY')}</span>
+                    <button id="btn-fork-valley" class="signpost-blade signpost-blade--valley">
+                        <span class="signpost-nail"></span>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                            <span style="font-size: 22px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px;">
+                                <kbd class="trail-keycap-dark">2</kbd> 🌲 ${tr('FLACHER UFERWEG', 'FLAT RIVERSIDE PATH')}
+                            </span>
+                            <kbd class="trail-keycap">SPACE</kbd>
                         </div>
-                        <div style="font-size: 16px; font-weight: 600; color: #f4f7f4;">
-                            ${tr('Volle Distanz  ·  +10% Kraft & +1 Wasser sofort  ·  2,5 KM flach', 'Full distance  ·  +10% Stamina & +1 Water now  ·  2.5 KM flat')}
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; font-weight: 700;">
+                            <span style="background: rgba(246, 239, 224, 0.92); color: #193821; padding: 3px 9px; border-radius: 3px;">⚡ +10% ${tr('Kraft', 'Stamina')}</span>
+                            <span style="background: rgba(215, 240, 255, 0.92); color: #14364a; padding: 3px 9px; border-radius: 3px;">💧 +1 ${tr('Wasser', 'Water')}</span>
+                            <span style="background: rgba(0, 0, 0, 0.34); color: #d8f2d0; padding: 3px 9px; border-radius: 3px;">🌿 ${tr('2,5 KM flach', '2.5 KM flat')}</span>
                         </div>
                     </button>
                 </div>
 
-                ${renderModalKeyFooter(
-                    tr('Uferweg weiter', 'Take Valley Path'),
-                    tr('Schließen (Uferweg)', 'Close (Valley)'),
-                    '<kbd class="trail-keycap-dark">1</kbd> / <kbd class="trail-keycap-dark">2</kbd>'
-                )}
+                <div style="margin-top: 8px; background: rgba(12, 18, 14, 0.88); border: 2px solid #5c4329; border-radius: 4px; padding: 7px 16px; font-size: 13px; font-weight: 700; color: #d6c3a5; display: flex; align-items: center; gap: 10px;">
+                    <span><kbd class="trail-keycap">SPACE</kbd> ${tr('Uferweg', 'Valley Path')}</span>
+                    <span style="opacity: 0.35;">·</span>
+                    <span><kbd class="trail-keycap-dark">1</kbd> / <kbd class="trail-keycap-dark">2</kbd></span>
+                    <span style="opacity: 0.35;">·</span>
+                    <span><kbd class="trail-keycap">ESC</kbd> ${tr('Uferweg', 'Valley Path')}</span>
+                </div>
             </div>
         </div>
     `;

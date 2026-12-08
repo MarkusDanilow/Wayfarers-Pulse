@@ -1,6 +1,18 @@
 import { BALANCE_CONFIG } from '../config/balanceConfig';
 import { GAME_CONFIG } from '../config/gameConfig';
 import { DEFAULT_APPEARANCE } from '../domain/appearance';
+import {
+    FLOW_ZONE_CONSTANTS,
+    evaluateFlowZone,
+    type EffortBand,
+    type FlowGuidance
+} from '../domain/flowZone';
+import {
+    DEFAULT_LOADOUT,
+    computeLoadoutStats,
+    type ComputedLoadoutStats,
+    type PackLoadout
+} from '../domain/gearCatalog';
 import { DEFAULT_UPGRADES, computeUpgradeMetrics } from '../domain/upgrades';
 import type {
     CapturedPhoto,
@@ -50,13 +62,16 @@ export class Player {
     public offTrackMeters = 0;
     public navSuccessCount = 0;
     public offTrackCount = 0;
-    public readonly maxPhotosPerStage = GAME_CONFIG.player.maxPhotosPerStage;
+    public maxPhotosPerStage = GAME_CONFIG.player.maxPhotosPerStage;
     public capturedPhotos: CapturedPhoto[] = [];
     public photoBonusTp = 0;
     public photoFlashTimer = 0;
 
     public appearance: PlayerAppearance;
     public upgrades: PlayerUpgrades;
+    public loadout: PackLoadout = { ...DEFAULT_LOADOUT, gadgets: [...DEFAULT_LOADOUT.gadgets] };
+    private loadoutStats: ComputedLoadoutStats = computeLoadoutStats(DEFAULT_LOADOUT);
+    public hasPackedRainJacket = true;
 
     public waterCharges = 2;
     public maxWaterCharges = 3;
@@ -68,6 +83,21 @@ export class Player {
 
     public flowMetersRemaining = 0;
     public flowMetersTotal = 1200;
+
+    // Live cadence rhythm ("IM FLOW" / "IN THE ZONE") state
+    public zoneCharge = 0;
+    public isInFlowZone = false;
+    public zoneGuidance: FlowGuidance = 'PERFECT';
+    public zoneEffortBand: EffortBand = { min: 0.68, max: 1.0 };
+    public zoneGraceSeconds = 0;
+    public zoneStreakMeters = 0;
+    public zoneTotalMeters = 0;
+    public zoneMaxStreakMeters = 0;
+    public zoneBonusTp = 0;
+    public companionEncountersCount = 0;
+    public isSittingOnBench = false;
+    public isListeningToMusic = false;
+    private nextZoneMilestoneMeters: number = FLOW_ZONE_CONSTANTS.milestoneMeters;
 
     public hasBlister = false;
     public blisterRisk = 0;
@@ -119,6 +149,30 @@ export class Player {
         this.applyUpgradeInventoryBonuses();
     }
 
+    /**
+     * Applies the player's virtually packed backpack loadout (gear, gadgets, packed supplies,
+     * and weight-class physics) for the active hike!
+     */
+    public applyPackLoadout(loadout: PackLoadout): void {
+        this.loadout = { ...loadout, gadgets: [...loadout.gadgets] };
+        this.loadoutStats = computeLoadoutStats(this.loadout, this.upgrades.packLevel);
+
+        this.waterCharges = loadout.waterCount;
+        this.maxWaterCharges = Math.max(3, loadout.waterCount);
+        this.snackCharges = loadout.snackCount;
+        this.maxSnackCharges = Math.max(3, loadout.snackCount);
+        this.plasterCharges = loadout.plasterCount;
+        this.maxPlasterCharges = Math.max(2, loadout.plasterCount);
+        this.hasPackedRainJacket = loadout.packRainJacket;
+        this.isWearingRainJacket = false;
+        this.maxPhotosPerStage = GAME_CONFIG.player.maxPhotosPerStage + this.loadoutStats.bonusPhotoSlots;
+        this.phoneBattery = this.loadoutStats.startingBatteryPct;
+    }
+
+    public getLoadoutStats(): ComputedLoadoutStats {
+        return this.loadoutStats;
+    }
+
     public getTrainedRangeKm(): number {
         const phys = BALANCE_CONFIG.physiology;
         const metrics = computeUpgradeMetrics(this.upgrades);
@@ -128,8 +182,8 @@ export class Player {
 
     public getPaceKmH(): number {
         const phys = BALANCE_CONFIG.physiology;
-        const metrics = computeUpgradeMetrics(this.upgrades);
-        return Math.max(phys.minPaceKmH, this.currentSpeed * phys.paceScaleKmH * metrics.shoeSpeedMult);
+        // currentSpeed already incorporates shoeSpeedMult & loadoutStats.speedMult — never double-multiply!
+        return Math.max(phys.minPaceKmH, this.currentSpeed * phys.paceScaleKmH);
     }
 
     public addStamina(amount: number): void {
@@ -193,26 +247,34 @@ export class Player {
     }
 
     public snapBackOnTrack(): boolean {
-        if (this.phoneBattery < 4) return false;
-        this.phoneBattery = Math.max(0, this.phoneBattery - 4);
+        const cost = 4 * this.loadoutStats.batteryDrainMult;
+        if (this.phoneBattery < cost) return false;
+        this.phoneBattery = Math.max(0, this.phoneBattery - cost);
         this.offTrackMeters = 0;
         this.navSuccessCount++;
         this.notifySimple(tr('📱 WIEDER AUF KURS!', '📱 BACK ON TRACK!'), '#a3d977', 2.4);
         return true;
     }
 
-    public recordPhoto(dataUrl: string, label: string, bonusTp: number, distanceKm = 0): CapturedPhoto {
+    public recordPhoto(
+        dataUrl: string,
+        label: string,
+        bonusTp: number,
+        distanceKm = 0,
+        motifId?: string
+    ): CapturedPhoto {
         const photo: CapturedPhoto = {
             dataUrl,
             label,
             bonusTp,
+            motifId,
             distanceKm,
             capturedAt: Date.now()
         };
         this.capturedPhotos.push(photo);
         this.photoBonusTp += bonusTp;
         this.photoFlashTimer = 0.28;
-        this.phoneBattery = Math.max(0, this.phoneBattery - 2);
+        this.phoneBattery = Math.max(0, this.phoneBattery - 2 * this.loadoutStats.batteryDrainMult);
         this.notifySimple(`📸 ${label} · +${bonusTp} TP`, '#7cd1ff', 2.5);
         return photo;
     }
@@ -269,6 +331,7 @@ export class Player {
         this.addStamina(instantStaminaBonus);
         this.flowMetersTotal = Math.max(this.flowMetersRemaining, meters);
         this.flowMetersRemaining = Math.min(2000, this.flowMetersRemaining + meters);
+        this.zoneCharge = Math.min(100, this.zoneCharge + 24);
         this.mentalSlumpMeters = 0;
         this.heartRate = Math.max(75, this.heartRate - 14);
 
@@ -281,6 +344,11 @@ export class Player {
         this.addStamina(11);
         this.heartRate = Math.max(70, this.heartRate - 8);
         if (this.thermalBalance > 0) this.thermalBalance = Math.max(0, this.thermalBalance - 35);
+        if (this.loadoutStats.hasThermos && this.thermalBalance < 0) {
+            this.thermalBalance = Math.min(0, this.thermalBalance + 38);
+            this.spawnActionFeedback('DRINK', tr('☕ THERMOS-TEE (+11%)!', '☕ HOT THERMOS (+11%)!'), '#ffd166', ['#ffd166', '#a6e1ff', '#ffffff']);
+            return true;
+        }
         this.spawnActionFeedback('DRINK', tr('+11% WASSER!', '+11% WATER!'), '#7cd1ff', ['#4da6ff', '#a6e1ff', '#ffffff']);
         return true;
     }
@@ -306,6 +374,10 @@ export class Player {
     }
 
     public toggleRainJacket(): boolean {
+        if (!this.hasPackedRainJacket) {
+            this.addNotification(tr('🧥 KEINE JACKE EINGEPACKT!', '🧥 NO JACKET PACKED!'), '#ff8a80', 2.0);
+            return false;
+        }
         this.isWearingRainJacket = !this.isWearingRainJacket;
         this.addNotification(
             this.isWearingRainJacket ? tr('REGENJACKE AN!', 'RAIN JACKET ON!') : tr('REGENJACKE AUS!', 'RAIN JACKET OFF!'),
@@ -333,13 +405,51 @@ export class Player {
         return true;
     }
 
+    /**
+     * Peaceful live resting state on a wooden trail bench ("Rush & Rest"):
+     * drops heart rate, clears mental slump, calms temperature, and gently restores stamina
+     * while time ticks forward at a cozy rest pace.
+     */
+    public restOnBench(dtSeconds: number, weather: WeatherType = 'CLEAR'): void {
+        const dtScale = dtSeconds * 60;
+        this.currentSpeed = 0;
+        this.isSittingOnBench = true;
+        this.updateTimersAndParticles(dtSeconds, dtScale, weather);
+
+        // Relax heart rate back to calm resting pulse (~64 BPM)
+        const restTargetBpm = 64;
+        this.heartRate += (restTargetBpm - this.heartRate) * Math.min(1, dtSeconds * 0.85);
+        this.heartPhase += (this.heartRate / 60) * Math.PI * 2 * dtSeconds;
+
+        // Clear mental slump & calm thermal balance (unless soaked in storm without jacket)
+        if (this.mentalSlumpMeters > 0) {
+            this.mentalSlumpMeters = Math.max(0, this.mentalSlumpMeters - dtSeconds * 260);
+        }
+        const isWet = weather === 'RAIN' || weather === 'STORM';
+        if (!(isWet && !this.isWearingRainJacket)) {
+            if (this.thermalBalance < 0) this.thermalBalance = Math.min(0, this.thermalBalance + 10 * dtSeconds);
+            if (this.thermalBalance > 0) this.thermalBalance = Math.max(0, this.thermalBalance - 12 * dtSeconds);
+            this.isChilled = this.thermalBalance <= -45;
+            this.isOverheated = this.thermalBalance >= 45;
+        }
+
+        // Gentle stamina recovery (+2.4%/real sec) & slight Flow calm recharge
+        this.addStamina(2.4 * dtSeconds);
+        this.zoneCharge = Math.min(100, this.zoneCharge + 4.0 * dtSeconds);
+
+        // Cozy in-game clock progression (~1.25 in-game minutes per real second of bench chill)
+        this.elapsedSeconds += dtSeconds * 75;
+        this.vpBreakSeconds += dtSeconds * 75;
+    }
+
     public update(
         terrain: TerrainSampler,
         canvasHeight: number,
         dtScale = 1.0,
         weather: WeatherType = 'CLEAR',
         onNegativeEvent?: () => void,
-        onHeartbeat?: (intensity: number) => void
+        onHeartbeat?: (intensity: number) => void,
+        onEnterFlowZone?: () => void
     ): void {
         const dtSeconds = dtScale / 60;
         const worldX = this.x + terrain.getOffset();
@@ -356,6 +466,7 @@ export class Player {
         this.updateHeartRate(dtSeconds, hasFlow, metrics.cardioBpmDiscount, onHeartbeat);
 
         const distanceStepMeters = this.updateSpeedAndClock(dtScale, hasFlow, metrics.shoeSpeedMult);
+        this.updateFlowZone(dtSeconds, distanceStepMeters, onEnterFlowZone);
         this.updateElevationAndWear(terrain, worldX, canvasHeight, distanceStepMeters);
         this.updateStatusTimers(distanceStepMeters);
         this.updateBlisterAndSlump(
@@ -372,6 +483,80 @@ export class Player {
         this.stepPhase += this.currentSpeed * 0.14 * dtScale;
         if (this.offTrackMeters > 0) {
             this.offTrackMeters = Math.max(0, this.offTrackMeters - distanceStepMeters * 0.85);
+        }
+    }
+
+    private updateFlowZone(
+        dtSeconds: number,
+        distanceStepMeters: number,
+        onEnterFlowZone?: () => void
+    ): void {
+        const evalRes = evaluateFlowZone({
+            slope: this.currentSlope,
+            effort: this.targetEffort,
+            heartRate: this.heartRate,
+            hasBlister: this.hasBlister,
+            isChilled: this.isChilled,
+            isOverheated: this.isOverheated,
+            offTrackMeters: this.offTrackMeters
+        });
+
+        this.zoneEffortBand = evalRes.band;
+        this.zoneGuidance = evalRes.guidance;
+
+        if (evalRes.inSweetSpot) {
+            this.zoneGraceSeconds = FLOW_ZONE_CONSTANTS.graceSeconds;
+            this.zoneCharge = Math.min(100, this.zoneCharge + FLOW_ZONE_CONSTANTS.chargePerSec * dtSeconds);
+            if (!this.isInFlowZone && this.zoneCharge >= 100) {
+                this.isInFlowZone = true;
+                this.zoneStreakMeters = 0;
+                this.nextZoneMilestoneMeters = FLOW_ZONE_CONSTANTS.milestoneMeters;
+                this.spawnActionFeedback(
+                    'BOOST',
+                    tr('✨ IM FLOW! (-14% KRAFT · +5% TEMPO)', '✨ IN THE ZONE! (-14% DRAIN · +5% PACE)'),
+                    '#ffd166',
+                    ['#ffd166', '#a3d977', '#7cd1ff']
+                );
+                onEnterFlowZone?.();
+            }
+        } else {
+            if (evalRes.guidance === 'CRISIS') {
+                this.zoneGraceSeconds = 0;
+                this.zoneCharge = Math.max(0, this.zoneCharge - FLOW_ZONE_CONSTANTS.decayPerSec * 1.8 * dtSeconds);
+            } else if (this.zoneGraceSeconds > 0) {
+                this.zoneGraceSeconds = Math.max(0, this.zoneGraceSeconds - dtSeconds);
+            } else {
+                this.zoneCharge = Math.max(0, this.zoneCharge - FLOW_ZONE_CONSTANTS.decayPerSec * dtSeconds);
+            }
+
+            if (this.isInFlowZone && this.zoneCharge < FLOW_ZONE_CONSTANTS.exitThreshold) {
+                this.isInFlowZone = false;
+                this.zoneStreakMeters = 0;
+                this.nextZoneMilestoneMeters = FLOW_ZONE_CONSTANTS.milestoneMeters;
+            }
+        }
+
+        if (this.isInFlowZone) {
+            this.zoneStreakMeters += distanceStepMeters;
+            this.zoneTotalMeters += distanceStepMeters;
+            if (this.zoneStreakMeters > this.zoneMaxStreakMeters) {
+                this.zoneMaxStreakMeters = this.zoneStreakMeters;
+            }
+            if (this.zoneStreakMeters >= this.nextZoneMilestoneMeters) {
+                const kmCount = Math.round(this.nextZoneMilestoneMeters / 1000);
+                this.nextZoneMilestoneMeters += FLOW_ZONE_CONSTANTS.milestoneMeters;
+                this.zoneBonusTp += FLOW_ZONE_CONSTANTS.milestoneTp;
+                this.addStamina(3);
+                this.notifySimple(
+                    tr(
+                        `✨ ${kmCount} KM IM FLOW! +${FLOW_ZONE_CONSTANTS.milestoneTp} TP`,
+                        `✨ ${kmCount} KM IN THE ZONE! +${FLOW_ZONE_CONSTANTS.milestoneTp} TP`
+                    ),
+                    '#ffd166',
+                    2.6
+                );
+                onEnterFlowZone?.();
+            }
         }
     }
 
@@ -422,10 +607,10 @@ export class Player {
     ): void {
         const isWetWeather = weather === 'RAIN' || weather === 'STORM';
         if (isWetWeather && !this.isWearingRainJacket) {
-            const chillRate = (weather === 'STORM' ? 6.0 : 3.8) * weatherResist;
+            const chillRate = (weather === 'STORM' ? 6.0 : 3.8) * weatherResist * this.loadoutStats.rainProtectMult;
             this.thermalBalance = Math.max(-100, this.thermalBalance - chillRate * dtSeconds);
         } else if (weather === 'CLEAR' && this.isWearingRainJacket) {
-            const heatRate = 3.5 * (0.7 + this.targetEffort * 0.6) * weatherResist;
+            const heatRate = 3.5 * (0.7 + this.targetEffort * 0.6) * weatherResist * this.loadoutStats.heatBuildMult;
             this.thermalBalance = Math.min(100, this.thermalBalance + heatRate * dtSeconds);
         } else {
             if (this.thermalBalance < 0) this.thermalBalance = Math.min(0, this.thermalBalance + 6.5 * dtSeconds);
@@ -475,6 +660,7 @@ export class Player {
         if (this.hasBlister) targetBpm += 8;
         if (this.stamina < 30) targetBpm += (30 - this.stamina) * 0.45;
         if (hasFlow) targetBpm -= 12;
+        if (this.isInFlowZone) targetBpm -= FLOW_ZONE_CONSTANTS.heartRateDiscountBpm;
 
         targetBpm = Math.max(56, Math.min(196, targetBpm));
 
@@ -498,12 +684,13 @@ export class Player {
 
     private updateSpeedAndClock(dtScale: number, hasFlow: boolean, shoeSpeedMult: number): number {
         let conditionSpeedMult = hasFlow ? 1.12 : 1.0;
+        if (this.isInFlowZone) conditionSpeedMult *= FLOW_ZONE_CONSTANTS.paceBonusMult;
         if (this.hasBlister) conditionSpeedMult *= 0.84;
         if (this.mentalSlumpMeters > 0) conditionSpeedMult *= 0.89;
         if (this.isChilled) conditionSpeedMult *= 0.86;
         if (this.isOverheated) conditionSpeedMult *= 0.90;
 
-        const effortMultiplier = (0.58 + (this.targetEffort * 0.46)) * conditionSpeedMult * shoeSpeedMult;
+        const effortMultiplier = (0.58 + (this.targetEffort * 0.46)) * conditionSpeedMult * shoeSpeedMult * this.loadoutStats.speedMult;
         const slopePenalty = Math.max(-0.22, this.currentSlope * GAME_CONFIG.player.slopeInfluence);
         const newSpeed = (GAME_CONFIG.player.baseSpeed * effortMultiplier) - slopePenalty;
         this.currentSpeed = Math.max(0.32, newSpeed);
@@ -534,6 +721,7 @@ export class Player {
         if (this.heartRate > phys.redlineBpm) wearMultiplier += ((this.heartRate - phys.redlineBpm) / 15) * 1.5;
         if (this.hasBlister) wearMultiplier *= 1.35;
         if (this.isChilled || this.isOverheated) wearMultiplier *= 1.3;
+        if (this.isInFlowZone) wearMultiplier *= FLOW_ZONE_CONSTANTS.capWearMult;
 
         const capLoss = (distanceStepMeters / trainedMeters) * 52 * wearMultiplier;
         this.maxStaminaCap = Math.max(phys.minStaminaCap, this.maxStaminaCap - capLoss);
@@ -567,7 +755,8 @@ export class Player {
         const isWetWeather = weather === 'RAIN' || weather === 'STORM';
 
         if (!this.hasBlister && this.blisterImmunityMeters <= 0 && totalDistMetersWalked > 1200) {
-            let frictionPerMeter = 0.0075 * shoeFrictionMult;
+            let frictionPerMeter = 0.0075 * shoeFrictionMult * this.loadoutStats.blisterMult;
+            if (this.isInFlowZone) frictionPerMeter *= FLOW_ZONE_CONSTANTS.blisterRiskMult;
             if (isWetWeather && !this.isWearingRainJacket) frictionPerMeter *= 3.2;
             if (this.targetEffort >= 0.90) frictionPerMeter *= 1.85;
             if (this.currentSlope < -10) frictionPerMeter *= 1.9;
@@ -589,7 +778,7 @@ export class Player {
 
         if (totalDistMetersWalked >= this.nextSlumpCheckMeters) {
             this.nextSlumpCheckMeters = totalDistMetersWalked + 2800 + Math.random() * 1500;
-            if (this.mentalSlumpMeters <= 0 && this.flowMetersRemaining <= 0) {
+            if (this.mentalSlumpMeters <= 0 && this.flowMetersRemaining <= 0 && !this.isInFlowZone) {
                 const slumpChance = ((this.stamina < 65 ? 0.40 : 0.14) + (isWetWeather ? 0.22 : 0)) * weatherResist;
                 if (Math.random() < slumpChance) {
                     this.mentalSlumpMeters = 1000;
@@ -615,7 +804,7 @@ export class Player {
     ): void {
         const stageStepDiscount = Math.min(phys.maxStageDrainDiscount, (this.level - 1) * phys.stageDrainDiscountPerLevel);
         const levelEfficiency = Math.max(phys.minEfficiencyMult, 1.0 - stageStepDiscount - packDrainDiscount);
-        const flowSave = hasFlow ? 0.62 : 1.0;
+        const flowSave = (hasFlow ? 0.62 : 1.0) * (this.isInFlowZone ? FLOW_ZONE_CONSTANTS.staminaDrainMult : 1.0);
 
         let penaltyMult = 1.0;
         if (this.hasBlister) penaltyMult *= 1.32;
@@ -647,7 +836,7 @@ export class Player {
                 }
             } else {
                 const downhillDrainFactor = Math.min(1.0, (d - 10.0) / 5.0);
-                const steepDownhillDrain = flatDrain * downhillDrainFactor;
+                const steepDownhillDrain = flatDrain * downhillDrainFactor * this.loadoutStats.downhillDrainMult;
                 this.stamina = Math.max(0, this.stamina - (steepDownhillDrain * levelEfficiency * flowSave * penaltyMult * dtScale));
             }
         } else {
@@ -656,10 +845,10 @@ export class Player {
                 const flatRecovery = 0.007 * (0.55 - this.targetEffort) * dtScale;
                 this.addStamina(flatRecovery);
             } else {
-                let drain = flatDrain;
+                let drain = flatDrain * this.loadoutStats.uphillDrainMult;
                 if (this.currentSlope > 0) {
                     const clampedSlope = Math.min(24, this.currentSlope);
-                    const uphillDrain = (clampedSlope * 0.00175) * Math.pow(this.targetEffort, 2.35);
+                    const uphillDrain = (clampedSlope * 0.00175) * Math.pow(this.targetEffort, 2.35) * this.loadoutStats.uphillDrainMult;
                     drain += uphillDrain;
                 }
                 this.stamina = Math.max(0, this.stamina - (drain * levelEfficiency * flowSave * penaltyMult * dtScale));
@@ -676,6 +865,9 @@ export class Player {
                 appearance: this.appearance,
                 isWearingRainJacket: this.isWearingRainJacket,
                 flowMetersRemaining: this.flowMetersRemaining,
+                isInFlowZone: this.isInFlowZone,
+                isSittingOnBench: this.isSittingOnBench,
+                isListeningToMusic: this.isListeningToMusic,
                 hasBlister: this.hasBlister,
                 isChilled: this.isChilled,
                 isOverheated: this.isOverheated,
