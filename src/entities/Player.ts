@@ -3,9 +3,13 @@ import { GAME_CONFIG } from '../config/gameConfig';
 import { DEFAULT_APPEARANCE } from '../domain/appearance';
 import {
     FLOW_ZONE_CONSTANTS,
+    GAIT_EFFORT,
+    GAIT_ORDER,
     evaluateFlowZone,
+    getGaitForEffort,
     type EffortBand,
-    type FlowGuidance
+    type FlowGuidance,
+    type HikeGait
 } from '../domain/flowZone';
 import {
     DEFAULT_LOADOUT,
@@ -42,7 +46,8 @@ export class Player {
     public stamina = GAME_CONFIG.player.baseStamina;
     public maxStaminaCap = GAME_CONFIG.player.baseStamina;
     public currentSpeed = GAME_CONFIG.player.baseSpeed;
-    public targetEffort = 0.8;
+    public gait: HikeGait = 'TRAIL';
+    public targetEffort = GAIT_EFFORT.TRAIL;
     public currentSlope = 0;
     public elapsedSeconds = 0;
     public vpBreakSeconds = 0;
@@ -90,6 +95,11 @@ export class Player {
     public zoneGuidance: FlowGuidance = 'PERFECT';
     public zoneEffortBand: EffortBand = { min: 0.68, max: 1.0 };
     public zoneGraceSeconds = 0;
+    public flowFreezeSeconds = 0;
+    public glideSeconds = 0;
+    public strideHopTimer = 0;
+    public stumbleTimer = 0;
+    public cleanStrideStreak = 0;
     public zoneStreakMeters = 0;
     public zoneTotalMeters = 0;
     public zoneMaxStreakMeters = 0;
@@ -98,6 +108,8 @@ export class Player {
     public isSittingOnBench = false;
     public isListeningToMusic = false;
     private nextZoneMilestoneMeters: number = FLOW_ZONE_CONSTANTS.milestoneMeters;
+    private prevSlope = 0;
+    private crestCooldownSeconds = 4.0;
 
     public hasBlister = false;
     public blisterRisk = 0;
@@ -171,6 +183,110 @@ export class Player {
 
     public getLoadoutStats(): ComputedLoadoutStats {
         return this.loadoutStats;
+    }
+
+    /**
+     * Switches smoothly between the 3 tactile hiking gaits: REST (Locker) / TRAIL (Wandern) / RUSH (Gas).
+     */
+    public setGait(gait: HikeGait, silent = false): boolean {
+        if (this.gait === gait && Math.abs(this.targetEffort - GAIT_EFFORT[gait]) < 0.01) return false;
+        this.gait = gait;
+        this.targetEffort = GAIT_EFFORT[gait];
+        if (!silent) {
+            const label = gait === 'REST'
+                ? tr('🌿 LOCKER (REST)', '🌿 EASY (REST)')
+                : (gait === 'RUSH' ? tr('🔥 RUSH (GAS!)', '🔥 RUSH (PUSH!)') : tr('🥾 WANDERN (TRAIL)', '🥾 TRAIL PACE'));
+            const col = gait === 'REST' ? '#a3d977' : (gait === 'RUSH' ? '#ffd166' : '#d4f3ff');
+            this.notifySimple(label, col, 1.5);
+        }
+        return true;
+    }
+
+    public shiftGait(delta: -1 | 1): boolean {
+        const idx = GAIT_ORDER.indexOf(this.gait);
+        const nextIdx = Math.max(0, Math.min(GAIT_ORDER.length - 1, idx + delta));
+        if (nextIdx === idx) return false;
+        return this.setGait(GAIT_ORDER[nextIdx]);
+    }
+
+    /**
+     * Freezes Flow-Zone decay for `seconds` (default 5s) so helping hikers, putting on a jacket,
+     * snapping a photo, or checking the phone NEVER punishes your active Flow!
+     */
+    public freezeFlow(seconds = 5.0): void {
+        this.flowFreezeSeconds = Math.max(this.flowFreezeSeconds, seconds);
+    }
+
+    /**
+     * Tactile clean stride/hop over roots, puddles, or rocky steps on the trail ([SPACE]).
+     * Builds Flow rhythm, rewards clean footwork combos, and keeps boots blister-free.
+     */
+    public triggerCleanStride(kind: 'ROOTS' | 'PUDDLE' | 'BOULDERS'): { streakBonusTp: number } {
+        this.strideHopTimer = 0.42;
+        this.cleanStrideStreak++;
+        this.zoneCharge = Math.min(100, this.zoneCharge + 14);
+        this.zoneGraceSeconds = Math.max(this.zoneGraceSeconds, FLOW_ZONE_CONSTANTS.graceSeconds);
+        this.addStamina(this.isInFlowZone ? 2.2 : 1.2);
+
+        const cols = kind === 'PUDDLE'
+            ? ['#7cd1ff', '#ccf2ff', '#ffd166']
+            : (kind === 'BOULDERS' ? ['#ffd166', '#d8cfc0', '#ffffff'] : ['#a3d977', '#ffd166', '#c29963']);
+        for (let i = 0; i < 10; i++) {
+            this.actionParticles.push({
+                dx: (Math.random() - 0.5) * 20,
+                dy: -6 - Math.random() * 10,
+                vx: -1.4 - Math.random() * 1.6,
+                vy: -1.2 - Math.random() * 1.8,
+                color: cols[i % cols.length],
+                life: 0.85
+            });
+        }
+
+        let streakBonusTp = 0;
+        if (this.cleanStrideStreak > 0 && this.cleanStrideStreak % 3 === 0) {
+            streakBonusTp = 5;
+            this.recordDiscovery(streakBonusTp);
+            this.notifySimple(
+                tr(`⚡ TRITT-FLOW ×${this.cleanStrideStreak} · +${streakBonusTp} TP`, `⚡ FOOTWORK ×${this.cleanStrideStreak} · +${streakBonusTp} TP`),
+                '#ffd166',
+                2.0
+            );
+        }
+        return { streakBonusTp };
+    }
+
+    /**
+     * Gentle physical stumble when walking straight through an obstacle without stepping cleanly.
+     */
+    public triggerMinorStumble(kind: 'ROOTS' | 'PUDDLE' | 'BOULDERS'): void {
+        this.stumbleTimer = 0.38;
+        this.cleanStrideStreak = 0;
+        if (this.flowFreezeSeconds <= 0) {
+            this.zoneCharge = Math.max(0, this.zoneCharge - 12);
+        }
+        if (kind === 'PUDDLE' && !this.isWearingRainJacket) {
+            this.thermalBalance = Math.max(-100, this.thermalBalance - 4);
+        }
+        if (!this.hasBlister && this.blisterImmunityMeters <= 0) {
+            this.blisterRisk = Math.min(95, this.blisterRisk + 5.5);
+        }
+        const cols = kind === 'PUDDLE' ? ['#4da6ff', '#8fa8b5'] : ['#8c6e4c', '#b59a74'];
+        for (let i = 0; i < 8; i++) {
+            this.actionParticles.push({
+                dx: (Math.random() - 0.5) * 18,
+                dy: -5 - Math.random() * 8,
+                vx: (Math.random() - 0.5) * 2.2,
+                vy: -1.0 - Math.random() * 1.5,
+                color: cols[i % cols.length],
+                life: 0.75
+            });
+        }
+        const msg = kind === 'PUDDLE'
+            ? tr('💦 NASSE FÜSSE! [SPACE] ÜBER PFÜTZEN', '💦 SPLASH! [SPACE] OVER PUDDLES')
+            : (kind === 'ROOTS'
+                ? tr('🌿 WURZEL! [SPACE] SAUBER TRETEN', '🌿 ROOTS! [SPACE] STEP CLEAN')
+                : tr('🪨 GERÖLL! [SPACE] TRITT FINDEN', '🪨 ROCKS! [SPACE] STEP CLEAN'));
+        this.notifySimple(msg, '#ffae70', 1.6);
     }
 
     public getTrainedRangeKm(): number {
@@ -252,6 +368,7 @@ export class Player {
         this.phoneBattery = Math.max(0, this.phoneBattery - cost);
         this.offTrackMeters = 0;
         this.navSuccessCount++;
+        this.freezeFlow(5.0);
         this.notifySimple(tr('📱 WIEDER AUF KURS!', '📱 BACK ON TRACK!'), '#a3d977', 2.4);
         return true;
     }
@@ -275,6 +392,7 @@ export class Player {
         this.photoBonusTp += bonusTp;
         this.photoFlashTimer = 0.28;
         this.phoneBattery = Math.max(0, this.phoneBattery - 2 * this.loadoutStats.batteryDrainMult);
+        this.freezeFlow(5.0);
         this.notifySimple(`📸 ${label} · +${bonusTp} TP`, '#7cd1ff', 2.5);
         return photo;
     }
@@ -341,6 +459,7 @@ export class Player {
     public useWater(): boolean {
         if (this.waterCharges <= 0 || this.stamina >= this.maxStaminaCap - 1) return false;
         this.waterCharges--;
+        this.freezeFlow(5.0);
         this.addStamina(11);
         this.heartRate = Math.max(70, this.heartRate - 8);
         if (this.thermalBalance > 0) this.thermalBalance = Math.max(0, this.thermalBalance - 35);
@@ -356,6 +475,7 @@ export class Player {
     public useSnack(): boolean {
         if (this.snackCharges <= 0) return false;
         this.snackCharges--;
+        this.freezeFlow(5.0);
         this.addStamina(15);
         this.flowMetersTotal = Math.max(this.flowMetersRemaining, 400);
         this.flowMetersRemaining = Math.min(1500, this.flowMetersRemaining + 400);
@@ -379,6 +499,7 @@ export class Player {
             return false;
         }
         this.isWearingRainJacket = !this.isWearingRainJacket;
+        this.freezeFlow(5.0);
         this.addNotification(
             this.isWearingRainJacket ? tr('REGENJACKE AN!', 'RAIN JACKET ON!') : tr('REGENJACKE AUS!', 'RAIN JACKET OFF!'),
             this.isWearingRainJacket ? '#ffd166' : '#a3d977',
@@ -396,6 +517,7 @@ export class Player {
 
         const metrics = computeUpgradeMetrics(this.upgrades);
         this.plasterCharges--;
+        this.freezeFlow(5.0);
         this.hasBlister = false;
         this.blisterRisk = 0;
         this.blisterImmunityMeters = metrics.plasterImmunityMeters;
@@ -449,7 +571,8 @@ export class Player {
         weather: WeatherType = 'CLEAR',
         onNegativeEvent?: () => void,
         onHeartbeat?: (intensity: number) => void,
-        onEnterFlowZone?: () => void
+        onEnterFlowZone?: () => void,
+        onCrestGlide?: () => void
     ): void {
         const dtSeconds = dtScale / 60;
         const worldX = this.x + terrain.getOffset();
@@ -457,11 +580,36 @@ export class Player {
         const metrics = computeUpgradeMetrics(this.upgrades);
         const phys = BALANCE_CONFIG.physiology;
 
+        this.gait = getGaitForEffort(this.targetEffort);
         this.currentSlope = terrain.getSlopeAt(worldX, canvasHeight * 0.64);
         const absSlope = Math.abs(this.currentSlope);
         const hasFlow = this.flowMetersRemaining > 0;
 
         this.updateTimersAndParticles(dtSeconds, dtScale, weather);
+
+        // Hilltop Crest-Kick Glide: cresting cleanly from uphill into downhill launches an exhilarating glide!
+        const noCrisisForCrest = !this.hasBlister && !this.isChilled && !this.isOverheated && this.mentalSlumpMeters <= 0;
+        if (
+            this.crestCooldownSeconds <= 0 &&
+            this.prevSlope >= 3.2 &&
+            this.currentSlope <= -1.2 &&
+            noCrisisForCrest &&
+            this.stamina > 20 &&
+            totalDistMetersWalked > 400
+        ) {
+            this.glideSeconds = this.gait === 'RUSH' ? 6.8 : 5.2;
+            this.crestCooldownSeconds = 12.0;
+            this.zoneCharge = Math.min(100, this.zoneCharge + 18);
+            this.spawnActionFeedback(
+                'BOOST',
+                tr('💨 KUPPEN-SCHWUNG! GLEITEN!', '💨 CREST GLIDE!'),
+                '#7cd1ff',
+                ['#7cd1ff', '#ffd166', '#ffffff']
+            );
+            onCrestGlide?.();
+        }
+        this.prevSlope = this.currentSlope;
+
         this.updateThermalBalance(dtSeconds, weather, metrics.weatherResistMult, onNegativeEvent);
         this.updateHeartRate(dtSeconds, hasFlow, metrics.cardioBpmDiscount, onHeartbeat);
 
@@ -498,7 +646,8 @@ export class Player {
             hasBlister: this.hasBlister,
             isChilled: this.isChilled,
             isOverheated: this.isOverheated,
-            offTrackMeters: this.offTrackMeters
+            offTrackMeters: this.offTrackMeters,
+            isGliding: this.glideSeconds > 0
         });
 
         this.zoneEffortBand = evalRes.band;
@@ -513,13 +662,13 @@ export class Player {
                 this.nextZoneMilestoneMeters = FLOW_ZONE_CONSTANTS.milestoneMeters;
                 this.spawnActionFeedback(
                     'BOOST',
-                    tr('✨ IM FLOW! (-14% KRAFT · +5% TEMPO)', '✨ IN THE ZONE! (-14% DRAIN · +5% PACE)'),
+                    tr('✨ IM FLOW!', '✨ IN THE ZONE!'),
                     '#ffd166',
                     ['#ffd166', '#a3d977', '#7cd1ff']
                 );
                 onEnterFlowZone?.();
             }
-        } else {
+        } else if (this.flowFreezeSeconds <= 0) {
             if (evalRes.guidance === 'CRISIS') {
                 this.zoneGraceSeconds = 0;
                 this.zoneCharge = Math.max(0, this.zoneCharge - FLOW_ZONE_CONSTANTS.decayPerSec * 1.8 * dtSeconds);
@@ -563,6 +712,11 @@ export class Player {
     private updateTimersAndParticles(dtSeconds: number, dtScale: number, weather: WeatherType): void {
         if (this.actionTimer > 0) this.actionTimer = Math.max(0, this.actionTimer - dtSeconds);
         if (this.photoFlashTimer > 0) this.photoFlashTimer = Math.max(0, this.photoFlashTimer - dtSeconds);
+        if (this.flowFreezeSeconds > 0) this.flowFreezeSeconds = Math.max(0, this.flowFreezeSeconds - dtSeconds);
+        if (this.glideSeconds > 0) this.glideSeconds = Math.max(0, this.glideSeconds - dtSeconds);
+        if (this.strideHopTimer > 0) this.strideHopTimer = Math.max(0, this.strideHopTimer - dtSeconds);
+        if (this.stumbleTimer > 0) this.stumbleTimer = Math.max(0, this.stumbleTimer - dtSeconds);
+        if (this.crestCooldownSeconds > 0) this.crestCooldownSeconds = Math.max(0, this.crestCooldownSeconds - dtSeconds);
 
         this.notifications.forEach(n => {
             n.timer = Math.max(0, n.timer - dtSeconds);
@@ -661,6 +815,7 @@ export class Player {
         if (this.stamina < 30) targetBpm += (30 - this.stamina) * 0.45;
         if (hasFlow) targetBpm -= 12;
         if (this.isInFlowZone) targetBpm -= FLOW_ZONE_CONSTANTS.heartRateDiscountBpm;
+        if (this.glideSeconds > 0) targetBpm -= 10;
 
         targetBpm = Math.max(56, Math.min(196, targetBpm));
 
@@ -685,6 +840,8 @@ export class Player {
     private updateSpeedAndClock(dtScale: number, hasFlow: boolean, shoeSpeedMult: number): number {
         let conditionSpeedMult = hasFlow ? 1.12 : 1.0;
         if (this.isInFlowZone) conditionSpeedMult *= FLOW_ZONE_CONSTANTS.paceBonusMult;
+        if (this.glideSeconds > 0) conditionSpeedMult *= 1.14;
+        if (this.stumbleTimer > 0) conditionSpeedMult *= 0.72;
         if (this.hasBlister) conditionSpeedMult *= 0.84;
         if (this.mentalSlumpMeters > 0) conditionSpeedMult *= 0.89;
         if (this.isChilled) conditionSpeedMult *= 0.86;
@@ -819,6 +976,10 @@ export class Player {
         }
 
         const noCrisis = !this.hasBlister && !this.isChilled && !this.isOverheated && this.mentalSlumpMeters <= 0;
+        if (this.glideSeconds > 0 && noCrisis) {
+            this.addStamina(0.028 * dtScale);
+            return;
+        }
         const flatDrain = GAME_CONFIG.player.baseDrain * Math.pow(this.targetEffort, 1.85);
 
         if (this.currentSlope < -0.5) {
@@ -840,9 +1001,9 @@ export class Player {
                 this.stamina = Math.max(0, this.stamina - (steepDownhillDrain * levelEfficiency * flowSave * penaltyMult * dtScale));
             }
         } else {
-            const canRecoverOnFlat = this.targetEffort <= 0.50 && this.currentSlope <= 1.5 && noCrisis && this.heartRate < 135;
+            const canRecoverOnFlat = this.targetEffort <= 0.58 && this.currentSlope <= 1.5 && noCrisis && this.heartRate < 138;
             if (canRecoverOnFlat) {
-                const flatRecovery = 0.007 * (0.55 - this.targetEffort) * dtScale;
+                const flatRecovery = 0.007 * Math.max(0.05, 0.62 - this.targetEffort) * dtScale;
                 this.addStamina(flatRecovery);
             } else {
                 let drain = flatDrain * this.loadoutStats.uphillDrainMult;
@@ -875,7 +1036,16 @@ export class Player {
                 activeAction: this.activeAction,
                 actionTimer: this.actionTimer,
                 breathPuffs: this.breathPuffs,
-                actionParticles: this.actionParticles
+                actionParticles: this.actionParticles,
+                gait: this.gait,
+                stamina: this.stamina,
+                maxStaminaCap: this.maxStaminaCap,
+                heartRate: this.heartRate,
+                zoneCharge: this.zoneCharge,
+                flowFreezeSeconds: this.flowFreezeSeconds,
+                glideSeconds: this.glideSeconds,
+                strideHopTimer: this.strideHopTimer,
+                stumbleTimer: this.stumbleTimer
             },
             terrain,
             canvasHeight,

@@ -12,6 +12,7 @@ export interface GameInputCallbacks {
     onTakePhoto: () => void;
     onToggleTrailMusic?: () => void;
     onNextTrailTrack?: () => void;
+    onToggleMinimalHud?: () => void;
     onShowHelp: () => void;
     onInteract: () => void;
 }
@@ -77,6 +78,9 @@ export class InputController {
             } else if (e.key === 'n' || e.key === 'N') {
                 e.preventDefault();
                 callbacks.onNextTrailTrack?.();
+            } else if (e.key === 'Tab') {
+                e.preventDefault();
+                callbacks.onToggleMinimalHud?.();
             } else if (e.key === 'i' || e.key === 'I' || e.key === '?') {
                 e.preventDefault();
                 callbacks.onShowHelp();

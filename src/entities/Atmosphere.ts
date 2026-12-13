@@ -37,6 +37,9 @@ export class Atmosphere {
 
     private rainIntensity = 0;
     private mistIntensity = 0;
+    private incomingWeather: 'RAIN' | 'STORM' | null = null;
+    private incomingWeatherSeconds = 0;
+    private incomingWarningPending = false;
 
     private shootingStarX = -100;
     private shootingStarY = -100;
@@ -156,38 +159,55 @@ export class Atmosphere {
             this.windTimer = this.isWindyPhase ? (14 + Math.random() * 10) : (20 + Math.random() * 15);
         }
 
-        this.weatherTimer -= dtSeconds;
-        if (this.weatherTimer <= 0) {
-            if (this.currentWeather === 'RAIN' || this.currentWeather === 'STORM') {
-                this.currentWeather = 'CLEAR';
-                this.isWindyPhase = false;
-                this.windTimer = 22 + Math.random() * 12;
-                this.weatherTimer = 38 + Math.random() * 25;
-                if (this.getNightFactor() < 0.4 && Math.random() < 0.75) {
-                    this.rainbowTimer = 26;
-                    this.rainbowJustAppeared = true;
-                }
-            } else {
-                const roll = Math.random();
-                const wetThreshold = this.forecastRainBias;
-                if (roll < wetThreshold) {
-                    if (this.forecastWeather === 'STORM' && Math.random() < 0.62) {
-                        this.currentWeather = 'STORM';
-                        this.weatherTimer = 22 + Math.random() * 14;
-                    } else if (this.forecastWeather === 'MIST' && Math.random() < 0.55) {
-                        this.currentWeather = 'MIST';
-                        this.weatherTimer = 24 + Math.random() * 16;
-                    } else {
-                        this.currentWeather = Math.random() < 0.78 ? 'RAIN' : 'STORM';
-                        this.weatherTimer = 24 + Math.random() * 18;
-                    }
-                } else if (roll < wetThreshold + 0.16 && this.forecastWeather !== 'CLEAR') {
-                    this.currentWeather = 'MIST';
-                    this.weatherTimer = 22 + Math.random() * 14;
-                } else {
+        // 10-second approaching rain/storm front telegraphing so the player puts on [3] calmly ahead of time!
+        if (this.incomingWeather !== null) {
+            this.incomingWeatherSeconds -= dtSeconds;
+            if (this.incomingWeatherSeconds <= 0) {
+                this.currentWeather = this.incomingWeather;
+                this.weatherTimer = this.incomingWeather === 'STORM'
+                    ? (22 + Math.random() * 14)
+                    : (24 + Math.random() * 18);
+                this.incomingWeather = null;
+                this.incomingWeatherSeconds = 0;
+            }
+        } else {
+            this.weatherTimer -= dtSeconds;
+            if (this.weatherTimer <= 0) {
+                if (this.currentWeather === 'RAIN' || this.currentWeather === 'STORM') {
                     this.currentWeather = 'CLEAR';
-                    this.isWindyPhase = Math.random() < 0.45;
-                    this.weatherTimer = 34 + Math.random() * 22;
+                    this.isWindyPhase = false;
+                    this.windTimer = 22 + Math.random() * 12;
+                    this.weatherTimer = 38 + Math.random() * 25;
+                    if (this.getNightFactor() < 0.4 && Math.random() < 0.75) {
+                        this.rainbowTimer = 26;
+                        this.rainbowJustAppeared = true;
+                    }
+                } else {
+                    const roll = Math.random();
+                    const wetThreshold = this.forecastRainBias;
+                    if (roll < wetThreshold) {
+                        if (this.forecastWeather === 'STORM' && Math.random() < 0.62) {
+                            this.incomingWeather = 'STORM';
+                            this.incomingWeatherSeconds = 10.0;
+                            this.incomingWarningPending = true;
+                            this.isWindyPhase = true;
+                        } else if (this.forecastWeather === 'MIST' && Math.random() < 0.55) {
+                            this.currentWeather = 'MIST';
+                            this.weatherTimer = 24 + Math.random() * 16;
+                        } else {
+                            this.incomingWeather = Math.random() < 0.78 ? 'RAIN' : 'STORM';
+                            this.incomingWeatherSeconds = 10.0;
+                            this.incomingWarningPending = true;
+                            this.isWindyPhase = true;
+                        }
+                    } else if (roll < wetThreshold + 0.16 && this.forecastWeather !== 'CLEAR') {
+                        this.currentWeather = 'MIST';
+                        this.weatherTimer = 22 + Math.random() * 14;
+                    } else {
+                        this.currentWeather = 'CLEAR';
+                        this.isWindyPhase = Math.random() < 0.45;
+                        this.weatherTimer = 34 + Math.random() * 22;
+                    }
                 }
             }
         }
@@ -197,7 +217,9 @@ export class Atmosphere {
             ((Math.sin(this.gustPhase * 0.41) + 1) * 0.5) * 0.4;
 
         let targetWind = 0.0;
-        if (this.currentWeather === 'CLEAR') {
+        if (this.incomingWeather !== null) {
+            targetWind = this.incomingWeather === 'STORM' ? (0.48 + gustWave * 0.35) : (0.28 + gustWave * 0.30);
+        } else if (this.currentWeather === 'CLEAR') {
             targetWind = this.isWindyPhase ? (0.18 + gustWave * 0.50) : 0.0;
         } else if (this.currentWeather === 'MIST') {
             targetWind = this.isWindyPhase ? (0.15 + gustWave * 0.35) : 0.04;
@@ -238,6 +260,17 @@ export class Atmosphere {
             return true;
         }
         return false;
+    }
+
+    public getIncomingWeather(): { type: 'RAIN' | 'STORM'; secondsLeft: number } | null {
+        if (this.incomingWeather === null) return null;
+        return { type: this.incomingWeather, secondsLeft: Math.max(0, Math.ceil(this.incomingWeatherSeconds)) };
+    }
+
+    public consumeIncomingWeatherWarning(): 'RAIN' | 'STORM' | null {
+        if (!this.incomingWarningPending || this.incomingWeather === null) return null;
+        this.incomingWarningPending = false;
+        return this.incomingWeather;
     }
 
     public isRainbowVisible(): boolean {

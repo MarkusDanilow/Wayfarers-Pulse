@@ -1,3 +1,4 @@
+import type { HikeGait } from '../domain/flowZone';
 import type { PlayerActionType, PlayerAppearance, TerrainSampler } from '../domain/types';
 import { drawPixelGlow, shadeHex } from '../rendering/PixelArtPrimitives';
 
@@ -10,6 +11,8 @@ export interface CharacterSpriteOptions {
     isListeningToMusic?: boolean;
     activeAction?: PlayerActionType;
     showPlayerArrow?: boolean;
+    gait?: HikeGait;
+    hopLiftPx?: number;
 }
 
 export interface ActionParticle {
@@ -47,6 +50,15 @@ export interface PlayerRenderState {
     actionTimer: number;
     breathPuffs: readonly BreathPuff[];
     actionParticles: readonly ActionParticle[];
+    gait?: HikeGait;
+    stamina?: number;
+    maxStaminaCap?: number;
+    heartRate?: number;
+    zoneCharge?: number;
+    flowFreezeSeconds?: number;
+    glideSeconds?: number;
+    strideHopTimer?: number;
+    stumbleTimer?: number;
 }
 
 /**
@@ -64,10 +76,14 @@ export function drawCharacterSprite(
     stepPhase: number,
     opts?: CharacterSpriteOptions
 ): void {
+    const gait = opts?.gait ?? 'TRAIL';
+    const hopLift = Math.max(0, Math.round(opts?.hopLiftPx ?? 0));
     const stride = Math.sin(stepPhase);
-    const legSwing = Math.round(stride * 3);
-    const bob = Math.abs(stride) > 0.62 ? P : 0;
-    const py = groundY - bob;
+    const swingScale = gait === 'REST' ? 0.68 : (gait === 'RUSH' ? 1.25 : 1.0);
+    const legSwing = hopLift > 4 ? 3 : Math.round(stride * 3 * swingScale);
+    const bob = hopLift > 0 ? 0 : (Math.abs(stride) > 0.62 ? P : 0);
+    const py = groundY - bob - hopLift;
+    const rushLeanX = gait === 'RUSH' ? Math.max(2, Math.floor(P * 0.8)) : 0;
 
     const isRain = opts?.isWearingRainJacket ?? false;
     const activeAction = opts?.activeAction ?? 'NONE';
@@ -126,7 +142,7 @@ export function drawCharacterSprite(
     ctx.fillRect(backLegX - P, py - backLift, (isMale ? 5 : 4) * P, P);
 
     // 3. Detailed thru-hiking backpack (sleeping pad roll + side bottle + buckles)
-    const packX = px - (isMale ? 8 : 7) * P;
+    const packX = px + rushLeanX - (isMale ? 8 : 7) * P;
     const packY = py - 17 * P - heightBoost;
     const packH = isMale ? 11 : 10;
     ctx.fillStyle = outline;
@@ -152,7 +168,7 @@ export function drawCharacterSprite(
     ctx.fillRect(packX - P, packY + 5 * P, 2 * P, 3 * P);
 
     // 4. Contoured torso / hiking jacket with distinct silhouette per FEMALE / MALE / NEUTRAL
-    const torsoX = px - 3 * P;
+    const torsoX = px + rushLeanX - 3 * P;
     const torsoY = py - 16 * P - heightBoost;
     ctx.fillStyle = outline;
     ctx.fillRect(torsoX - P, torsoY - P, (torsoW + 2) * P, (torsoH + 2) * P);
@@ -237,10 +253,10 @@ export function drawCharacterSprite(
     ctx.fillRect(frontLegX - P, py - frontLift, (isMale ? 5 : 4) * P, P);
 
     // 6. Neck & detailed head (distinct jaw/eye/expression touches per FEMALE / MALE / NEUTRAL)
-    const headX = px - 2 * P;
+    const headX = px + rushLeanX - 2 * P;
     const headY = py - 22 * P - heightBoost;
     ctx.fillStyle = skinShadow;
-    ctx.fillRect(px - P, py - 17 * P - heightBoost, 2 * P, P);
+    ctx.fillRect(px + rushLeanX - P, py - 17 * P - heightBoost, 2 * P, P);
     ctx.fillStyle = outline;
     ctx.fillRect(headX - P, headY - P, 7 * P, 7 * P);
     ctx.fillStyle = skinBase;
@@ -463,27 +479,91 @@ export function drawPlayerEntity(
         return;
     }
 
-    const bob = Math.abs(Math.sin(player.stepPhase)) > 0.62 ? P : 0;
-    const py = groundY - bob;
+    const hopProgress = (player.strideHopTimer && player.strideHopTimer > 0)
+        ? 1 - Math.min(1, player.strideHopTimer / 0.42)
+        : 0;
+    const hopLiftPx = hopProgress > 0 ? Math.round(Math.sin(hopProgress * Math.PI) * 16) : 0;
+    const gait = player.gait ?? 'TRAIL';
+    const isGliding = Boolean(player.glideSeconds && player.glideSeconds > 0);
+    const isFlowFrozen = Boolean(player.flowFreezeSeconds && player.flowFreezeSeconds > 0);
+
+    const bob = hopLiftPx > 0 ? 0 : (Math.abs(Math.sin(player.stepPhase)) > 0.62 ? P : 0);
+    const py = groundY - bob - hopLiftPx;
     const hasFlow = player.flowMetersRemaining > 0;
     const inFlowZone = Boolean(player.isInFlowZone);
 
     ctx.save();
 
-    // Soft golden Flow / In-The-Zone aura & crisp golden cadence trail motes behind boots
-    if (hasFlow || inFlowZone) {
-        const pulseAlpha = (hasFlow ? 0.24 : 0.16) + Math.sin(Date.now() / 170) * 0.06;
-        drawPixelGlow(ctx, px, py - 11 * P, hasFlow ? 48 : 40, hasFlow ? '255, 209, 102' : '163, 217, 119', pulseAlpha);
-        if (inFlowZone) {
+    // 1. Diegetic Ground Flow / Cadence Arc directly under the hiker's boots (eyes stay on the trail!)
+    const chargePct = Math.max(0, Math.min(1, (player.zoneCharge ?? 0) / 100));
+    if (chargePct > 0.03 || inFlowZone || isGliding || isFlowFrozen) {
+        const ringW = 46;
+        const ringX = px - Math.floor(ringW / 2);
+        const ringY = groundY + P * 2;
+        ctx.fillStyle = 'rgba(6, 10, 8, 0.55)';
+        ctx.fillRect(ringX - 1, ringY - 1, ringW + 2, 5);
+
+        const fillW = Math.max(4, Math.round(ringW * (isGliding ? 1 : chargePct)));
+        const ringCol = isGliding
+            ? '#7cd1ff'
+            : (inFlowZone ? '#ffd166' : (isFlowFrozen ? '#9be4ff' : '#8cb369'));
+        ctx.fillStyle = ringCol;
+        ctx.fillRect(ringX, ringY, fillW, 3);
+        if (inFlowZone || isGliding) {
+            ctx.fillStyle = '#ffffff';
+            const glintX = ringX + Math.round(((Date.now() / 16) % Math.max(6, fillW - 6)));
+            ctx.fillRect(glintX, ringY, 6, 2);
+        }
+    }
+
+    // 2. Diegetic low-stamina micro-bar right below boots ONLY when tiring (< 58%) — works even in [TAB] Cinema Mode!
+    if (player.stamina !== undefined && player.stamina < 58) {
+        const maxCap = Math.max(20, player.maxStaminaCap ?? 100);
+        const stRatio = Math.max(0, Math.min(1, player.stamina / 100));
+        const capRatio = Math.max(0, Math.min(1, maxCap / 100));
+        const barW = 40;
+        const bx = px - Math.floor(barW / 2);
+        const by = groundY + P * 4 + 1;
+        ctx.fillStyle = 'rgba(8, 10, 9, 0.72)';
+        ctx.fillRect(bx - 1, by - 1, barW + 2, 5);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(bx, by, Math.round(barW * capRatio), 3);
+        ctx.fillStyle = player.stamina < 25 ? '#ff595e' : '#f4b942';
+        ctx.fillRect(bx, by, Math.max(2, Math.round(barW * stRatio)), 3);
+    }
+
+    // 3. Visceral RUSH / Crest-Glide wind streaks streaming behind the hiker!
+    if (gait === 'RUSH' || isGliding) {
+        const wt = Date.now() / 110;
+        for (let i = 0; i < 3; i++) {
+            const p = (wt + i * 1.9) % 3.4;
+            const wx = Math.round(px - 11 * P - p * 12);
+            const wy = Math.round(py - (7 + i * 6) * P);
+            const alpha = Math.max(0, (1 - p / 3.4) * (isGliding ? 0.75 : 0.45));
+            ctx.fillStyle = isGliding
+                ? `rgba(124, 209, 255, ${alpha.toFixed(2)})`
+                : `rgba(255, 238, 173, ${alpha.toFixed(2)})`;
+            ctx.fillRect(wx, wy, isGliding ? 18 : 12, 2);
+        }
+    }
+
+    // Soft golden Flow / In-The-Zone / Crest-Glide aura & cadence trail motes behind boots
+    if (hasFlow || inFlowZone || isGliding) {
+        const pulseAlpha = (hasFlow || isGliding ? 0.24 : 0.16) + Math.sin(Date.now() / 170) * 0.06;
+        const glowRgb = isGliding ? '124, 209, 255' : (hasFlow ? '255, 209, 102' : '163, 217, 119');
+        drawPixelGlow(ctx, px, py - 11 * P, hasFlow || isGliding ? 48 : 40, glowRgb, pulseAlpha);
+        if (inFlowZone || isGliding) {
             const t = Date.now() / 160;
             for (let i = 0; i < 3; i++) {
                 const phase = (t + i * 2.1) % 3.2;
                 const mx = Math.round(px - 6 * P - phase * 10);
                 const my = Math.round(groundY - 2 * P - Math.sin(phase * 2.2) * 5 - i * 3);
                 const alpha = Math.max(0, (1 - phase / 3.2) * 0.72);
-                ctx.fillStyle = i % 2 === 0
-                    ? `rgba(255, 209, 102, ${alpha.toFixed(2)})`
-                    : `rgba(163, 217, 119, ${alpha.toFixed(2)})`;
+                ctx.fillStyle = isGliding
+                    ? `rgba(124, 209, 255, ${alpha.toFixed(2)})`
+                    : (i % 2 === 0
+                        ? `rgba(255, 209, 102, ${alpha.toFixed(2)})`
+                        : `rgba(163, 217, 119, ${alpha.toFixed(2)})`);
                 ctx.fillRect(mx, my, P, P);
             }
         }
@@ -508,8 +588,37 @@ export function drawPlayerEntity(
         isOverheated: player.isOverheated,
         isListeningToMusic: player.isListeningToMusic,
         activeAction: player.actionTimer > 0 ? player.activeAction : 'NONE',
-        showPlayerArrow: true
+        showPlayerArrow: false,
+        gait,
+        hopLiftPx
     });
+
+    // Diegetic brow sweat droplets at high heart rate (>= 156 BPM) or low stamina (< 30%)
+    if ((player.heartRate !== undefined && player.heartRate >= 156) || (player.stamina !== undefined && player.stamina < 30)) {
+        const st = (Date.now() / 260) % 2.2;
+        const sx = Math.round(px + 4 * P + st * 4);
+        const sy = Math.round(py - 21 * P + st * st * 4);
+        const alpha = Math.max(0, 1 - st / 2.2);
+        ctx.fillStyle = `rgba(166, 232, 255, ${alpha.toFixed(2)})`;
+        ctx.fillRect(sx, sy, 3, 4);
+    }
+
+    // Diegetic chill frost sparkles or heat shimmer right around the character
+    if (player.isChilled) {
+        const ft = Date.now() / 300;
+        for (let i = 0; i < 2; i++) {
+            const fx = Math.round(px + Math.sin(ft + i * 3.1) * 18);
+            const fy = Math.round(py - (12 + i * 7) * P);
+            ctx.fillStyle = 'rgba(179, 236, 255, 0.85)';
+            ctx.fillRect(fx, fy, 3, 3);
+        }
+    } else if (player.isOverheated) {
+        const ht = (Date.now() / 220) % 3.0;
+        const hy = Math.round(py - 25 * P - ht * 6);
+        ctx.fillStyle = `rgba(255, 138, 92, ${Math.max(0, 0.8 - ht * 0.25).toFixed(2)})`;
+        ctx.fillRect(px - 6, hy, 5, 2);
+        ctx.fillRect(px + 4, hy - 3, 5, 2);
+    }
 
     // Subtle floating golden music note while walking with headphones ON!
     if (player.isListeningToMusic) {

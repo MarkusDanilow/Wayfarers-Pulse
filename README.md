@@ -29,10 +29,12 @@ _„Kilometer 38. Dein Puls arbeitet am Anstieg, der Wind rauscht durch die Tann
 
 ## 🔥 Features & Spielmechaniken
 
-### 💓 1. „IM FLOW“-Rhythmus, Rastbänke & Multi-Genre-Musik (`[M]` / `[N]`)
-- **Mausrad / Tastatur als Gangschaltung:** Reguliere deinen Krafteinsatz (`30 %` bis `200 %`) stufenlos per Mausrad oder `↑`/`↓` (`W`/`S`) und halte deinen Zeiger in der dynamischen **Flow-Zone** — nach wenigen Sekunden rastest du in **`★ IM FLOW!`** ein (sparsamerer Verbrauch, kühlerer Puls & `+15 TP` je Flow-Kilometer).
-- **Holz-Rastbänke unterwegs (`[SPACE]`):** Setz dich live in der Spielwelt auf sonnige Wanderbänke, lass Puls & Kopf zur Ruhe kommen und tanke Ausdauer — garantiert frei von überlappenden Events oder Dialogen.
-- **6-Song-Kopfhörer-Playlist (`[M]` / `[N]`):** Von ruhiger Akustik (*Morgenlicht*) und swung Rhodes-*Lo-Fi* über fröhlichen Indie-Folk (*Sonnenpfad*) und *Synth-Pop* (*Gipfelglück*) bis zu verzerrtem *Felsgrat-Rock* und 148-BPM-Electro-Rock (*Gipfelsturm!*). Mit aufgesetzten Kopfhörern wird die Umgebung realistisch dumpf & leiser, während Abzweigungen per fühlbarer Handy-Vibration auffallen.
+### 💓 1. 3 Gangarten, Aktives Weg-Lesen (`[SPACE]`), „IM FLOW“ & Multi-Genre-Musik (`[M]` / `[N]`)
+- **3 fühlbare Gangarten (`Locker · Wandern · Rush`):** Per Mausrad oder `↑`/`↓` (`W`/`S`) schaltest du intuitiv zwischen entspanntem **Locker (`REST`)**, natürlichem **Wandern (`TRAIL`)** und vorwärts gelehntem **Gas (`RUSH`)** — direkt sichtbar an Haltung, Schritt & Windlinien deines Wanderers.
+- **Aktives Weg-Lesen & Kuppen-Gleit-Schwung:** Steige auf offenen Passagen per sauber getimtem **`[SPACE]`** über Wurzeln, Pfützen und Felsstufen für Flow-Schwung & Kombo-TP — und nimm beim Überqueren von Bergkuppen automatisch einen **Gleit-Schwung (`Glide`)** mit bergab!
+- **Diegetische Signale & Ultra-Minimal-HUD (`[TAB]`):** Flow-Bodenring, Schweiß, Atem, Erschöpfung und Wetter-Reaktionen erscheinen direkt am Wanderer; das luftige Minimal-HUD lässt über 85 % der Pixel-Welt frei und lässt sich per **`[TAB]`** komplett ausblenden.
+- **Kein Stress-Overlap:** 5 Sekunden **Flow-Freeze** bei jeder Aktion, **10 Sekunden Wetter-Vorankündigung** vor Regen/Gewitter und **Holz-Rastbänke** live am Wegesrand.
+- **6-Song-Kopfhörer-Playlist (`[M]` / `[N]`):** Von ruhiger Akustik (*Morgenlicht*) und geswingtem Rhodes-*Lo-Fi* über Indie-Folk (*Sonnenpfad*) und *Synth-Pop* (*Gipfelglück*) bis zu verzerrtem *Felsgrat-Rock* und 148-BPM-Electro-Rock (*Gipfelsturm!*). Mit Kopfhörern wird die Umgebung realistisch dumpf & leiser, während GPX-Abzweigungen per fühlbarer Handy-Vibration auffallen.
 - **Träge Herzfrequenz & Bergab-Glockenkurve:** Hoher Einsatz an steilen Anstiegen treibt den Puls über **168 BPM**; leichtes Gefälle regeneriert moderat Energie, steile Abstiege (`<= -10 %`, *BREMSEN!*) fordern Beine und Füße.
 - **Hütten-Packtisch & Wetterbericht:** Packe vor jeder Tour virtuell Wasser, Riegel, Pflaster, Jacke, Schuhe, Rucksack und Gadgets passend zum Wetter- und Geländebericht.
 
@@ -70,16 +72,17 @@ Jede Etappe besitzt ein eigenes Landschafts-Thema samt passendem Etappen-Namen:
 
 | Taste / Input | Aktion |
 | :--- | :--- |
-| **Mausrad** oder **`↑`/`↓`** (`W`/`S`) | Krafteinsatz regeln (`30 %` – `200 %`) |
-| **`[1]`** | Wasser trinken (`+11 %` Ausdauer, `-8 BPM`, kühlt) |
+| **Mausrad** oder **`↑`/`↓`** (`W`/`S`) | 3 Gangarten wechseln (`Locker` · `Wandern` · `Rush`) |
+| **`[1]`** | Wasser trinken (`+11 %` Ausdauer, `-8 BPM`, kühlt, `5 s` Flow-Freeze) |
 | **`[2]`** | Hafer-Riegel essen (`+15 %` Ausdauer, `400 m` Flow, beendet Mental-Tief) |
-| **`[3]`** oder **`[R]`** | Regenjacke an-/ausziehen (Regen/Sturm vs. Hitzestau) |
+| **`[3]`** oder **`[R]`** | Regenjacke an-/ausziehen (mit `10 s` Regenfront-Vorankündigung) |
 | **`[4]`** | Blasenpflaster kleben (heilt Blase, `2,5 km` Reibungsschutz) |
 | **`[H]`** | Handy-GPX-Navi checken / zurück auf den Track finden |
 | **`[F]`** | Kamera auslösen (Pixel-Postkarte & Motiv-Bonus) |
-| **`[M]`** | Kopfhörer-Musik an-/ausschalten (dämpft Umgebungsgeräusche & aktiviert Abzweig-Vibration) |
+| **`[M]`** | Kopfhörer-Musik an-/ausschalten (dämpft Umgebung & aktiviert Abzweig-Vibration) |
 | **`[N]`** | Nächster Song in der 6-Track-Playlist (Ruhig → Lo-Fi → Fröhlich → Upbeat → Rock → Power) |
-| **`[LEERTASTE / SPACE]`** | Auf Rastbank hinsetzen/aufstehen, Highlights, Gefährten & **Weiter / Bestätigen** in Popups |
+| **`[TAB]`** | Ultra-Minimal-HUD komplett aus-/einblenden (Purer Natur-Modus) |
+| **`[LEERTASTE / SPACE]`** | Über Wurzeln/Pfützen/Steine steigen, Rastbänke, Highlights, Gefährten & **Weiter** |
 | **`[I]`** / **`[?]`** | Situativer Wander-Coach & Trail-Tipps |
 | **`[ESC]`** | Pause-Menü & **Schließen / Abbrechen** in allen Popups |
 
@@ -92,7 +95,7 @@ Ausführliche Architektur-, API- und Balancing-Dokumentation findest du im Ordne
 | Dokument | Inhalt |
 | :--- | :--- |
 | **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** | Schichtenarchitektur, Abhängigkeitsregeln, Laufzeit-Sequenzen, Performance-Caching & Architecture Decision Records (ADRs) |
-| **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** | Vollständige Modul-, Klassen-, Interface- und `localStorage`-Schema-Referenz aller 60 Module |
+| **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** | Vollständige Modul-, Klassen-, Interface- und `localStorage`/IndexedDB-Schema-Referenz aller 75 Module |
 | **[docs/GAME_SYSTEMS.md](docs/GAME_SYSTEMS.md)** | Mathematische Modelle (Terrain, Puls/Laktat, Bergab-Glockenkurve, Krisen, GPX-Navi, Foto-Scoring & Upgrade-Ökonomie) |
 | **[docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md)** | Lokales Setup, Test-Architektur, TypeScript-Konventionen, Erweiterungs-Kochbuch & PR-Checkliste |
 

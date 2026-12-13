@@ -47,9 +47,9 @@ export class CoachSystem {
                 id: 'manual_up',
                 icon: '⛰️',
                 title: tr('STEIGUNG VORAUS!', 'CLIMB AHEAD!'),
-                bullet1: tr('Hoher Krafteinsatz am Berg frisst extrem viel Ausdauer.', 'High effort on steep inclines drains stamina exponentially.'),
-                bullet2: tr('Mit 60–70% Kraft sparst du über die Hälfte deiner Energie!', 'At 60–70% effort you save over half your energy!'),
-                actionRule: tr('Am Berg immer per MAUSRAD auf 60–70% runterschalten!', 'Lower your effort to 60–70% on climbs!'),
+                bullet1: tr('Im RUSH-Gang am Berg verbrennst du extrem schnell Energie.', 'Pushing RUSH uphill drains stamina very rapidly.'),
+                bullet2: tr('Im Gang LOCKER (↓) schonst du deine Beine und hältst den Flow!', 'Shifting down to EASY (↓) saves your legs and keeps your Flow!'),
+                actionRule: tr('Am steilen Berg einfach 1× ↓ / MAUSRAD runter auf LOCKER!', 'On steep climbs just tap ↓ / wheel down to EASY!'),
                 borderCol: '#ffd166'
             };
         }
@@ -57,9 +57,9 @@ export class CoachSystem {
             id: 'manual_general',
             icon: '🥾',
             title: tr('STEUERUNG AUF EINEN BLICK', 'CONTROLS AT A GLANCE'),
-            bullet1: tr('🖱️ MAUSRAD oder ↑ / ↓ (W/S) = Tempo & Puls steuern (Ebene 80%, Berg 65%)', '🖱️ WHEEL or ↑ / ↓ (W/S) = Effort & Pulse (Flat 80%, Climb 65%)'),
-            bullet2: tr('[1-4] Vorräte • [H] Handy • [F] Foto • [M] Musik • [N] Song • [I] Hilfe', '[1-4] Gear • [H] Phone • [F] Photo • [M] Music • [N] Next Song • [I] Guide'),
-            actionRule: tr('[SPACE] an Quellen, Gipfeln, Burgen, Beeren & bei Hilfesuchenden!', '[SPACE] at springs, summits, ruins, berries & helping hikers!'),
+            bullet1: tr('🖱️ MAUSRAD oder ↑ / ↓ = 3 Gangarten (Locker · Wandern · Rush) • [TAB] Purer Natur-Modus', '🖱️ WHEEL or ↑ / ↓ = 3 Gaits (Easy · Trail · Rush) • [TAB] Pure Cinema Mode'),
+            bullet2: tr('[1–4] Vorräte • [H] GPX-Handy • [F] Foto • [M] Musik • [N] Song • [I] Hilfe', '[1–4] Gear • [H] GPX Phone • [F] Photo • [M] Music • [N] Song • [I] Guide'),
+            actionRule: tr('[SPACE] über Wurzeln/Pfützen/Felsen steigen, für Rastbänke, Spots & Gefährten!', '[SPACE] to step over roots/puddles/rocks, sit on benches & greet companions!'),
             borderCol: '#a3d977'
         };
     }
@@ -69,10 +69,10 @@ export class CoachSystem {
             return {
                 id: 'tip_welcome_wheel',
                 icon: '🥾',
-                title: tr('DAS MAUSRAD IST DEINE SCHALTUNG', 'THE MOUSE WHEEL IS YOUR GEARBOX'),
-                bullet1: tr('Mit dem MAUSRAD (oder ↑ / ↓ bzw. W / S) regelst du deinen Krafteinsatz (30% – 200%).', 'Adjust your effort (30% – 200%) anytime using the wheel or ↑ / ↓ (W / S).'),
-                bullet2: tr('Achte oben links auf deinen Puls (BPM) und rechts auf die Steigung (%).', 'Watch your heart rate (BPM) top-left and the trail slope (%) top-right.'),
-                actionRule: tr('Ebene: 75–85% Kraft  •  Am Berg: runter auf 65%!', 'Flat: 75–85% Effort  •  Steep climbs: downshift to 65%!'),
+                title: tr('3 GANGARTEN & AKTIVES WEG-LESEN', '3 GAITS & ACTIVE TRAIL READING'),
+                bullet1: tr('Wechsle per MAUSRAD oder ↑ / ↓ intuitiv zwischen LOCKER, WANDERN und RUSH – du siehst es direkt an deiner Haltung!', 'Shift cleanly between EASY, TRAIL, and RUSH with wheel or ↑ / ↓ — read it straight from your hiker!'),
+                bullet2: tr('Achte auf den Pfad: Drücke [SPACE] über Wurzeln, Pfützen & Steinen für sauberen Tritt-Flow – und [TAB] für pure Natur ohne HUD!', 'Watch the path: press [SPACE] over roots, puddles & rocks for clean Flow strides — and [TAB] to hide the HUD!'),
+                actionRule: tr('Ebene: WANDERN • Berg: LOCKER • Zeitdruck/Kuppe: RUSH!', 'Flat: TRAIL • Climb: EASY • Push/Crest: RUSH!'),
                 borderCol: '#a3d977'
             };
         }
@@ -81,10 +81,10 @@ export class CoachSystem {
             return {
                 id: 'tip_uphill_pacing',
                 icon: '⛰️',
-                title: tr('BERG VORAUS: RUNTERSCHALTEN!', 'STEEP CLIMB: DOWNSHIFT!'),
-                bullet1: tr('Mit >80% Kraft am Berg explodiert dein Energieverbrauch.', 'Pushing >80% effort uphill causes stamina drain to skyrocket.'),
-                bullet2: tr('Schaltest du zurück, bist du kaum langsamer, sparst aber 50% Kraft!', 'Easing off keeps pace steady while saving 50% of your stamina!'),
-                actionRule: tr('Drehe das MAUSRAD jetzt auf 60–70% herunter!', 'Scroll down to 60–70% effort now!'),
+                title: tr('STEILER BERG: AUF LOCKER SCHALTEN!', 'STEEP CLIMB: SHIFT TO EASY!'),
+                bullet1: tr('Bergauf zu pushen treibt deinen Puls sofort hoch und kostet viel Kraft.', 'Pushing hard uphill spikes your pulse and drains stamina fast.'),
+                bullet2: tr('Ein kurzer Dreh nach unten (LOCKER) schont die Beine und hält dich im Flow.', 'One flick down to EASY saves energy and keeps your golden Flow ring alive.'),
+                actionRule: tr('Drehe das MAUSRAD oder drücke ↓ auf LOCKER!', 'Scroll down or tap ↓ to shift into EASY!'),
                 borderCol: '#ffd166'
             };
         }

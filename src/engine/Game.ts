@@ -2,11 +2,7 @@ import type { SoundManager } from '../audio/SoundManager';
 import { BALANCE_CONFIG } from '../config/balanceConfig';
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { PackLoadout } from '../domain/gearCatalog';
-import {
-    getSignatureLandmarkForLevel,
-    getSignatureLandmarkName,
-    getSignatureLandmarkWorldX
-} from '../domain/signatureLandmarks';
+import { getSignatureLandmarkName } from '../domain/signatureLandmarks';
 import type { StageForecast } from '../domain/stageForecast';
 import type { CompanionInteractionEvent, TrailFamilyProgress } from '../domain/trailFamily';
 import type { CapturedPhoto, CoachTip, GameOverStats, NavStatus, PauseSnapshot } from '../domain/types';
@@ -18,9 +14,6 @@ import { HUD } from '../ui/hud/HUD';
 import { renderAidStationModal, type AidStationChoice } from '../ui/modals/AidStationModal';
 import { renderCoachModal } from '../ui/modals/CoachModal';
 import { renderPhoneNaviModal, type NavDirection } from '../ui/modals/PhoneNaviModal';
-import { renderTrailForkModal, type TrailForkChoice } from '../ui/modals/TrailForkModal';
-import { clamp } from '../utils/math';
-import { planStageForkKms } from '../world/EventClearance';
 import { Terrain } from '../world/Terrain';
 import { CoachSystem } from './CoachSystem';
 import { InputController } from './InputController';
@@ -54,7 +47,6 @@ export class Game {
     private readonly navigation: NavigationSystem;
     private readonly coach: CoachSystem;
     private readonly input: InputController;
-    private readonly stageLevel: number;
 
     private isRunning = false;
     private isPaused = false;
@@ -63,6 +55,8 @@ export class Game {
     private activeModalCleanup?: () => void;
     private resumeInputLockUntil = 0;
     private eventCooldownUntilMs = 0;
+    private lastGaitShiftMs = 0;
+    private pureCinemaHud = false;
 
     private targetDistanceKm?: number;
     private maxTimeSeconds?: number;
@@ -77,8 +71,6 @@ export class Game {
     private hasVisitedVPAtKm = -1;
     private announcedVpFar = new Set<number>();
     private announcedVpNear = new Set<number>();
-    private plannedForkKmList: number[] = [];
-    private visitedForkKms = new Set<number>();
 
     private lastRecordedKm = 0;
     private lastKmElapsedSeconds = 0;
@@ -96,7 +88,6 @@ export class Game {
         this.ctx = this.canvas.getContext('2d')!;
         this.uiLayer = deps.uiLayer;
         this.soundManager = deps.soundManager;
-        this.stageLevel = deps.playerLevel;
         this.trailFamily = deps.trailFamily ?? deps.saveRepo.loadTrailFamily();
 
         this.terrain = new Terrain(deps.playerLevel);
@@ -125,11 +116,12 @@ export class Game {
                     if (delta > 0) this.standUpFromBench();
                     return;
                 }
-                this.player.targetEffort = clamp(
-                    this.player.targetEffort + delta,
-                    GAME_CONFIG.player.minEffort,
-                    GAME_CONFIG.player.maxEffort
-                );
+                const now = performance.now();
+                if (now - this.lastGaitShiftMs < 135) return;
+                if (this.player.shiftGait(delta > 0 ? 1 : -1)) {
+                    this.lastGaitShiftMs = now;
+                    this.soundManager.playStepSound(this.player.targetEffort);
+                }
             },
             onUseWater: () => {
                 if (this.player.useWater()) this.soundManager.playDrinkSound();
@@ -148,6 +140,7 @@ export class Game {
             onTakePhoto: () => this.requestTrailPhoto(),
             onToggleTrailMusic: () => this.toggleTrailChillMusic(),
             onNextTrailTrack: () => this.nextTrailTrack(),
+            onToggleMinimalHud: () => this.toggleCinemaHud(),
             onShowHelp: () => this.showCurrentSituationHelp(),
             onInteract: () => this.handleWorldInteract()
         });
@@ -165,7 +158,6 @@ export class Game {
         this.activeVpKmList = [];
         this.announcedVpFar.clear();
         this.announcedVpNear.clear();
-        this.visitedForkKms.clear();
         this.eventCooldownUntilMs = 0;
 
         let currentVp = 6 + Math.floor(Math.random() * 4);
@@ -174,14 +166,8 @@ export class Game {
             currentVp += 7 + Math.floor(Math.random() * 8);
         }
         this.terrain.setActiveVpList(this.activeVpKmList);
-
-        const sigDef = getSignatureLandmarkForLevel(this.stageLevel);
-        const sigKm = sigDef
-            ? (getSignatureLandmarkWorldX(sigDef, distanceKm, this.activeVpKmList) - GAME_CONFIG.player.startX) / 1000
-            : undefined;
-        this.plannedForkKmList = planStageForkKms(distanceKm, this.activeVpKmList, sigKm);
-
-        this.terrain.configureStageEvents(distanceKm, this.trailFamily, this.plannedForkKmList);
+        // Fixed event routes focus on authentic GPX navigation [H] instead of artificial route forks!
+        this.terrain.configureStageEvents(distanceKm, this.trailFamily, []);
         this.navigation.scheduleInitialCheck();
     }
 
@@ -234,6 +220,17 @@ export class Game {
             `🎧 ${track.index + 1}/${track.total} ${track.title.toUpperCase()} (${track.moodLabel})`,
             '#ffd166',
             2.6
+        );
+    }
+
+    public toggleCinemaHud(): void {
+        this.pureCinemaHud = !this.pureCinemaHud;
+        this.player.notifySimple(
+            this.pureCinemaHud
+                ? tr('🌄 PURER NATUR-MODUS ([TAB] HUD)', '🌄 PURE IMMERSION ([TAB] HUD)')
+                : tr('🧭 MINIMAL-HUD AN ([TAB])', '🧭 MINIMAL HUD ON ([TAB])'),
+            '#a3d977',
+            1.8
         );
     }
 
@@ -346,6 +343,14 @@ export class Game {
         }
 
         const hit = this.terrain.tryInteractAtPlayer(this.player.x, this.player);
+        if (hit === 'TRAIL_STRIDE_ROOTS' || hit === 'TRAIL_STRIDE_PUDDLE' || hit === 'TRAIL_STRIDE_BOULDERS') {
+            const kind = hit === 'TRAIL_STRIDE_ROOTS' ? 'ROOTS' : (hit === 'TRAIL_STRIDE_PUDDLE' ? 'PUDDLE' : 'BOULDERS');
+            const { streakBonusTp } = this.player.triggerCleanStride(kind);
+            this.soundManager.playStepSound(0.62);
+            if (streakBonusTp > 0) this.soundManager.playDiscoveryChime();
+            return;
+        }
+
         if (hit === 'REST_BENCH') {
             const bench = this.terrain.findBenchNear(this.player.x);
             if (bench) {
@@ -366,6 +371,11 @@ export class Game {
                 );
             }
             return;
+        }
+
+        if (hit && hit !== 'NPC_NO_ITEM') {
+            // 5s Tactical Flow-Freeze on every trail interaction so helping/discovering NEVER breaks your Flow!
+            this.player.freezeFlow(5.0);
         }
 
         if (hit === 'SIGNATURE_LANDMARK') {
@@ -536,8 +546,9 @@ export class Game {
 
                 if (chosen === expectedDir) {
                     this.player.navSuccessCount++;
-                    this.player.recordDiscovery(10);
-                    this.player.notifySimple(tr('📱 RICHTIG ABGEBOGEN! +10 TP', '📱 RIGHT TURN! +10 TP'), '#a3d977', 2.5);
+                    this.player.recordDiscovery(12);
+                    this.player.freezeFlow(5.0);
+                    this.player.triggerFlowBoost(260, 0, tr('📱 RICHTIG ABGEBOGEN! +12 TP', '📱 RIGHT TURN! +12 TP'));
                     this.soundManager.playSpotAvailableCue(0);
                 } else {
                     this.player.triggerLostDetour(380);
@@ -609,33 +620,6 @@ export class Game {
         );
     }
 
-    private openTrailForkModal(km: number): void {
-        if (this.uiLayer.childElementCount > 0) return;
-        // Silently clear any active GPX junction so a fork dialog & junction can NEVER overlap
-        this.navigation.clearJunction();
-        this.pause();
-        this.soundManager.playChime();
-
-        this.activeModalCleanup?.();
-        this.activeModalCleanup = renderTrailForkModal(this.uiLayer, km, (choice: TrailForkChoice) => {
-            this.activeModalCleanup = undefined;
-            if (choice === 'RIDGE') {
-                this.terrain.setRouteOverride('RIDGE', 2500);
-                this.terrain.addBonusOffsetMeters(800);
-                this.player.totalElevationGainMeters += 120;
-                this.player.triggerFlowBoost(800, 4, tr('⛰️ ABKÜRZUNG: -0,8 KM BIS ZIEL!', '⛰️ SHORTCUT: -0.8 KM TO FINISH!'));
-                this.soundManager.playBoostFanfare();
-            } else {
-                this.terrain.setRouteOverride('VALLEY', 2500);
-                this.player.addStamina(10);
-                this.player.waterCharges = Math.min(this.player.maxWaterCharges, this.player.waterCharges + 1);
-                this.soundManager.playDrinkSound();
-            }
-            this.uiLayer.innerHTML = '';
-            this.resume();
-        });
-    }
-
     private buildGameOverStats(currentDistKm: number, reason: GameOverStats['reason']): GameOverStats {
         return {
             distanceKm: currentDistKm,
@@ -667,6 +651,24 @@ export class Game {
         if (!this.isDemoMode && this.atmosphere.consumeRainbowAppearance()) {
             this.player.notifyRainbowBonus();
             this.soundManager.playDiscoveryChime();
+        }
+
+        // Calm 10-second weather telegraphing before rain/storm hits so player puts on [3] without stress!
+        if (!this.isDemoMode) {
+            const incomingWet = this.atmosphere.consumeIncomingWeatherWarning();
+            if (incomingWet) {
+                this.player.freezeFlow(4.0);
+                if (!this.player.isWearingRainJacket && this.player.hasPackedRainJacket) {
+                    this.player.notifySimple(
+                        incomingWet === 'STORM'
+                            ? tr('⛈️ GEWITTERFRONT IN 10S · [3] JACKE!', '⛈️ STORM IN 10S · [3] JACKET!')
+                            : tr('🌧️ REGENFRONT IN 10S · [3] JACKE!', '🌧️ RAIN IN 10S · [3] JACKET!'),
+                        '#7cd1ff',
+                        3.4
+                    );
+                }
+                this.soundManager.playLeafRustle(0);
+            }
         }
 
         if (this.isDemoMode) {
@@ -720,26 +722,34 @@ export class Game {
             currentWeather,
             () => this.soundManager.playNegativeEventSound(),
             (intensity) => this.soundManager.playHeartbeat(intensity),
+            () => this.soundManager.playFlowZoneEnter(),
             () => this.soundManager.playFlowZoneEnter()
         );
 
         const forwardSpeed = this.player.offTrackMeters > 0
             ? this.player.currentSpeed * 0.15
             : this.player.currentSpeed;
-        this.terrain.update(forwardSpeed, dtScale, this.player.x);
+        const suppressObstacles = this.navigation.isJunctionActive() || this.player.offTrackMeters > 0;
+        const missedObstacle = this.terrain.update(
+            forwardSpeed,
+            dtScale,
+            this.player.x,
+            currentWeather,
+            suppressObstacles
+        );
+        if (missedObstacle) {
+            this.player.triggerMinorStumble(missedObstacle);
+            this.soundManager.playStepSound(1.25);
+        }
 
         const currentDist = this.terrain.getOffset() / 1000;
         const nowMs = performance.now();
-        const nearPlannedFork = this.plannedForkKmList.some(
-            fk => !this.visitedForkKms.has(fk) && Math.abs(fk - currentDist) < 0.85
-        );
         const nearWorldEvent = this.terrain.hasInteractiveEventNear(this.player.x, 560, 260);
         const canTriggerJunction =
             !this.isPaused &&
             this.uiLayer.childElementCount === 0 &&
             this.restingBench === null &&
             nowMs >= this.eventCooldownUntilMs &&
-            !nearPlannedFork &&
             !nearWorldEvent;
 
         this.navigation.update(
@@ -748,9 +758,15 @@ export class Game {
             this.targetDistanceKm,
             this.activeVpKmList,
             this.player,
-            () => this.soundManager.playPhonePing(),
+            () => {
+                this.player.freezeFlow(5.0);
+                this.soundManager.playPhonePing();
+            },
             () => this.soundManager.playNegativeEventSound(),
-            () => this.soundManager.playPhoneVibration(),
+            () => {
+                this.player.freezeFlow(5.0);
+                this.soundManager.playPhoneVibration();
+            },
             canTriggerJunction
         );
 
@@ -837,24 +853,9 @@ export class Game {
             }
         }
 
-        // Pre-planned Trail Fork trigger (strictly separated from VPs, Finish, Signature Landmarks & modals)
-        const nextPlannedForkKm = this.plannedForkKmList.find(fk => !this.visitedForkKms.has(fk));
-        if (
-            nextPlannedForkKm !== undefined &&
-            currentDist >= nextPlannedForkKm &&
-            this.uiLayer.childElementCount === 0
-        ) {
-            this.visitedForkKms.add(nextPlannedForkKm);
-            if (!this.activeVpKmList.includes(nextPlannedForkKm) && (!this.targetDistanceKm || nextPlannedForkKm < this.targetDistanceKm - 2)) {
-                this.openTrailForkModal(nextPlannedForkKm);
-                return;
-            }
-        }
-
-        // Contextual coach onboarding (NEVER overlaps junctions, modals, cooldowns, VPs, forks, or world events!)
-        const nearUpcomingVpOrFork =
-            this.activeVpKmList.some(vp => vp > this.hasVisitedVPAtKm && Math.abs(vp - currentDist) < 0.45) ||
-            this.plannedForkKmList.some(fk => !this.visitedForkKms.has(fk) && Math.abs(fk - currentDist) < 0.45);
+        // Contextual coach onboarding (NEVER overlaps junctions, modals, cooldowns, VPs, or world events!)
+        const nearUpcomingVp =
+            this.activeVpKmList.some(vp => vp > this.hasVisitedVPAtKm && Math.abs(vp - currentDist) < 0.45);
         const canTriggerCoach =
             !this.isPaused &&
             !this.isCoachPopupOpen &&
@@ -863,7 +864,7 @@ export class Game {
             nowMs >= this.eventCooldownUntilMs &&
             !this.navigation.isJunctionActive() &&
             this.player.offTrackMeters <= 0 &&
-            !nearUpcomingVpOrFork &&
+            !nearUpcomingVp &&
             !this.terrain.hasInteractiveEventNear(this.player.x, 420, 200);
 
         if (canTriggerCoach) {
@@ -967,7 +968,8 @@ export class Game {
                 navStatus,
                 benchRestSeconds: this.restingBench?.restedSeconds,
                 trailMusicOn: this.soundManager.isTrailChillMusicPlaying(),
-                trailTrack: this.soundManager.getCurrentTrailTrackInfo()
+                trailTrack: this.soundManager.getCurrentTrailTrackInfo(),
+                pureCinemaHud: this.pureCinemaHud
             });
         }
     }

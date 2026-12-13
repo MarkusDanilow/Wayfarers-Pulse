@@ -18,6 +18,7 @@ import { SpriteAtlasCache } from '../rendering/SpriteAtlasCache';
 import { isWorldXClear, type ReservedZone } from './EventClearance';
 import { HighlightSpawner } from './HighlightSpawner';
 import { NpcSystem } from './NpcSystem';
+import { TrailObstacleSystem, type TrailObstacleKind } from './TrailObstacleSystem';
 import {
     calculateStageElevationHm,
     sampleHeightAt,
@@ -49,6 +50,7 @@ import { drawForegroundPrompts } from './renderers/PromptStackRenderer';
 import { drawGroundProfile, drawSceneryProps, type SceneryClearingZone } from './renderers/SceneryRenderer';
 import { drawSignatureLandmark } from './renderers/SignatureLandmarkRenderer';
 import { drawTrailSurfaceGrit } from './renderers/TrailGritRenderer';
+import { drawTrailObstacles } from './renderers/TrailObstacleRenderer';
 import {
     drawFleeingWildlife,
     drawOwlTree,
@@ -77,6 +79,7 @@ export class Terrain implements TerrainSampler {
 
     private readonly spawner = new HighlightSpawner();
     private readonly npcSystem = new NpcSystem();
+    private readonly obstacleSystem = new TrailObstacleSystem();
     private readonly spriteAtlas = new SpriteAtlasCache();
     private readonly particles = new ParticleSystem();
     private readonly lighting = new LightingPostFx();
@@ -195,6 +198,7 @@ export class Terrain implements TerrainSampler {
 
         this.reservedZones = zones;
         this.spawner.randomizeStageSpecials(this.activeVpList, distanceKm, this.reservedZones);
+        this.obstacleSystem.reset();
     }
 
     public consumeLastCompanionEvent(): CompanionInteractionEvent | null {
@@ -228,6 +232,7 @@ export class Terrain implements TerrainSampler {
         }
         this.reservedZones = zones;
         this.spawner.randomizeStageSpecials(this.activeVpList, distanceKm, this.reservedZones);
+        this.obstacleSystem.reset();
     }
 
     /**
@@ -328,7 +333,13 @@ export class Terrain implements TerrainSampler {
         this.lighting.renderLightingPass(ctx, width, height, sunElevation, nightFactor);
     }
 
-    public update(speed: number, dtScale = 1.0, playerScreenX?: number): void {
+    public update(
+        speed: number,
+        dtScale = 1.0,
+        playerScreenX?: number,
+        weather: WeatherType = 'CLEAR',
+        suppressObstacles = false
+    ): TrailObstacleKind | null {
         const stepMeters = speed * dtScale;
         this.offset += stepMeters;
         this.bgOffset += (speed * 0.22) * dtScale;
@@ -345,6 +356,20 @@ export class Terrain implements TerrainSampler {
                 isWorldXClear(wx, this.reservedZones) &&
                 !this.spawner.hasInteractiveHighlightWithin(wx, 520, this.biome, this.activeVpList, this.targetDistanceKm)
         );
+
+        if (playerScreenX !== undefined && speed > 0.05) {
+            return this.obstacleSystem.update(
+                this.offset,
+                this.offset + playerScreenX,
+                this.biome.theme,
+                weather,
+                this.targetDistanceKm,
+                this.reservedZones,
+                (wx) => this.spawner.hasInteractiveHighlightWithin(wx, 240, this.biome, this.activeVpList, this.targetDistanceKm),
+                suppressObstacles
+            );
+        }
+        return null;
     }
 
     public addBonusOffsetMeters(meters: number): void {
@@ -420,6 +445,12 @@ export class Terrain implements TerrainSampler {
             this.targetDistanceKm
         );
         if (benchHit) return 'REST_BENCH';
+
+        // Tactile footing stride over active roots, puddles, or rocky steps on open Rush stretches!
+        const obstacleHit = this.obstacleSystem.tryCleanStrideAt(playerWorldX);
+        if (obstacleHit === 'ROOTS') return 'TRAIL_STRIDE_ROOTS';
+        if (obstacleHit === 'PUDDLE') return 'TRAIL_STRIDE_PUDDLE';
+        if (obstacleHit === 'BOULDERS') return 'TRAIL_STRIDE_BOULDERS';
 
         return npcMissingItem ? 'NPC_NO_ITEM' : null;
     }
@@ -530,6 +561,17 @@ export class Terrain implements TerrainSampler {
 
         // 3b. Lived-in trail imperfections (mud puddles, roots, cobble weeds, urban grime & bollards)
         drawTrailSurfaceGrit(ctx, camX, camX + width, camX, rawBaseHeight, this.biome, this.routeState, yGrid, this.level, rainIntensity);
+
+        // 3c. Tactile interactive trail footing obstacles (roots, deep puddles, rocky steps — [SPACE] clean stride!)
+        drawTrailObstacles(
+            ctx,
+            this.obstacleSystem.getObstacles(),
+            camX,
+            width,
+            playerScreenX,
+            this.obstacleSystem.getClearedTutorialCount() < 3,
+            getPixelY
+        );
 
         // 4. Sector highlights, water audio proximity & detailed wildlife
         this.drawSectorHighlights(ctx, width, height, camX, startWorldX, endWorldX, playerScreenX, dtScale, nightFactor, getPixelY, soundManager, player);

@@ -1,188 +1,209 @@
 # RUSH & REST — Module & Class Reference
 
-Vollständige technische Referenz aller **60 TypeScript-Module** unter `src/`, gegliedert nach Architektur-Schicht.
+Vollständige technische Referenz aller **75 TypeScript-Module** unter `src/`, gegliedert nach Architektur-Schicht.
 
 ---
 
-## 1. Entry Point & Composition Root
+## 1. Entry Point & Composition Root (`2` Module)
 
 | Modul | Klasse / Exports | Verantwortlichkeit |
 | :--- | :--- | :--- |
 | [src/main.ts](file:///m:/UntitledHikingGame/elevation-zone/src/main.ts) | *(Bootstrap)* | Registriert die In-Memory-Webfonts (`PixelFont.installWebFonts()`), mountet `<canvas id="gameCanvas">` + `<div id="ui-layer">` und instanziiert `new App()`. |
-| [src/App.ts](file:///m:/UntitledHikingGame/elevation-zone/src/App.ts) | `App` | **Composition Root & View-Router.** Besitzt `SaveRepository`, den geteilten `SoundManager` und `WorldMapRenderer`. Orchestriert Welcome-Screen, Charakter-Editor, Weltkarte/Basislager, Start/Ende von `Game`-Sessions, globale `ESC`-Pause und Etappen-Auswertung. |
+| [src/App.ts](file:///m:/UntitledHikingGame/elevation-zone/src/App.ts) | `App` | **Composition Root & View-Router.** Besitzt `SaveRepository`, `PhotoGalleryRepository`, den geteilten `SoundManager` und `WorldMapRenderer`. Orchestriert Welcome-Screen, Charakter-Editor, Weltkarte, Rucksack-Pack-Editor, Postkarten-Galerie/Bestimmungsbuch/Freunde, `Game`-Sessions, globale `ESC`-Pause und Etappen-Auswertung. |
 
 ---
 
-## 2. Configuration Layer (`src/config/`)
+## 2. Configuration Layer (`src/config/` — `3` Module)
 
 | Modul | Exports | Beschreibung |
 | :--- | :--- | :--- |
 | [gameConfig.ts](file:///m:/UntitledHikingGame/elevation-zone/src/config/gameConfig.ts) | `PIXEL_UI_FONT`, `GAME_CONFIG` | Globale Konstanten für Terrain (`frequency`, `amplitude`, `sectorSize = 820`, `pixelSize = 8`), Player (`minEffort = 0.3`, `maxEffort = 2.0`, `baseStamina = 100`, `baseDrain = 0.0138`, `maxPhotosPerStage = 8`) und UI (`margin = 24`, `maxHudWidth = 1600`). |
-| [balanceConfig.ts](file:///m:/UntitledHikingGame/elevation-zone/src/config/balanceConfig.ts) | `BALANCE_CONFIG` | Zentrale Tuning-Konstanten für alle Upgrade-Stufen/Caps, Etappen-Skalierung (Distanz, Cutoff-Tempo, Stern-Schwellen, TP-Prämien) und Physiologie-Parameter (`redlineBpm = 168`, `minStaminaCap = 22`). |
+| [balanceConfig.ts](file:///m:/UntitledHikingGame/elevation-zone/src/config/balanceConfig.ts) | `BALANCE_CONFIG` | Zentrale Tuning-Konstanten für alle Upgrade-Kurven/Caps (`maxLevel = 25`, `costGrowthBase = 1.12`, `costLinearStep = 80`), Etappen-Skalierung (Distanz, Cutoff-Tempo, Stern-Schwellen, TP-Prämien) und Physiologie-Parameter (`redlineBpm = 168`, `minStaminaCap = 22`). |
 | [landscapeThemes.ts](file:///m:/UntitledHikingGame/elevation-zone/src/config/landscapeThemes.ts) | `LandscapeTheme`, `BiomeConfig`, `getLandscapeThemeForLevel()`, `buildBiomeConfig()` | Deterministische Zuweisung der 5 Landschaftsthemen (`FOREST`, `MEADOW`, `VILLAGE`, `CITY`, `ALPINE`) pro Etappe sowie Erzeugung der kompletten Farb-, Geometrie- und Bewuchs-Konfiguration. |
 
 ---
 
-## 3. Utilities & Localization (`src/utils/`, `src/i18n/`)
+## 3. Utilities & Localization (`src/utils/`, `src/i18n/` — `3` Module)
 
 | Modul | Exports | Beschreibung |
 | :--- | :--- | :--- |
-| [math.ts](file:///m:/UntitledHikingGame/elevation-zone/src/utils/math.ts) | `clamp()`, `deterministicHash()`, `lerpHex()`, `formatDurationHms()`, `formatHoursMinutes()` | Mathematische Basisfunktionen, deterministisches Sinus-Hashing für prozedurale Weltplatzierung, Hex-Farbinterpolation und Zeitformatierung. |
+| [math.ts](file:///m:/UntitledHikingGame/elevation-zone/src/utils/math.ts) | `clamp()`, `deterministicHash()`, `lerpHex()`, `formatDurationHms()`, `formatHoursMinutes()` | Mathematische Basisfunktionen, deterministisches Hashing für prozedurale Platzierung, Hex-Farbinterpolation und Zeitformatierung. |
 | [color.ts](file:///m:/UntitledHikingGame/elevation-zone/src/utils/color.ts) | `HslColor`, `hexToHsl()`, `hslToHex()`, `getSatSliderBg()`, `getLightSliderBg()` | Bidirektionale Hex↔HSL-Konvertierung und dynamische CSS-Gradienten für die 6×3 HSL-Schieberegler im Charakter-Editor. |
-| [i18n.ts](file:///m:/UntitledHikingGame/elevation-zone/src/i18n/i18n.ts) | `Language`, `getLanguage()`, `setLanguage()`, `hasChosenLanguage()`, `tr()`, `t()` | Zweisprachiger Zustand (`de` / `en`), Persistenz unter `wayfarers_lang_v1` / `wayfarers_lang_chosen_v1` und Live-Synchronisation von `<html lang>` und `document.title`. |
+| [i18n.ts](file:///m:/UntitledHikingGame/elevation-zone/src/i18n/i18n.ts) | `Language`, `getLanguage()`, `setLanguage()`, `hasChosenLanguage()`, `tr()`, `t()` | Zweisprachiger Zustand (`de` / `en`), Persistenz unter `wayfarers_lang_v1` / `wayfarers_lang_chosen_v1` und Synchronisation von `<html lang>` & `document.title` (*RUSH & REST*). |
 
 ---
 
-## 4. Domain Layer (`src/domain/`)
+## 4. Domain Layer (`src/domain/` — `11` Module)
 
 Reine, DOM-freie Geschäftslogik und gemeinsam genutzte Typverträge.
 
 | Modul | Exports | Kern-API & Verantwortlichkeit |
 | :--- | :--- | :--- |
 | [types.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/types.ts) | `WeatherType`, `BodyGenderStyle`, `HairOrHeadgearStyle`, `PlayerAppearance`, `PlayerUpgrades`, `CapturedPhoto`, `PlayerNotification`, `PlayerActionType`, `HikingEventConfig`, `GameOverStats`, `PauseSnapshot`, `NavStatus`, `CoachTip`, `TerrainSampler` | Zentrale Typdefinitionen und Port-Interfaces (`TerrainSampler`) für lose Kopplung zwischen Simulation, Welt und UI. |
-| [appearance.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/appearance.ts) | `DEFAULT_APPEARANCE`, `APPEARANCE_PRESETS`, `getBodyTypeLabel()`, `getHairStyleLabel()`, `normalizeAppearance()`, `createRandomAppearance()` | Definiert alle Charakter-Presets, übersetzte Labels, Zufallsgenerator sowie Abwärtsmigration alter Frisur-IDs (`BRAIDS` → `LONG`, `HIJAB` → `HEADBAND`). |
-| [upgrades.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/upgrades.ts) | `MAX_UPGRADE_LEVEL`, `DEFAULT_UPGRADES`, `clampUpgradeLevel()`, `normalizeUpgrades()`, `getUpgradeCost()`, `computeUpgradeMetrics()` | Berechnet steile Upgrade-Kosten und sämtliche spielwirksamen Upgrade-Metriken (`UpgradeMetrics`) als Single Source of Truth für `Player` und `MainMenuView`. |
-| [EventGenerator.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/EventGenerator.ts) | `EventGenerator`, `StageRewardBreakdown` | Generiert Etappen 1–100 (`getEventForLevel`), Themen-Namen in DE/EN (`getBiomeInfoForLevel`), Sterne (`calculateStars`), Cutoff-Strings (`formatCutoffHours`) und die vollständige Ziel-/Abbruch-Prämienrechnung (`calculateStageRewards`). |
+| [appearance.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/appearance.ts) | `DEFAULT_APPEARANCE`, `APPEARANCE_PRESETS`, `getBodyTypeLabel()`, `getHairStyleLabel()`, `normalizeAppearance()`, `createRandomAppearance()` | Charakter-Presets, übersetzte Labels, Zufallsgenerator sowie Abwärtsmigration alter Frisur-IDs. |
+| [upgrades.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/upgrades.ts) | `MAX_UPGRADE_LEVEL`, `DEFAULT_UPGRADES`, `clampUpgradeLevel()`, `normalizeUpgrades()`, `getUpgradeCost()`, `computeUpgradeMetrics()` | Upgrade-Kostenkurve und spielwirksame Upgrade-Metriken (`UpgradeMetrics`) als Single Source of Truth. |
+| [EventGenerator.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/EventGenerator.ts) | `EventGenerator`, `StageRewardBreakdown` | Generiert Etappen 1–100 (`getEventForLevel`), Themen-Namen in DE/EN, Sterne (`calculateStars`), Cutoff-Strings und die vollständige TP-Prämienrechnung (`calculateStageRewards`, inkl. Flow-Zone-TP). |
+| [gearCatalog.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/gearCatalog.ts) | `SHOE_CATALOG`, `JACKET_CATALOG`, `PACK_CATALOG`, `GADGET_CATALOG`, `OwnedGearInventory`, `PackLoadout`, `LoadoutStats`, `computeLoadoutStats()`, `normalizeOwnedGear()`, `normalizeLoadout()` | Ausrüstungs-Katalog (Schuhe, Jacken, Rucksäcke, 4 Spezial-Gadgets: Trekkingstöcke, Powerbank, Telelinse, Thermoskanne) sowie Gewichts-, Ultralight-/Überladungs- und Perk-Berechnung. |
+| [stageForecast.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/stageForecast.ts) | `StageForecast`, `generateStageForecast()` | Deterministischer Wetter-, Regenwahrscheinlichkeits-, Gelände- & Steigungsbericht vor jeder Etappe für den Rucksack-Pack-Editor. |
+| [signatureLandmarks.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/signatureLandmarks.ts) | `SIGNATURE_LANDMARKS`, `SignatureLandmarkDef`, `getSignatureLandmarkForLevel()`, `getSignatureLandmarkWorldX()`, `getSignatureLandmarkName()`, `getSignatureLandmarkTeaser()` | 10 einzigartige Tour-Sonderwahrzeichen (z. B. *Altes Forst-Viadukt* #1, *Großer Triumphbogen* #4, *Der Eiserne Turm* #12, *Gletscher-Sternwarte* #30) mit Vorab-Ankündigung und deterministischer, VP-/Schild-freier Weltposition. |
+| [fieldGuide.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/fieldGuide.ts) | `FIELD_GUIDE_CATALOG`, `FieldGuideEntry`, `FieldGuideProgress`, `normalizeFieldGuideProgress()`, `recordFieldGuideDiscovery()` | 24-teiliges Foto-Bestimmungsbuch (Wildtiere, Natur, Architektur, Atmosphäre & 10 Sonder-Wahrzeichen) inkl. Erstentdeckungs-TP-Boni. |
+| [flowZone.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/flowZone.ts) | `FLOW_ZONE_CONSTANTS`, `EffortBand`, `FlowGuidance`, `getOptimalEffortBand()`, `evaluateFlowZone()` | Dynamischer `IM FLOW`-Sweet-Spot abhängig von Steigung, Puls und Krisenstatus inkl. Einrast-/Abkling-Parametern und 1-km-Flow-Prämien. |
+| [trailFamily.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/trailFamily.ts) | `TRAIL_FAMILY_CATALOG`, `CompanionDef`, `TrailFamilyProgress`, `pickStageCompanions()`, `getCompanionBondTier()`, `recordCompanionInteraction()` | 6 wiederkehrende Gefährten (*Hannes, Mira, Kaito, Freya, Mateo, Oma Gerda*) mit 3-Sterne-Freundschaftsstufen, individuellen Geschenken und Dialogzeilen. |
+| [aidStationAdvisor.ts](file:///m:/UntitledHikingGame/elevation-zone/src/domain/aidStationAdvisor.ts) | `AidStationRecommendation`, `recommendAidStationChoice()` | Situativer Verpflegungsposten-Berater: wertet Energie, MAX-Cap, Vorräte, Blase/Pflaster, Akku und verbleibenden Zeitpuffer aus, um dynamisch `EXPRESS`, `BROTH` oder `MEDICAL` als `[SPACE]`-Tipp zu empfehlen. |
 
 ---
 
-## 5. Persistence Layer (`src/persistence/`)
+## 5. Persistence Layer (`src/persistence/` — `2` Module)
 
 ### [SaveRepository.ts](file:///m:/UntitledHikingGame/elevation-zone/src/persistence/SaveRepository.ts)
-Kapselt den kompletten Spielstand über das injizierbare Interface `StorageLike` (`getItem`, `setItem`, `removeItem`).
+Kapselt den kompletten Spielstand über das injizierbare Interface `StorageLike` (`14` `localStorage`-Schlüssel + `2` i18n-Schlüssel):
 
 | `localStorage`-Schlüssel | Datentyp | Beschreibung |
 | :--- | :--- | :--- |
-| `wanderer_player_level_v2` | `number` (String) | Aktuell freigeschaltete Etappe (`1..100`). |
-| `wanderer_trail_points_v2` | `number` (String) | Kontostand Trail-Punkte (`TP`). |
+| `wanderer_player_level_v2` | `number` | Aktuell freigeschaltete Etappe (`1..100`). |
+| `wanderer_trail_points_v2` | `number` | Kontostand Trail-Punkte (`TP`). |
 | `wanderer_stage_stars_v1` | `JSON Record<number, number>` | Höchste erreichte Sterne (`1..3`) pro Etappe. |
 | `wanderer_stage_best_times_v1` | `JSON Record<number, number>` | Schnellste Zielzeit (Sekunden) pro Etappe für den PB-Bonus. |
-| `wanderer_char_initialized_v1` | `'true' \| 'false'` | Ob der Erststart-Flow (Welcome + Charakter-Editor) absolviert wurde. |
+| `wanderer_char_initialized_v1` | `'true' \| 'false'` | Ob Welcome-Screen & Charakter-Editor absolviert wurden. |
 | `wanderer_appearance_v4` *(Fallback: `v3`)* | `JSON PlayerAppearance` | Charakter-Aussehen (Körperform, Frisur, 6 Hex-Farben). |
 | `wanderer_upgrades_v1` | `JSON PlayerUpgrades` | Ausbaustufen (`shoeLevel`, `cardioLevel`, `packLevel`, `weatherLevel`). |
 | `wanderer_seen_coach_tips_v2` | `JSON string[]` | Bereits angezeigte Wander-Coach-Tipps. |
-| `wanderer_music_muted` | `'true' \| 'false'` | Stummschaltung der prozeduralen Menümusik. |
+| `wanderer_music_muted` | `'true' \| 'false'` | Stummschaltung der Menümusik. |
+| `wanderer_owned_gear_v1` | `JSON OwnedGearInventory` | Freigeschaltete Schuhe, Jacken, Rucksäcke & Spezial-Gadgets. |
+| `wanderer_default_loadout_v1` | `JSON PackLoadout` | Gespeichertes Standard-Rucksack-Setup für Schnellstarts. |
+| `wanderer_field_guide_v1` | `JSON FieldGuideProgress` | Entdeckte Bestimmungsbuch-Einträge (Erstfund & Fotocounter). |
+| `wanderer_trail_family_v1` | `JSON TrailFamilyProgress` | Freundschafts-XP, Begegnungen & letzte Etappe je Gefährte. |
 | `wayfarers_lang_v1` / `wayfarers_lang_chosen_v1` | `'de' \| 'en'` / `'true'` | Aktive Sprache (verwaltet in `src/i18n/i18n.ts`). |
 
----
-
-## 6. High-Fidelity Graphics, Lighting & Typography (`src/rendering/`)
-
-### Core Graphics Pipeline (`src/rendering/`)
-| Modul | Exports | Beschreibung |
-| :--- | :--- | :--- |
-| [PixelArtPrimitives.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/PixelArtPrimitives.ts) | `shadeHex()`, `blendHex()`, `snap()`, `fillOutlinedPixelRect()`, `drawPixelEllipse()`, `drawShadedFoliagePuff()`, `drawPixelDitherStrip()`, `drawGabledPixelRoof()`, `drawPixelGlow()` | Low-Level-16-Bit-Pixel-Art-Primitive auf dem ganzzahligen Raster (`P = 3`): Outlined-Rechtecke, 3-Ton-Laubkronen, Bayer-Dither-Übergänge, Schindel-Giebeldächer und gestufte radiale Lichthöfe. |
-| [SpriteAtlasCache.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/SpriteAtlasCache.ts) | `SpriteAtlasCache`, `BakedSprite` | Prozeduraler Offscreen-Sprite-Atlas für `P = 3`: bäckt Nadel-/Laub-/Birkenbäume, Totholz/Stümpfe (`getDeadwoodOrStump`), Unkraut-/Brombeer-Gestrüpp (`getOvergrownThicket`), Holzpolter (`getTimberLogPile`), Hochsitz (`getHuntingStand`), Bildstock (`getWaysideShrine`), restaurierte & verfallene Fachwerkhäuser (`getVillageHouse`), gepflegte & heruntergekommene Altbau-Stadthäuser mit Graffiti/Mülltonnen (`getCityBuilding`), Burgruine (`getCastleRuin`), Aussichtsturm (`getLookoutTower`), Steinmännchen und Weidezäune einmalig pro Variante. |
-| [ParticleSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/ParticleSystem.ts) | `ParticleSystem`, `WorldParticleKind` | Gekappter Welt-Partikel-Pool (max. 240) für Schrittstaub/Regenspritzer (`spawnFootstep`), Schornsteinrauch (`spawnChimneySmoke`), Wasserfall-Gischt (`spawnWaterfallMist`), Entdeckungs-Funken (`spawnDiscoveryBurst`), Ziel-Konfetti (`spawnFinishConfetti`) und Specht-Holzspäne (`spawnWoodchip`). |
-| [LightingPostFx.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/LightingPostFx.ts) | `LightingPostFx`, `LightSource` | Berechnet atmosphärische Horizont-Nebelfarben (`getHorizonHazeColor`), rendert Tiefennebel-Schleier zwischen Parallax-Ebenen (`drawDepthHazeVeil`) und führt den Post-Lighting-Pass (`renderLightingPass`) mit Golden-Hour-/Nacht-Color-Grading und additiven Lichtkegeln (`lighter`) aus. |
-
-### Typography & Font Rendering (`src/rendering/font/`)
-| Modul | Exports | Beschreibung |
-| :--- | :--- | :--- |
-| [glyphBitmaps.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/font/glyphBitmaps.ts) | `GLYPH_BITMAPS`, `hasGlyphBitmap()`, `getGlyphBitmap()`, `PIXEL_FONT_5X7` | 10-Reihen-Proportional-Bitmap-Font (inkl. `ÄÖÜäöüß`, Pfeile, Sterne, Satzzeichen und algorithmischer Bold-Expansion) sowie kompakter 5×7-Font für das HUD. |
-| [ttfEncoder.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/font/ttfEncoder.ts) | `buildTtfBuffer()`, `calcSfntChecksum()` | Reiner binärer SFNT-TrueType-Encoder: baut 10 alphabetisch sortierte Tabellen (`OS/2`, `cmap` Format 4, `glyf`, `head`, `hhea`, `hmtx`, `loca`, `maxp`, `name`, `post`) inklusive `head`-Prüfsummen-Justierung (`0xB1B0AFBA`). |
-| [PixelFont.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/font/PixelFont.ts) | `PixelFont`, `PixelTextOptions` | Offscreen-gecachter Canvas-Textrenderer (inkl. Graphem-Tokenizer für Emojis & Schatten) sowie `installWebFonts()` zur einmaligen Registrierung von `TrailPixel` (400 & 700) in `document.fonts`. |
+### [PhotoGalleryRepository.ts](file:///m:/UntitledHikingGame/elevation-zone/src/persistence/PhotoGalleryRepository.ts)
+Persistiert aufgenommene Postkarten (`SavedGalleryPhoto`) dauerhaft in **IndexedDB** (`rush_and_rest_gallery_v1`, mit automatischem In-Memory-Fallback für Node/Tests) inkl. Gruppierung nach Etappe (`Level 1`, `Level 2`, ..., `Training`) und Löschfunktion.
 
 ---
 
-## 7. Procedural Web Audio Subsystem (`src/audio/`)
+## 6. High-Fidelity Graphics, Lighting & Typography (`src/rendering/` — `7` Module)
+
+| Modul | Exports | Beschreibung |
+| :--- | :--- | :--- |
+| [PixelArtPrimitives.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/PixelArtPrimitives.ts) | `shadeHex()`, `blendHex()`, `snap()`, `fillOutlinedPixelRect()`, `drawPixelEllipse()`, `drawShadedFoliagePuff()`, `drawPixelDitherStrip()`, `drawGabledPixelRoof()`, `drawPixelGlow()` | Low-Level-16-Bit-Pixel-Art-Primitive auf dem ganzzahligen Raster (`P = 3`). |
+| [SpriteAtlasCache.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/SpriteAtlasCache.ts) | `SpriteAtlasCache`, `BakedSprite` | Offscreen-Sprite-Atlas für `P = 3`: bäckt Bäume, Totholz, Gestrüpp, Holzpolter, Hochsitze, Bildstöcke, Fachwerk-/Stadthäuser, Burgruinen, Aussichtstürme, Steinmännchen und Weidezäune einmalig vor. |
+| [ParticleSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/ParticleSystem.ts) | `ParticleSystem`, `WorldParticleKind` | Gekappter Welt-Partikel-Pool (max. 240) für Schritte, Rauch, Wasserfall-Gischt, Funken, Konfetti und Specht-Holzspäne. |
+| [LightingPostFx.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/LightingPostFx.ts) | `LightingPostFx`, `LightSource` | Horizont-Nebel, Tiefennebel-Schleier und additiver Post-Lighting-Pass (Golden-Hour/Nacht + Lichtkegel). |
+| [glyphBitmaps.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/font/glyphBitmaps.ts) | `GLYPH_BITMAPS`, `hasGlyphBitmap()`, `getGlyphBitmap()`, `PIXEL_FONT_5X7` | 10-Reihen-Proportional-Bitmap-Font (DE/EN) sowie 5×7-HUD-Font (inkl. `ÄÖÜ`, `↑↓`, `<>` und `★`). |
+| [ttfEncoder.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/font/ttfEncoder.ts) | `buildTtfBuffer()`, `calcSfntChecksum()` | Reiner binärer SFNT-TrueType-Encoder (10 Tabellen, Prüfsumme `0xB1B0AFBA`). |
+| [PixelFont.ts](file:///m:/UntitledHikingGame/elevation-zone/src/rendering/font/PixelFont.ts) | `PixelFont`, `PixelTextOptions` | Offscreen-gecachter Canvas-Textrenderer und `installWebFonts()` für `TrailPixel` (400 & 700). |
+
+---
+
+## 7. Procedural Web Audio Subsystem (`src/audio/` — `7` Module)
 
 ```mermaid
 flowchart LR
-    subgraph Sources["Audio-Quellen"]
-        Music["MenuMusicSequencer (Plucked + Pad)"]
-        Wind["AmbienceEngine (Wind + Canopy)"]
-        Water["AmbienceEngine (Water + LFO + Pan)"]
-        Rain["AmbienceEngine (Rain Bandpass)"]
-        SFX["SfxSynthesizer (Steps, BPM, Items, Camera, Navi)"]
-        Wild["WildlifeSynthesizer (Owl, Woodpecker, Squirrel, Rabbit, Deer, Birds)"]
+    subgraph EnvSources["Umgebungs-Quellen (gedämpft bei Kopfhörern)"]
+        Wind["AmbienceEngine (Wind, Blätter, Regen, Wasser)"]
+        Wild["WildlifeSynthesizer (Vögel, Kauz, Specht, Tiere)"]
+        EnvSfx["SfxSynthesizer (Schritte, Wanderer-Grüße)"]
     end
 
-    Sources --> Master["masterGain (gain: 1.05)"]
+    subgraph DirectSources["Direkt-Quellen (glasklar in Kopfhörern)"]
+        TrailMusic["TrailMusicEngine (6 Multi-Genre-Songs, Lookahead)"]
+        MenuMusic["MenuMusicSequencer (Akustik-Menümusik)"]
+        UiSfx["SfxSynthesizer (Vibration, Navi-Ping, Kamera, Items, Fanfaren)"]
+    end
+
+    EnvSources --> EnvBus["envBus: Lowpass (20kHz ↔ 420Hz) + Gain (1.0 ↔ 0.22)"]
+    EnvBus --> Master["masterGain (1.05)"]
+    DirectSources --> Master
     Master --> Comp["DynamicsCompressorNode (-18 dB, 3:1)"]
     Comp --> Dest["ctx.destination"]
 ```
 
 | Modul | Klasse / Exports | Verantwortlichkeit |
 | :--- | :--- | :--- |
-| [AudioContextManager.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/AudioContextManager.ts) | `AudioContextManager`, `ReadyAudioNodes` | Verwaltet den einzigen `AudioContext`, Master-Gain, Dynamikkompressor, 6-Sekunden-Pink-Noise-Buffer, User-Gesture-Unlock (`AbortController`), Mute-Flags und `dispose()`. |
-| [AmbienceEngine.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/AmbienceEngine.ts) | `AmbienceEngine`, `SpatialWaterKind` | Kontinuierliche Pink-Noise-Loops für Wind, Blätterdach, Regen und räumliches Wasser (Bach, Fluss, Wasserfall, See mit LFO-Plätschern & Stereo-Panning) sowie periodische Natur-Timer. |
-| [MenuMusicSequencer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/MenuMusicSequencer.ts) | `MenuMusicSequencer` | 16-taktige 4-Sektionen-Akustikmusik (`A -> B -> A' -> C`, 128 Schritte à 355 ms) plus Aufbruchs-Melodie (`playStartMarchMelody`). |
-| [SfxSynthesizer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/SfxSynthesizer.ts) | `SfxSynthesizer` | Schritte (Links/Rechts-Variation), Herzschlag-Doppelimpuls, Trinken, Riegel-Knuspern, Pflaster-Abreißgeräusch, Jacken-Reißverschluss, Kamera-Doppelklick, Smartphone-Navi-Ping, Fanfaren & Grüße. |
-| [WildlifeSynthesizer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/WildlifeSynthesizer.ts) | `WildlifeSynthesizer` | 4 Vogelgesang-Arten (FM-Modulation), Grillen, Donner, Laubrascheln, Waldkauz (`playOwlHoot`), Buntspecht (`playWoodpeckerTap`), Eichhörnchen (`playSquirrelChatter`), Hase (`playRabbitHop`), Reh/Steinbock (`playDeerAlert`). |
-| [SoundManager.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/SoundManager.ts) | `SoundManager`, `WorldAudioPort` | Einheitliche DI-Fassade über alle 5 Subsysteme; exportiert das schmale Interface `WorldAudioPort` für den World-Layer. |
+| [AudioContextManager.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/AudioContextManager.ts) | `AudioContextManager`, `ReadyAudioNodes` | Einziger `AudioContext`, Master-Gain, Dynamikkompressor, `envBus` mit `setHeadphonesMode()` (`420 Hz` / `0.22` Gain), Pink-Noise-Buffer, User-Gesture-Unlock (`AbortController`), Node-SSR-Guard und `dispose()`. |
+| [AmbienceEngine.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/AmbienceEngine.ts) | `AmbienceEngine`, `SpatialWaterKind` | Kontinuierliche Wind-, Blätterdach-, Regen- und räumliche Wasser-Loops über `envBus`. |
+| [MenuMusicSequencer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/MenuMusicSequencer.ts) | `MenuMusicSequencer` | 4-Sektionen-Akustik-Menümusik (`A -> B -> A' -> C`) plus Aufbruchs-Melodie (`playStartMarchMelody`). |
+| [TrailMusicEngine.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/TrailMusicEngine.ts) | `TrailMusicEngine`, `TRAIL_TRACK_DEFS`, `TrailTrackInfo`, `TrailMusicMood`, `TrailMusicContext` | 6-Song-Multi-Genre-Synthesizer-Workstation mit Lookahead-Sequencer (`25 ms` / `130 ms`), Swing-Support, `WaveShaperNode`-Overdrive-E-Gitarre, FM-Rhodes, Akustik-Strumming, Synth-Arps/Leads und Drum-Kit (*Morgenlicht, Nebel im Tal, Sonnenpfad, Gipfelglück, Felsgrat-Rock, Gipfelsturm!*). |
+| [SfxSynthesizer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/SfxSynthesizer.ts) | `SfxSynthesizer` | Schritte & Grüße (über `envBus`), Herzschlag, Trinken, Essen, Pflaster, Jacke, Kamera, Navi-Ping, **Handy-Taschenvibration (`playPhoneVibration` + Web Vibration API)**, Flow-Zone-Chime und Fanfaren. |
+| [WildlifeSynthesizer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/WildlifeSynthesizer.ts) | `WildlifeSynthesizer` | Alle Tierstimmen & Naturgeräusche (über `envBus`): 4 Vogelarten, Grillen, Donner, Laubrascheln, Waldkauz, Buntspecht, Eichhörnchen, Hase, Reh/Steinbock. |
+| [SoundManager.ts](file:///m:/UntitledHikingGame/elevation-zone/src/audio/SoundManager.ts) | `SoundManager`, `WorldAudioPort` | Einheitliche DI-Fassade über alle 6 Audio-Subsysteme inkl. `toggleTrailChillMusic()`, `nextTrailTrack()`, `getCurrentTrailTrackInfo()` und `setOnTrailTrackChanged()`. |
 
 ---
 
-## 8. Entities Layer (`src/entities/`)
+## 8. Entities Layer (`src/entities/` — `4` Module)
 
 | Modul | Klasse / Exports | Verantwortlichkeit |
 | :--- | :--- | :--- |
-| [Player.ts](file:///m:/UntitledHikingGame/elevation-zone/src/entities/Player.ts) | `Player` | Reine Simulations-Entität: Geschwindigkeit, Marschuhr, Höhenmeter, Herzfrequenz & Laktat, Ausdauer & MAX-Cap-Erosion, Thermobalance (Unterkühlung/Hitzestau), Blasen-Reibungsrisiko, Mental-Tief, Inventar (`[1]`–`[4]`), Smartphone-Akku, Umweg-Status, Fotoalbum und Benachrichtigungs-Queue. |
-| [PlayerSpriteRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/entities/PlayerSpriteRenderer.ts) | `drawCharacterSprite()`, `drawPlayerEntity()`, `PLAYER_SPRITE_P` | Wiederverwendbarer Pixel-Art-Charakter-Renderer (genutzt in-game, Welcome-Diorama, Weltkarte und Charakter-Editor) inkl. Flow-Aura, Tief-Wolke, Atemwölkchen, Aktionspartikeln und Nacht-Stirnlampe. |
-| [Atmosphere.ts](file:///m:/UntitledHikingGame/elevation-zone/src/entities/Atmosphere.ts) | `Atmosphere` | Simuliert die 24-Stunden-Uhr (Start 06:00 Uhr), Sonnenhöhe, Nachtfaktor, Wetter-Zustandsautomat (`CLEAR`, `MIST`, `RAIN`, `STORM`), Windböen, Post-Regen-Regenbogen, Sternschnuppen sowie Partikel-Pools. |
-| [AtmosphereRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/entities/AtmosphereRenderer.ts) | `AtmosphereRenderer`, `AtmosphereVisualState` | Rendert 14-Band-Himmel, blinkende Sterne, God-Rays, Pixel-Regenbogen, Wolken, Vögel, Blätter/Glühwürmchen, Schmetterlinge, Nebel, Regen sowie die dynamische Herzschlag-/Tunnelblick-Vignette. |
+| [Player.ts](file:///m:/UntitledHikingGame/elevation-zone/src/entities/Player.ts) | `Player` | Reine Simulations-Entität: Loadout-Gewicht & Gadget-Perks (`applyPackLoadout`), Geschwindigkeit, Marschuhr, Höhenmeter, Herzfrequenz & Laktat, Ausdauer & MAX-Cap, `IM FLOW`-Ladung & 1-km-Bonus, Bank-Erholung (`restOnBench`), Thermobalance, Blasenrisiko, Mental-Tief, Vorräte (`[1]`–`[4]`), Akku, Umweg und Fotoalbum. |
+| [PlayerSpriteRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/entities/PlayerSpriteRenderer.ts) | `drawCharacterSprite()`, `drawPlayerEntity()`, `PLAYER_SPRITE_P` | 16-Bit-Charakter-Renderer inkl. **Sitzpose auf der Holzbank**, schwebender **Musiknoten bei Kopfhörern**, Flow-Aura, Tief-Wolke, Atemwölkchen, Aktionspartikel und Stirnlampe. |
+| [Atmosphere.ts](file:///m:/UntitledHikingGame/elevation-zone/src/entities/Atmosphere.ts) | `Atmosphere` | 24-Stunden-Uhr, Sonnenhöhe, Nachtfaktor, Forecast-Synchronisation (`configureFromForecast`), Wetter-Zustandsautomat, Windböen, Regenbogen und Partikel-Pools. |
+| [AtmosphereRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/entities/AtmosphereRenderer.ts) | `AtmosphereRenderer`, `AtmosphereVisualState` | 18-Band-Himmel, Sterne, God-Rays, Pixel-Regenbogen, Wolken, Vögel, Schmetterlinge, Nebel, Regen und Herzschlag-Vignette. |
 
 ---
 
-## 9. World & Terrain Layer (`src/world/`)
+## 9. World & Terrain Layer (`src/world/` — `16` Module)
 
 | Modul | Exports | Verantwortlichkeit |
 | :--- | :--- | :--- |
-| [types.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/types.ts) | `HighlightType`, `SectorHighlight`, `WildlifeState`, `HikerNeedType`, `HikerNPC`, `CardIconType`, `ForegroundCardData`, `FloatingTextItem`, `WorldInteractionResult` | Welt-Datenmodelle für Sektor-Highlights, Wildtiere, Mitwandernde und Vordergrund-Karten. |
-| [TerrainMath.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/TerrainMath.ts) | `RouteOverrideType`, `RouteOverrideState`, `sampleTerrainNoise()`, `getSpatialRouteFactorAt()`, `sampleHeightAt()`, `samplePixelHeightAt()`, `sampleSlopeAt()`, `getSlopeSurfaceColor()`, `calculateStageElevationHm()` | Reine Höhen-, Steigungs- und Farb-Mathematik inklusive weicher Grat-/Talweg-Übergangsrampe (`350 m`) und gecachter Etappen-Höhenmeter-Integration. |
-| [HighlightSpawner.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/HighlightSpawner.ts) | `HighlightSpawner` | Verteilt Beerensträucher und Wanderstempel per Fisher-Yates-Shuffle zufällig (`0..N`) je Lauf, erkennt Gipfel/Täler je 820-m-Sektor, verhindert Spawns hinter der Ziellinie, verwaltet `[SPACE]`-Sammlungen und bewertet Fotomotive (`inspectPhotoSubject`). |
-| [NpcSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/NpcSystem.ts) | `NpcSystem` | Spawnt reguläre Mitwandernde, schnelle Überholer und Hilfesuchende (Pflaster, Riegel, Wasser, Wegweisung), steuert deren Geh-/Rast-KI, stoppt und feiert im Ziel und verarbeitet `[SPACE]`-Karma-Hilfe. |
-| [Terrain.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/Terrain.ts) | `Terrain` | Schlanker Welt-Koordinator (implementiert `TerrainSampler`), der `TerrainMath`, `HighlightSpawner`, `NpcSystem` und die 6 spezialisierten Renderer zusammenführt. |
+| [types.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/types.ts) | `HighlightType`, `SectorHighlight`, `WildlifeState`, `HikerNeedType`, `HikerNPC`, `CardIconType`, `ForegroundCardData`, `FloatingTextItem`, `WorldInteractionResult` | Welt-Datenmodelle inkl. `REST_BENCH`, `SIGNATURE_LANDMARK` und `COMPANION_GREET`. |
+| [EventClearance.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/EventClearance.ts) | `ReservedZone`, `ReservedZoneKind`, `isWorldXClear()`, `findClearWorldXInRange()`, `planStageForkKms()` | Zentrale räumliche Entflechtung & Weggabelungs-Planung, damit niemals zwei Events/Wahrzeichen/Bänke/VPs/Gefährten überlappen. |
+| [TerrainMath.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/TerrainMath.ts) | `RouteOverrideType`, `RouteOverrideState`, `sampleTerrainNoise()`, `getSpatialRouteFactorAt()`, `sampleHeightAt()`, `samplePixelHeightAt()`, `sampleSlopeAt()`, `getSlopeSurfaceColor()`, `calculateStageElevationHm()` | Reine Höhen-, Steigungs- und Farb-Mathematik inkl. `350 m` Grat-/Talweg-Rampe und gecachter Höhenmeter-Integration. |
+| [HighlightSpawner.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/HighlightSpawner.ts) | `HighlightSpawner` | Platziert Holz-Rastbänke, Beeren, Stempel, Quellen, Gipfel, Seen, Burgen, Türme und passive Natur streng außerhalb aller `ReservedZone`-Radien (niemals benachbarte interaktive Sektoren) und liefert Foto-Motiverkennung. |
+| [NpcSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/NpcSystem.ts) | `NpcSystem` | Plant & spawnt wiederkehrende Trail-Familie-Gefährten (mit Side-by-Side-Mitgehen) sowie reguläre Mitwandernde/Überholer; stuft Hilfesuchende in blockierten Zonen automatisch auf `NONE` herab. |
+| [TrailObstacleSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/TrailObstacleSystem.ts) | `TrailObstacleSystem`, `TrailObstacle`, `TrailObstacleKind` | Spawnt taktile Boden-Passagen (`ROOTS`, `PUDDLE`, `BOULDERS`) ausschließlich auf freien Rush-Abschnitten (außerhalb aller Schutzzonen/Bänke/Abzweige) mit großzügigem `[SPACE]`-Trittfenster. |
+| [Terrain.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/Terrain.ts) | `Terrain` | Welt-Koordinator (`TerrainSampler`): orchestriert `configureStageEvents()`, `TrailObstacleSystem`, `hasInteractiveEventNear()`, `SceneryClearingZone`, `tryInteractAtPlayer()`, Foto-Analyse und die 9 spezialisierten Welt-Renderer. |
 
-### World Renderers (`src/world/renderers/`)
+### World Renderers (`src/world/renderers/` — `9` Module)
 | Modul | Exports | Verantwortlichkeit |
 | :--- | :--- | :--- |
-| [ParallaxRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/ParallaxRenderer.ts) | `drawParallaxLayers()`, `drawForegroundGrassSilhouette()` | 3-stufiges Panorama mit atmosphärischem Horizont-Blending, Tiefennebel-Schleiern, fernen Höhenburgen, drehenden Windrädern sowie Vordergrund-Grashalmen & Farnen. |
-| [SceneryRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/SceneryRenderer.ts) | `drawSceneryProps()`, `drawGroundProfile()` | Pre-baked Bäume, Totholz, Unkraut-Gestrüpp, Holzpolter, Hochsitze, Bildstöcke, restaurierte & verwitterte Fachwerk-/Stadthäuser, weidende Alm-Kühe, Erdprofil & abgenutzte/gepflegte Wege je Mikro-Zone. |
-| [TrailGritRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/TrailGritRenderer.ts) | `getTrailGritFactor()`, `drawTrailSurfaceGrit()` | Organische Mikro-Zonen-Rauheit (`0..1`) sowie Boden-Details: Matschpfützen mit Regenringen, freiliegende Wurzeln, Straßenrisse, Unkraut in Pflasterfugen, Straßenpoller & urbaner Dreck. |
-| [LandmarkRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/LandmarkRenderer.ts) | `drawPixelStartArch()`, `drawPixelFinishArena()`, `drawBustlingVP()`, `drawStandardKmSign()`, `drawSpringFountain()`, `drawSummitVista()`, `drawMountainLake()`, `drawBerryPatch()`, `drawTrailShrine()`, `drawCastleRuin()`, `drawLookoutTower()`, `drawWideRiver()`, `drawStreamWithBridge()`, `drawCliffWaterfall()` | Alle großen Wegmarken, Burgruinen mit kreisenden Dohlen, Aussichtstürme, Verpflegungsposten (inkl. wedelndem Hütten-Hund), gelbe 5-km-Wanderwegweiser, Gewässer und interaktive Spots. |
-| [WildlifeRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/WildlifeRenderer.ts) | `drawFleeingWildlife()`, `drawOwlTree()`, `drawSquirrelTree()`, `drawWoodpeckerTree()`, `drawRustlingBush()` | Animierte Tiere (Hase, Reh, Steinbock, Waldkauz, Eichhörnchen, Buntspecht, raschelnder Busch) samt räumlicher Auslösung ihrer Tierstimmen. |
-| [NpcRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/NpcRenderer.ts) | `drawDynamicHikers()` | Rendert Mitwandernde, Stirnlampen, Ziel-Jubelsprünge und erzeugt dynamische Vorrats-Interaktionskarten. |
-| [PromptStackRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/PromptStackRenderer.ts) | `drawForegroundPrompts()` | 2D-Kollisionsauflösung (Aufwärts-Stacking, HUD-Aussparung) für Interaktionskarten, Spieler-Meldungen, schwebende Welt-Zurufe und Pixel-Icons. |
+| [ParallaxRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/ParallaxRenderer.ts) | `drawParallaxLayers()`, `drawForegroundGrassSilhouette()` | 3-stufiges Panorama, Tiefennebel, Windräder & Vordergrund-Gras. |
+| [SceneryRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/SceneryRenderer.ts) | `SceneryClearingZone`, `drawSceneryProps()`, `drawGroundProfile()`, `getAlignedGroundStartX()` | Mittelgrund-Props mit strikten **Lichtungs-/Platz-Schutzzonen (`SceneryClearingZone`)** um Wahrzeichen & VPs sowie welt-gelocktes Bodenprofil (kein Scroll-Ruckeln). |
+| [TrailGritRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/TrailGritRenderer.ts) | `getTrailGritFactor()`, `drawTrailSurfaceGrit()` | Pfützen, Wurzeln, Pflasterrisse, Unkraut, Poller & Mikro-Zonen-Rauheit. |
+| [TrailObstacleRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/TrailObstacleRenderer.ts) | `drawTrailObstacles()` | Rendert 16-Bit-Wurzeln, schimmernde Pfützen und Felsstufen direkt auf dem Pfad inkl. dezentem goldenen Timing-Pfeil (und `[SPACE]`-Keycap nur bei den ersten 3 Hindernissen). |
+| [LandmarkRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/LandmarkRenderer.ts) | `drawPixelStartArch()`, `drawPixelFinishArena()`, `drawBustlingVP()`, `drawStandardKmSign()`, `drawRestBench()`, `drawSpringFountain()`, `drawSummitVista()`, `drawMountainLake()`, `drawBerryPatch()`, `drawTrailShrine()`, `drawCastleRuin()`, `drawLookoutTower()`, `drawWideRiver()`, `drawStreamWithBridge()`, `drawCliffWaterfall()` | Alle großen Wegmarken, Holz-Rastbänke, Verpflegungsposten, 5-km-Wegweiser, Gewässer und interaktive Spots. |
+| [SignatureLandmarkRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/SignatureLandmarkRenderer.ts) | `drawSignatureLandmark()` | Individuell gepixelte 16-Bit-Wahrzeichen für alle 10 Sonder-Sehenswürdigkeiten (Viadukt, Windmühle, Märchenschloss, Triumphbogen, Steinkreis, Schiefer Turm, Eiserner Turm, Leuchtturm, Purpur-Torii, Gletscher-Sternwarte). |
+| [WildlifeRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/WildlifeRenderer.ts) | `drawFleeingWildlife()`, `drawOwlTree()`, `drawSquirrelTree()`, `drawWoodpeckerTree()`, `drawRustlingBush()` | Animierte Wildtiere inkl. räumlicher Auslösung ihrer Stimmen. |
+| [NpcRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/NpcRenderer.ts) | `drawDynamicHikers()` | Mitwandernde, Trail-Familie-Gefährten (mit Namens-/Stern-Badge & Begleit-Sprechblase), Stirnlampen und Ziel-Jubel. |
+| [PromptStackRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/world/renderers/PromptStackRenderer.ts) | `drawForegroundPrompts()` | Strikter **1-Fokus-Prompt-Stack**: max. 1 Aktionskarte, max. 1 Micro-Toast, 0 Ambient-Callouts bei aktiver Karte/Abzweig/Bankpause/Modal. |
 
 ---
 
-## 10. Game Engine Layer (`src/engine/`)
+## 10. Game Engine Layer (`src/engine/` — `5` Module)
 
 | Modul | Klasse / Exports | Verantwortlichkeit |
 | :--- | :--- | :--- |
-| [Game.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/Game.ts) | `Game`, `GameDependencies` | Zentraler Game-Loop-Orchestrator: verbindet Simulation, Audio, HUD, Modals und Endbedingungen (`EXHAUSTED`, `TIMEOUT`, `FINISHED`); bietet typisiertes `getPauseSnapshot()` und vollständiges `dispose()`. |
-| [InputController.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/InputController.ts) | `InputController`, `GameInputCallbacks` | Verwaltet `resize`, `wheel` und `keydown` über einen einzigen `AbortController` — garantierte Listener-Bereinigung bei `dispose()`. |
-| [NavigationSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/NavigationSystem.ts) | `NavigationSystem` | Plant GPX-Abzweigungen (häufiger in `CITY`/`VILLAGE`), zählt die 230-m-Reaktionsstrecke herunter und löst bei Versäumnis den Verlaufen-Umweg aus. |
-| [CoachSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/CoachSystem.ts) | `CoachSystem` | Bewertet situative Onboarding-Trigger (Mausrad, Steigung, Rot-Puls, Bergab-Erholung, Regenjacke, Blasenreibung) sowie manuelle `[H]`-Hilfe und persistiert gesehene Tipps über `SaveRepository`. |
-| [PhotoCaptureService.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/PhotoCaptureService.ts) | `captureTrailPostcard()` | Schneidet vor dem HUD-Pass einen `220×124`-Pixel-Ausschnitt um den Spieler aus dem Haupt-Canvas, fragt das wertvollste Motiv über `Terrain.inspectPhotoSubject()` ab und spielt das Kamera-Auslöser-Geräusch. |
+| [Game.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/Game.ts) | `Game`, `GameDependencies` | Zentraler Game-Loop-Orchestrator inkl. Bank-Pausenmodus, 6-Song-Playlist-Steuerung (`[M]`/`[N]`), Single-Modal-Lock, 3,5-s-Post-Modal-Cooldown und Endbedingungen. |
+| [InputController.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/InputController.ts) | `InputController`, `GameInputCallbacks` | Verwaltet `resize`, `wheel` und `keydown` via `AbortController` inkl. OS-Key-Repeat-Schutz für alle diskreten Tasten (`[1–4]`, `[H]`, `[F]`, `[M]`, `[N]`, `[I]`, `[SPACE]`). |
+| [NavigationSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/NavigationSystem.ts) | `NavigationSystem` | Plant GPX-Abzweigungen (`380 m` Reaktionsraum + doppelte Taschenvibration bei Kopfhörern, `320 m` ohne) und verschiebt Abzweige bei aktiven Events/Wahrzeichen/Bänken (`canTriggerJunction`). |
+| [CoachSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/CoachSystem.ts) | `CoachSystem` | Situative Onboarding-Tipps (strikt entflochten von Events/Abzweigen/Cooldowns) und manuelle `[I]`/`[?]`-Hilfe. |
+| [PhotoCaptureService.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/PhotoCaptureService.ts) | `captureTrailPostcard()` | Schneidet vor Prompts & HUD eine `220×124`-Pixel-Postkarte aus, bewertet das wertvollste Motiv (Wahrzeichen → Gefährte → Highlight → Wetter) und speichert es im Album & Bestimmungsbuch. |
 
 ---
 
-## 11. UI Layer (`src/ui/`)
+## 11. UI Layer (`src/ui/` — `15` Module)
 
-### Canvas HUD (`src/ui/hud/`)
+### Canvas HUD (`src/ui/hud/` — `2` Module)
 | Modul | Exports | Beschreibung |
 | :--- | :--- | :--- |
-| [HudPrimitives.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HudPrimitives.ts) | `HudPrimitives` | Gecachter 5×7-Pixeltext, moosige Holzrahmen (`drawNatureBox`) und animiertes Pixel-Herz (`drawBeatingHeart`). |
-| [HUD.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HUD.ts) | `HUD`, `HudGameSnapshot` | Control Center (Ausdauer-Balken + MAX-Cap, Krafteinsatz, BPM, Uhr/Wetter, Navi/Foto-Status, ruhige Buff-Pills), zentrierter Top-Center Action Alert (`drawTopActionAlert`), Dashboard inkl. 2-km-Höhenprofil-Sparkline (`drawElevationSparkline`, Distanz, Marschzeit, Tempo, Höhenmeter, Fortschritt, ETA-Prognose), 5-Slot-Bottom-Bar und Kamera-Sucherblitz. |
+| [HudPrimitives.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HudPrimitives.ts) | `HudPrimitives` | Gecachter 5×7-Pixeltext, moosige Holzrahmen (`drawNatureBox`) und animiertes Pixel-Herz. |
+| [HUD.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HUD.ts) | `HUD`, `HudGameSnapshot` | Control Center (Ausdauer, Krafteinsatz mit Live-Flow-Sweet-Spot, Puls, **`IM FLOW`-Balken**, Uhr/Wetter, **`[H]` Handy & `[F]` Foto**, **`[M]` Track-Anzeige & `[N] >>`**), Top-Center Action Alert (inkl. Vibrations-Shake & VP-Ankündigung), Dashboard (1:1-Terrain-Höhenprofil, VP-Timeline & VP-Chip-Leiste, ETA), 5-Slot-Bottom-Bar bzw. **Bank-Pausenleiste** und Kamera-Sucherblitz. |
 
-### In-Game Modals (`src/ui/modals/`)
+### In-Game Modals (`src/ui/modals/` — `6` Module)
 | Modul | Exports | Beschreibung |
 | :--- | :--- | :--- |
-| [modalKeyboard.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/modalKeyboard.ts) | `bindModalKeys()`, `renderModalKeyFooter()`, `ModalKeyboardOptions` | Einheitliche Capture-Phase-Tastatursteuerung für alle Dialoge und Overlays (`[SPACE]`/`Enter` = Weiter/Bestätigen, `[ESC]` = Schließen/Abbrechen) inkl. Open-Debounce und einheitlicher Tastatur-Fußzeile. |
-| [CoachModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/CoachModal.ts) | `renderCoachModal()` | Kontraststarkes Wander-Coach-Popup (`[I]` / `[?]`) mit optionalem Reset aller Tipps sowie `[SPACE]`/`[ESC]`. |
-| [AidStationModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/AidStationModal.ts) | `renderAidStationModal()`, `AidStationChoice` | Verpflegungsposten-Menü mit dynamisch empfohlener Standard-Rast (`[SPACE]`), `[1]`/`[2]`/`[3]` Schnellwahl und `[ESC]` Express-Weiterlauf. |
-| [TrailForkModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/TrailForkModal.ts) | `renderTrailForkModal()`, `TrailForkChoice` | Weggabelung: Felsgrat-Abkürzung (`[1]`) vs. Flacher Uferweg (`[2]` / `[SPACE]` / `[ESC]`). |
-| [PhoneNaviModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/PhoneNaviModal.ts) | `renderPhoneNaviModal()`, `NavDirection` | Pixel-Smartphone (`[H]`) mit GPX-Track-Anzeige, `[1]`/`[2]`- & Pfeiltasten, `[SPACE]` GPX folgen und `[ESC]` Wegstecken. |
-| [PauseModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/PauseModal.ts) | `renderPauseModal()` | Pause-Dialog inkl. komplettem Etappen- & VP-Plan, Kurz-Steuerung und `[SPACE]`/`[ESC]` Weiterwandern. |
+| [modalKeyboard.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/modalKeyboard.ts) | `bindModalKeys()`, `renderModalKeyFooter()`, `ModalKeyboardOptions` | Einheitliche Capture-Phase-Tastatursteuerung (`[SPACE]`/`Enter` = Weiter, `[ESC]` = Schließen) mit Open-Debounce. |
+| [CoachModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/CoachModal.ts) | `renderCoachModal()` | Pergament-Wander-Coach-Popup (`[I]` / `[?]`) mit Tipp-Reset. |
+| [AidStationModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/AidStationModal.ts) | `renderAidStationModal()`, `AidStationChoice` | Diegetische **VP-Hütten-Tafel** (rot-weißes Markisendach, 3 visuelle Rast-Karten, dynamische `[SPACE]`-Tipp-Empfehlung aus `aidStationAdvisor`). |
+| [TrailForkModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/TrailForkModal.ts) | `renderTrailForkModal()`, `TrailForkChoice` | Holz-Wegweiser-Schilder: Felsgrat-Abkürzung (`-0,8 km bis Ziel`, `[1]`) vs. Flacher Uferweg (`[2]` / `[SPACE]` / `[ESC]`). |
+| [PhoneNaviModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/PhoneNaviModal.ts) | `renderPhoneNaviModal()`, `NavDirection` | Pixel-Smartphone (`[H]`) mit GPX-Track-Karte, `[1]`/`[2]`- & Pfeiltasten, `[SPACE]` GPX folgen und `[ESC]` Wegstecken. |
+| [PauseModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/PauseModal.ts) | `renderPauseModal()` | Pergament-Wanderpass mit adaptiver Etappen-/VP-Leiste (überlappungsfrei auch auf 150-km-Ultras mit 15+ VPs) und sauber ausgerichtetem 2×4-Shortcut-Raster. |
 
-### Menu & Overlay Views (`src/ui/views/`)
+### Menu & Overlay Views (`src/ui/views/` — `7` Module)
 | Modul | Exports | Beschreibung |
 | :--- | :--- | :--- |
-| [WelcomeView.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/WelcomeView.ts) | `renderWelcomeView()` | Erststart-Willkommensscreen mit DE/EN-Sprachwahl und animiertem Lagerfeuer-Diorama (gibt Cleanup-Handle zurück). |
-| [WorldMapRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/WorldMapRenderer.ts) | `WorldMapRenderer`, `MapNodeCoord` | Lebendige Pixel-Art-Weltkarte mit Sternenhimmel, Schneegipfeln, Wasserfall/Fluss, P=4-Wanderpfad, Basislager, Steinbock-Klippe und aktuellem Spieler-Marker. |
-| [MainMenuView.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/MainMenuView.ts) | `renderMainMenuView()` | Kopfleiste (TP, Musik-Toggle, Sprach-Toggle, Charakter-Button), klickbare Etappen-Wegweiser, 2×2-Basislager-Upgrades und Etappen-Start-Panel. |
-| [CharacterCreatorModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/CharacterCreatorModal.ts) | `renderCharacterCreatorModal()` | Stardew-Valley-inspirierter Editor mit 6×3 Echtzeit-HSL-Slidern (ohne DOM-Reload beim Ziehen), Quick-Presets, Körperform, Frisuren-Karussell, Zufalls-Look und Live-Vorschau-Canvas. |
-| [StageSummaryModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/StageSummaryModal.ts) | `renderStageSummaryModal()` | Abschluss- & Abbruch-Auswertung mit transparenter TP-Aufschlüsselung (Strecke, Ziel, Tempo, Bestzeit, Karma, Entdeckungen, Fotos) und horizontal scrollbarem Pixel-Postkarten-Album. |
+| [WelcomeView.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/WelcomeView.ts) | `renderWelcomeView()` | Erststart-Screen mit *Rush & Rest*-Wappen, DE/EN-Sprachwahl und Lagerfeuer-Diorama. |
+| [WorldMapRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/WorldMapRenderer.ts) | `WorldMapRenderer`, `MapNodeCoord` | Animierte Pixel-Art-Weltkarte mit Etappenpfad, Basislager, Wasserfall und Spieler-Marker. |
+| [MainMenuView.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/MainMenuView.ts) | `renderMainMenuView()` | Hauptmenü mit *Rush & Rest*-Logo, Kopfleiste (TP, Album/Freunde, Musik, Sprache, Charakter), 2×2-Basislager-Upgrades, Tour-Vorschau (inkl. Sonder-Wahrzeichen-Ankündigung) sowie Schnellstart vs. Packtisch. |
+| [PackEditorModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/PackEditorModal.ts) | `renderPackEditorModal()` | Diegetischer **Hütten-Packtisch** mit 2 Reitern (`Rucksack packen & Gadgets` / `Ausrüstungs-Schrank & Shop`), Wetter-/Geländebericht, Sonder-Wahrzeichen-Hinweis, Live-Gewichtsbalken (Ultralight bis Überladen) und Default-Setup-Speicher. |
+| [PhotoGalleryModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/PhotoGalleryModal.ts) | `renderPhotoGalleryModal()` | 3-Tab-Wander-Tagebuch: **Meine Fotos** (nach Etappen gefilterte Postkarten-Galerie), **Bestimmungsbuch** (24 Motive inkl. 10 Wahrzeichen) und **Freunde** (aufgeräumte 6-Karten-Trail-Familie). |
+| [CharacterCreatorModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/CharacterCreatorModal.ts) | `renderCharacterCreatorModal()` | Charakter-Editor mit 6×3 HSL-Slidern, Presets, Körperform, Frisuren und Live-Canvas. |
+| [StageSummaryModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/views/StageSummaryModal.ts) | `renderStageSummaryModal()` | Abschluss- & Abbruch-Auswertung mit transparenter TP-Aufschlüsselung (inkl. Flow-Zone-TP, Gefährten-Begegnungen, Wahrzeichen) und Etappen-Postkarten-Album. |

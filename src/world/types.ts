@@ -116,6 +116,9 @@ export type WorldInteractionResult =
     | 'SIGNATURE_LANDMARK'
     | 'COMPANION_INTERACT'
     | 'REST_BENCH'
+    | 'TRAIL_STRIDE_ROOTS'
+    | 'TRAIL_STRIDE_PUDDLE'
+    | 'TRAIL_STRIDE_BOULDERS'
     | 'NPC_HELPED'
     | 'NPC_NO_ITEM'
     | null;

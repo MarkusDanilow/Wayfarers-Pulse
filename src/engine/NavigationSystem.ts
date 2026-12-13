@@ -24,8 +24,8 @@ export class NavigationSystem {
     public scheduleInitialCheck(): void {
         const theme = getLandscapeThemeForLevel(this.stageLevel);
         this.nextNavCheckKm = (theme === 'CITY' || theme === 'VILLAGE')
-            ? 2.8 + Math.random() * 1.6
-            : 4.2 + Math.random() * 2.0;
+            ? 2.4 + Math.random() * 1.4
+            : 3.6 + Math.random() * 1.8;
     }
 
     public getStatus(player: Player): NavStatus {
@@ -88,8 +88,8 @@ export class NavigationSystem {
             const theme = getLandscapeThemeForLevel(this.stageLevel);
             this.nextNavCheckKm = currentDistKm + (
                 (theme === 'CITY' || theme === 'VILLAGE')
-                    ? 3.6 + Math.random() * 2.0
-                    : 5.2 + Math.random() * 2.4
+                    ? 3.2 + Math.random() * 1.6
+                    : 4.5 + Math.random() * 1.8
             );
 
             const farFromFinish = !targetDistanceKm || (targetDistanceKm - currentDistKm > 1.2);
