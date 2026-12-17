@@ -36,7 +36,7 @@ _„Kilometer 38. Dein Puls arbeitet am Anstieg, der Wind rauscht durch die Tann
 - **Aktives Weg-Lesen & Kuppen-Gleit-Schwung:** Steige auf offenen Passagen per sauber getimtem **`[SPACE]`** über Wurzeln, Pfützen und Felsstufen für Flow-Schwung & Kombo-TP — und nimm beim Überqueren von Bergkuppen automatisch einen **Gleit-Schwung (`Glide`)** mit bergab!
 - **Diegetische Signale & Pur-Modus (`[TAB]`):** Flow-Bodenring, Gangart-Badge, Schweiß, Atem, Erschöpfung und Wetter-Reaktionen erscheinen direkt am Wanderer; das gesamte HUD lässt sich per **`[TAB]`** für den puren Natur-Modus ausblenden.
 - **Kein Stress-Overlap (`EventDirector`):** Zentrale FIFO-Event-Queue mit ruhigen Puffer-Sekunden zwischen Regenfronten, Abzweigungen, Buddys & Highlights, 5 Sekunden **Flow-Freeze** bei jeder Aktion und **Holz-Rastbänke** live am Wegesrand.
-- **6-Song-Kopfhörer-Playlist (`[M]` / `[N]`):** Von ruhiger Akustik (*Morgenlicht*) und geswingtem Rhodes-*Lo-Fi* über Indie-Folk (*Sonnenpfad*) und *Synth-Pop* (*Gipfelglück*) bis zu verzerrtem *Felsgrat-Rock* und 148-BPM-Electro-Rock (*Gipfelsturm!*). Mit Kopfhörern wird die Umgebung realistisch dumpf & leiser, während GPX-Abzweigungen per fühlbarer Handy-Vibration auffallen.
+- **18-Song-Kopfhörer-Playlist (`[M]` / `[N]`):** Lange, mehrteilige Kompositionen (`Intro → Strophe → Refrain → Bridge/Solo → Finale → Outro`, je ca. 55–85 Sek.) über **15 Genres & Stimmungen** — von ruhiger Akustik, trauriger Klavierballade, Lo-Fi, Cello-Streichern, Jazz & Cinematic-Instrumental über Folk, Indie-/Dance-Pop & 80s-Synthwave bis zu Emo-/Indie-Rock, Hard-Rock, Electro-Rock, Heavy Metal & Symphonic Power Metal. Mit Kopfhörern wird die Umgebung realistisch dumpf & leiser, während GPX-Abzweigungen per fühlbarer Handy-Vibration auffallen.
 - **Träge Herzfrequenz & Bergab-Glockenkurve:** Hoher Einsatz an steilen Anstiegen treibt den Puls über **168 BPM**; leichtes Gefälle regeneriert moderat Energie, steile Abstiege (`<= -10 %`, *BREMSEN!*) fordern Beine und Füße.
 - **Hütten-Packtisch & Wetterbericht:** Packe vor jeder Tour virtuell Wasser, Riegel, Pflaster, Jacke, Schuhe, Rucksack und Gadgets passend zum Wetter- und Geländebericht.
 
@@ -82,7 +82,7 @@ Jede Etappe besitzt ein eigenes Landschafts-Thema samt passendem Etappen-Namen:
 | **`[H]`** | Handy-GPX-Navi checken / zurück auf den Track finden |
 | **`[F]`** | Kamera auslösen (Pixel-Postkarte & Motiv-Bonus) |
 | **`[M]`** | Kopfhörer-Musik an-/ausschalten (dämpft Umgebung & aktiviert Abzweig-Vibration) |
-| **`[N]`** | Nächster Song in der 6-Track-Playlist (Ruhig → Lo-Fi → Fröhlich → Upbeat → Rock → Power) |
+| **`[N]`** | Nächster Song in der 18-Track-Playlist (Akustik · Ballade · Lo-Fi · Streicher · Jazz · Instrumental · Folk · Pop · Synthwave · Rock · Hard-Rock · Electro-Rock · Heavy & Power Metal) |
 | **`[TAB]`** | Ultra-Minimal-HUD komplett aus-/einblenden (Purer Natur-Modus) |
 | **`[LEERTASTE / SPACE]`** | Über Wurzeln/Pfützen/Steine steigen, Rastbänke, Highlights, Gefährten & **Weiter** |
 | **`[I]`** / **`[?]`** | Situativer Wander-Coach & Trail-Tipps |

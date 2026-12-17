@@ -10,13 +10,13 @@
 
 ## 1. Systemkontext & Architekturziele
 
-**RUSH & REST** ist eine vollständig clientseitige, taktische **2D-Weitwander-, Flow- & Entschleunigungs-Simulation** im 16-Bit-Pixel-Art-Stil mit 100 prozeduralen Etappen, Wetterbericht & virtuellem Rucksack-Packtisch, `IM FLOW`-Rhythmus-Mechanik, wiederkehrender Trail-Familie, Holz-Rastbänken, persistenter Postkarten-Galerie inkl. Foto-Bestimmungsbuch (10 exklusive Tour-Wahrzeichen), Smartphone-GPX-Navigation, 6-Song-Multi-Genre-Kopfhörermusik und zweisprachiger Oberfläche (`DE`/`EN`).
+**RUSH & REST** ist eine vollständig clientseitige, taktische **2D-Weitwander-, Flow- & Entschleunigungs-Simulation** im 16-Bit-Pixel-Art-Stil mit 100 prozeduralen Etappen, Wetterbericht & virtuellem Rucksack-Packtisch, `IM FLOW`-Rhythmus-Mechanik, wiederkehrender Trail-Familie, Holz-Rastbänken, persistenter Postkarten-Galerie inkl. Foto-Bestimmungsbuch (20 exklusive Tour-Wahrzeichen bis Level 100), Smartphone-GPX-Navigation, 18-Song-Multi-Genre-Kopfhörermusik und zweisprachiger Oberfläche (`DE`/`EN`).
 
 ### Zentrale Architektur-Treiber (Quality Attributes)
 
 | Priorität | Qualitätsziel | Architektonische Umsetzung |
 | :---: | :--- | :--- |
-| **P0** | **Zero-Runtime-Dependencies** | Keine UI-Frameworks, Audio-Engines oder externen CDN-Fonts; 16-Bit-Sprites, Partikel, Web-Audio-Synthese (inkl. 6-Song-Multi-Genre-Engine) und die TrueType-Schriftart `TrailPixel` werden vollständig lokal generiert. |
+| **P0** | **Zero-Runtime-Dependencies** | Keine UI-Frameworks, Audio-Engines oder externen CDN-Fonts; 16-Bit-Sprites, Partikel, Web-Audio-Synthese (inkl. 18-Song-Multi-Genre-Engine) und die TrueType-Schriftart `TrailPixel` werden vollständig lokal generiert. |
 | **P0** | **60 FPS Deterministic Simulation & Rendering** | Strikte Trennung von Simulation (`update(dt)`) und Canvas-Rendering (`draw()`), Offscreen-Sprite-Atlas (`SpriteAtlasCache`), Text-/Box-Caches (`PixelFont`, `HudPrimitives`) und einheitliche Weltkamera (`camX = Math.round(offset)`). |
 | **P0** | **Ruhiges, überlappungsfreies Pacing** | Zentrale räumliche Schutzzonen (`EventClearance`) + zeitlicher 3,5-s-Post-Modal-Cooldown + Single-Modal-Lock + 1-Fokus-Prompt-Stack garantieren, dass Events, Wahrzeichen, Bänke, GPX-Abzweige und Dialoge niemals kollidieren. |
 | **P1** | **Saubere Ressourcen-Lifecycles (Leak-Freiheit)** | Ein geteilter `SoundManager` (genau ein `AudioContext`), `AbortController` für alle Fenster-/Modal-Listener (`InputController`, `modalKeyboard`), konsequentes `cancelAnimationFrame` in allen Views. |
@@ -36,7 +36,7 @@ flowchart TD
 
     App --> Engine["src/engine/ (Game Loop, Input, Navi, Coach, Photo)"]
     App --> Views["src/ui/views/ & src/ui/modals/"]
-    App --> Audio["src/audio/ (Web Audio Facade, 6-Song Engine & EnvBus)"]
+    App --> Audio["src/audio/ (Web Audio Facade, 18-Song Engine & EnvBus)"]
     App --> Persist["src/persistence/ (SaveRepository & PhotoGalleryRepository)"]
 
     Engine --> World["src/world/ (Terrain, EventClearance, Spawner, NPCs, 8 Renderers)"]

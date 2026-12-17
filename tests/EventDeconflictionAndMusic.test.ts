@@ -108,47 +108,84 @@ test('NavigationSystem defers GPX junctions when canTriggerJunction is false and
     assert.equal(nav.isJunctionActive(), false);
 });
 
-test('TrailMusicEngine provides 6 distinct multi-genre tracks (Calm to High-Energy Rock) with clean cycling & smart context picking', () => {
-    assert.equal(TRAIL_TRACK_DEFS.length, 6, 'Music catalog should contain 6 distinct songs');
+test('TrailMusicEngine provides 18 longer multi-section multi-genre tracks (Calm/Sad/Chill/Melodic/Pop/Rock/Metal) with clean cycling & smart context picking', () => {
+    assert.equal(TRAIL_TRACK_DEFS.length, 18, 'Music catalog should contain 18 distinct songs');
 
     const moods = new Set(TRAIL_TRACK_DEFS.map(t => t.mood));
     assert.deepEqual(
         moods,
-        new Set(['CALM', 'CHILL', 'HAPPY', 'UPBEAT', 'ROCK', 'ENERGY']),
-        'Catalog must span all 6 moods from CALM to ENERGY'
+        new Set(['CALM', 'SAD', 'CHILL', 'MELODIC', 'HAPPY', 'UPBEAT', 'ROCK', 'ENERGY', 'METAL']),
+        'Catalog must span all 9 moods from CALM & SAD to ROCK, ENERGY, and METAL'
     );
 
-    // BPM should progress from relaxing calm (< 85) up to energetic rock/electro (>= 135)
-    assert.ok(TRAIL_TRACK_DEFS[0].bpm <= 82, 'First track should be calm slow tempo');
-    assert.ok(TRAIL_TRACK_DEFS[4].bpm >= 130, 'Rock track should be energetic rock tempo');
-    assert.ok(TRAIL_TRACK_DEFS[5].bpm >= 144, 'Peak Rush track should be high-energy tempo');
+    const styles = new Set(TRAIL_TRACK_DEFS.map(t => t.style));
+    assert.equal(styles.size, 15, 'Catalog should span all 15 distinct procedural genre arrangers');
+    assert.ok(styles.has('PIANO_BALLAD'), 'Must include sad/emotional piano ballad');
+    assert.ok(styles.has('MELODIC_STRINGS'), 'Must include melodic orchestral strings');
+    assert.ok(styles.has('COZY_JAZZ'), 'Must include jazz');
+    assert.ok(styles.has('INDIE_POP'), 'Must include indie/dance pop');
+    assert.ok(styles.has('SYNTHWAVE'), 'Must include 80s synthwave');
+    assert.ok(styles.has('HARD_ROCK'), 'Must include hard rock');
+    assert.ok(styles.has('HEAVY_METAL'), 'Must include heavy metal');
+    assert.ok(styles.has('POWER_METAL'), 'Must include symphonic power metal');
 
+    // Every song must be an extended multi-section composition (24-36 bars => ~52-85 seconds)
     for (const track of TRAIL_TRACK_DEFS) {
-        assert.equal(track.bars.length, 8, `Track ${track.id} should have 8 structured bars`);
+        assert.ok(
+            track.bars.length >= 24 && track.bars.length <= 36,
+            `Track ${track.id} should be 24-36 bars long (got ${track.bars.length})`
+        );
+        const approxSec = (track.bars.length * 4 * 60) / track.bpm;
+        assert.ok(
+            approxSec >= 48 && approxSec <= 100,
+            `Track ${track.id} duration (${approxSec.toFixed(1)}s) should sit comfortably around 50-95s`
+        );
+        const sections = new Set(track.bars.map(b => b.section));
+        assert.ok(sections.has('INTRO'), `Track ${track.id} must have an INTRO section`);
+        assert.ok(sections.has('VERSE'), `Track ${track.id} must have a VERSE section`);
+        assert.ok(sections.has('CHORUS'), `Track ${track.id} must have a CHORUS section`);
+        assert.ok(sections.has('OUTRO'), `Track ${track.id} must have an OUTRO section`);
+
         for (const bar of track.bars) {
             assert.equal(bar.melody.length, 16, `Track ${track.id} melody bars must have 16 sixteenth-note steps`);
+            assert.ok(bar.chord.length >= 3, `Track ${track.id} chord voicing must have at least 3 notes`);
+            if (bar.riff) {
+                assert.equal(bar.riff.length, 16, `Track ${track.id} riff bars must have 16 sixteenth-note steps`);
+            }
         }
     }
 
     const audioMgr = new AudioContextManager();
     const engine = new TrailMusicEngine(audioMgr);
+    assert.equal(engine.getTrackCount(), 18);
     const seenIds: string[] = [];
     engine.selectTrack(0, false);
     seenIds.push(engine.getCurrentTrackInfo().id);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 18; i++) {
         const next = engine.nextTrack();
         seenIds.push(next.id);
     }
-    // After 6 skips from index 0, we wrap smoothly back to index 0
-    assert.equal(seenIds[0], seenIds[6]);
-    assert.equal(new Set(seenIds.slice(0, 6)).size, 6, 'All 6 unique tracks must be reachable via nextTrack()');
+    // After 18 skips from index 0, we wrap smoothly back to index 0
+    assert.equal(seenIds[0], seenIds[18]);
+    assert.equal(new Set(seenIds.slice(0, 18)).size, 18, 'All 18 unique tracks must be reachable via nextTrack()');
 
-    // Smart context mood picking: BENCH picks calm/lo-fi (0 or 1), FLOW picks rock/energy (4 or 5)
-    for (let trial = 0; trial < 20; trial++) {
-        const benchPick = engine.pickSmartTrackForContext('BENCH');
-        assert.ok(benchPick === 0 || benchPick === 1, `BENCH context picked unexpected track index ${benchPick}`);
-        const flowPick = engine.pickSmartTrackForContext('FLOW');
-        assert.ok(flowPick === 4 || flowPick === 5, `FLOW context picked unexpected track index ${flowPick}`);
+    // Smart context mood picking:
+    // - BENCH picks calm/sad/chill/melodic tracks <= 96 BPM
+    // - FLOW picks high-intensity rock/energy/metal tracks
+    for (let trial = 0; trial < 40; trial++) {
+        const benchIdx = engine.pickSmartTrackForContext('BENCH');
+        const benchDef = TRAIL_TRACK_DEFS[benchIdx];
+        assert.ok(
+            benchDef.bpm <= 96 && ['CALM', 'SAD', 'CHILL', 'MELODIC'].includes(benchDef.mood),
+            `BENCH context picked unexpected track ${benchDef.id} (${benchDef.mood}, ${benchDef.bpm} BPM)`
+        );
+
+        const flowIdx = engine.pickSmartTrackForContext('FLOW');
+        const flowDef = TRAIL_TRACK_DEFS[flowIdx];
+        assert.ok(
+            ['ROCK', 'ENERGY', 'METAL'].includes(flowDef.mood),
+            `FLOW context picked unexpected track ${flowDef.id} (${flowDef.mood})`
+        );
     }
 
     engine.stop();

@@ -103,9 +103,12 @@ Maximal `8` Fotos pro Etappe (`10` mit Powerbank, `-2 %` Akku je Foto):
 - **Klassische Motive:** Burgruine `+22 TP`, Aussichtsturm/Kauz/Specht/Wildtier/Regenbogen `+20 TP`, Eichhörnchen/Busch-Tier/Ziel `+18 TP`, Wasserfall/Bergsee/Gipfel `+15 TP`, Quelle/Stempel/Brücke/Nacht `+12 TP`, Beeren/Bank/Nebel/Stadt `+10 TP`, Trail-Erinnerung `+3 TP`.
 - **Tele-Aufstecklinse:** `+85 %` Erkennungsreichweite & `+50 %` Foto-TP.
 
-### 4.3 6-Song-Multi-Genre-Musik (`TrailMusicEngine`)
-1. `Morgenlicht` (`CALM`, `78 BPM`) · 2. `Nebel im Tal` (`CHILL / LO-FI`, `86 BPM`) · 3. `Sonnenpfad` (`HAPPY`, `116 BPM`) · 4. `Gipfelglück` (`UPBEAT`, `124 BPM`) · 5. `Felsgrat-Rock` (`ROCK`, `136 BPM`) · 6. `Gipfelsturm!` (`ENERGY`, `148 BPM`).  
-Startet kontextsensitiv (Bank → Calm/Lo-Fi, Flow → Rock/Energy, Trail → Mix), wechselt nach 2 Durchläufen automatisch weiter oder sofort per **`[N]`**.
+### 4.3 18-Song-Multi-Genre-Musik (`TrailTrackCatalog` & `TrailMusicEngine`)
+18 mehrteilige Kompositionen (`24–36` Takte = ca. `52–85 s` pro Song mit `INTRO → VERSE → CHORUS → BRIDGE/SOLO → CHORUS → OUTRO`) über **15 Genres & 9 Stimmungen**:
+- **Ruhig, Traurig & Chill:** `Morgenlicht` (Akustik, 78 BPM) · `Regentropfen` (Traurige Klavierballade, 68 BPM) · `Nebel im Tal` (Lo-Fi, 86 BPM) · `Abendrot-Elegie` (Melancholische Streicher, 74 BPM) · `Hütten-Jazz` (Cozy Jazz, 94 BPM) · `Sternenpfad` (Cinematic Instrumental, 92 BPM).
+- **Fröhlich, Melodisch & Pop:** `Sonnenpfad` (Happy Folk, 116 BPM) · `Sommerbrise` (Indie-Pop, 118 BPM) · `Gipfelglück` (Synth-Pop, 124 BPM) · `Nachtlicht-Drive` (80s Synthwave, 112 BPM) · `Tanz der Winde` (Celtic Folk, 128 BPM) · `Herzschlag` (Dance-Pop, 126 BPM).
+- **Rock, Energie & Metal:** `Wolkenbruch` (Emo-Rock, 108 BPM) · `Felsgrat-Rock` (Indie-Rock, 136 BPM) · `Donnerpass` (Hard-Rock, 142 BPM) · `Gipfelsturm!` (Electro-Rock, 148 BPM) · `Eisengrat` (Heavy Metal, 156 BPM) · `Sturmkrone` (Symphonic Power Metal, 166 BPM).  
+Startet kontextsensitiv (Bank → ruhige/melancholische/chillige Tracks ≤ 96 BPM, Flow → Rock/Energy/Metal, Trail → volle 18-Song-Vielfalt), wechselt nach vollständigem Durchlauf automatisch weiter oder sofort per **`[N]`**.
 
 ---
 
