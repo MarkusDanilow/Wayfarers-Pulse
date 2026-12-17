@@ -6,6 +6,7 @@ import { Atmosphere } from '../src/entities/Atmosphere';
 import { Player } from '../src/entities/Player';
 import type { ReservedZone } from '../src/world/EventClearance';
 import { TrailObstacleSystem } from '../src/world/TrailObstacleSystem';
+import { getSceneryAlphaAt } from '../src/world/renderers/SceneryRenderer';
 
 function makeFlatSampler(slopeRef: { slope: number; offset: number }): TerrainSampler {
     return {
@@ -122,6 +123,37 @@ test('TrailObstacleSystem avoids reserved zones, dissolves during GPX junctions,
     player.triggerMinorStumble('PUDDLE');
     assert.equal(player.cleanStrideStreak, 0);
     assert.ok(player.stumbleTimer > 0);
+});
+
+test('TrailObstacleSystem preserves visible obstacles when suppressSpawning toggles and smoothly fades backdrop alpha', () => {
+    const sys = new TrailObstacleSystem();
+    sys.setQuietMode(true);
+    sys.spawnGuaranteedObstacle(600, 'ROOTS');
+
+    // Even when suppressSpawning is true (e.g. approaching a highlight down the trail), existing visible obstacle stays ACTIVE!
+    for (let f = 0; f < 12; f++) {
+        sys.update(200, 500, 'FOREST', 'CLEAR', 12, [], () => false, true, 1.0, false);
+    }
+    const obs = sys.getObstacles()[0];
+    assert.equal(obs.state, 'ACTIVE', 'Already-visible obstacle must NOT vanish when spawning is suppressed');
+    assert.ok(obs.dimStrength > 0.9, `Expected backdrop dimStrength near 1, got ${obs.dimStrength}`);
+
+    const alphaBehind = getSceneryAlphaAt(600, [{ worldX: 600, halfWidth: 66, dimStrength: obs.dimStrength }]);
+    assert.ok(alphaBehind < 0.45 && alphaBehind >= 0.34, `Expected translucent backdrop ~0.34, got ${alphaBehind}`);
+    assert.equal(getSceneryAlphaAt(900, [{ worldX: 600, halfWidth: 66, dimStrength: obs.dimStrength }]), 1.0);
+
+    // Clear the obstacle -> dimStrength glides smoothly back down to 0 -> backdrop returns cleanly to 100% opaque!
+    assert.equal(sys.tryCleanStrideAt(520), 'ROOTS');
+    for (let f = 0; f < 20; f++) {
+        sys.update(220, 520, 'FOREST', 'CLEAR', 12, [], () => false, false, 1.0, false);
+    }
+    assert.equal(sys.getObstacles()[0].dimStrength, 0);
+    assert.equal(getSceneryAlphaAt(600, [{ worldX: 600, halfWidth: 66, dimStrength: 0 }]), 1.0);
+
+    // Urgent GPX junction dissolves active upcoming obstacles cleanly
+    sys.spawnGuaranteedObstacle(700, 'PUDDLE');
+    sys.update(220, 520, 'FOREST', 'CLEAR', 12, [], () => false, true, 1.0, true);
+    assert.equal(sys.getObstacles().find(o => o.worldX === 700)?.state, 'CLEARED');
 });
 
 test('Atmosphere telegraphs approaching rain/storm front 10 seconds before wet weather starts', () => {

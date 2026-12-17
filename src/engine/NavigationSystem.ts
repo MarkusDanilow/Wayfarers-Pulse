@@ -15,6 +15,7 @@ export class NavigationSystem {
     private junctionMetersLeft = 0;
     private junctionSecondBuzzSent = false;
     private trueDirection: NavDirection = 'LEFT';
+    private deferredJunctionPending = false;
 
     constructor(stageLevel: number) {
         this.stageLevel = stageLevel;
@@ -39,6 +40,54 @@ export class NavigationSystem {
 
     public isJunctionActive(): boolean {
         return this.junctionActive;
+    }
+
+    public consumeDeferredJunctionRequest(): boolean {
+        if (!this.deferredJunctionPending) return false;
+        this.deferredJunctionPending = false;
+        return true;
+    }
+
+    public triggerQueuedJunction(
+        currentDistKm: number,
+        targetDistanceKm: number | undefined,
+        activeVpKmList: readonly number[],
+        player: Player,
+        onPhonePing: () => void,
+        onPhoneVibration?: () => void
+    ): boolean {
+        if (this.junctionActive || player.offTrackMeters > 0) return false;
+        const theme = getLandscapeThemeForLevel(this.stageLevel);
+        this.nextNavCheckKm = currentDistKm + (
+            (theme === 'CITY' || theme === 'VILLAGE')
+                ? 3.8 + Math.random() * 1.6
+                : 5.0 + Math.random() * 1.8
+        );
+
+        const farFromFinish = !targetDistanceKm || (targetDistanceKm - currentDistKm > 1.2);
+        const farFromVp = !activeVpKmList.some(vp => Math.abs(vp - currentDistKm) < 0.75);
+        if (!farFromFinish || !farFromVp) {
+            return false;
+        }
+
+        const withHeadphones = player.isListeningToMusic;
+        this.junctionActive = true;
+        this.junctionSecondBuzzSent = false;
+        this.junctionMetersLeft = withHeadphones ? 380 : 320;
+        this.trueDirection = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
+        player.notifySimple(
+            withHeadphones
+                ? tr('((📱)) VIBRIERT! ABZWEIGUNG · [H]', '((📱)) BUZZ! JUNCTION · [H]')
+                : tr('📱 ABZWEIGUNG! [H] HANDY-NAVI!', '📱 JUNCTION! [H] PHONE NAVI!'),
+            withHeadphones ? '#ffd166' : '#7cd1ff',
+            3.4
+        );
+        if (withHeadphones) {
+            onPhoneVibration?.();
+        } else {
+            onPhonePing();
+        }
+        return true;
     }
 
     public getTrueDirection(): NavDirection {
@@ -96,41 +145,19 @@ export class NavigationSystem {
 
         if (currentDistKm >= this.nextNavCheckKm && player.offTrackMeters <= 0) {
             if (!canTriggerJunction) {
-                // Politely wait until the trail is calm and completely free of landmarks/benches/events
-                this.nextNavCheckKm = currentDistKm + 0.45;
+                // Hand off politely to EventDirector so GPX junctions never collide with buddies, weather, or landmarks!
+                this.deferredJunctionPending = true;
+                this.nextNavCheckKm = currentDistKm + 0.85;
                 return;
             }
-
-            const theme = getLandscapeThemeForLevel(this.stageLevel);
-            this.nextNavCheckKm = currentDistKm + (
-                (theme === 'CITY' || theme === 'VILLAGE')
-                    ? 3.2 + Math.random() * 1.6
-                    : 4.5 + Math.random() * 1.8
+            this.triggerQueuedJunction(
+                currentDistKm,
+                targetDistanceKm,
+                activeVpKmList,
+                player,
+                onPhonePing,
+                onPhoneVibration
             );
-
-            const farFromFinish = !targetDistanceKm || (targetDistanceKm - currentDistKm > 1.2);
-            const farFromVp = !activeVpKmList.some(vp => Math.abs(vp - currentDistKm) < 0.7);
-
-            if (farFromFinish && farFromVp) {
-                const withHeadphones = player.isListeningToMusic;
-                this.junctionActive = true;
-                this.junctionSecondBuzzSent = false;
-                // Wearing headphones sharpens focus & triggers clear pocket vibration with extra reaction room!
-                this.junctionMetersLeft = withHeadphones ? 380 : 320;
-                this.trueDirection = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
-                player.notifySimple(
-                    withHeadphones
-                        ? tr('((📱)) VIBRIERT! ABZWEIGUNG · [H]', '((📱)) BUZZ! JUNCTION · [H]')
-                        : tr('📱 ABZWEIGUNG! [H] HANDY-NAVI!', '📱 JUNCTION! [H] PHONE NAVI!'),
-                    withHeadphones ? '#ffd166' : '#7cd1ff',
-                    3.4
-                );
-                if (withHeadphones) {
-                    onPhoneVibration?.();
-                } else {
-                    onPhonePing();
-                }
-            }
         }
     }
 }

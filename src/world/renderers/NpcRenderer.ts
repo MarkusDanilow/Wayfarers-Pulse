@@ -192,21 +192,32 @@ export function drawDynamicHikers(
                             tr('🗺️ Weg?', '🗺️ Lost?'));
             floatingTexts.push({
                 x: px,
-                y: groundY - 27 * P + bounce,
+                y: groundY - 40 * P + bounce,
                 text: shortAsk,
                 color: npc.needType === 'COMPANION_GREET' ? (npc.companionBadgeCol ?? '#ffd166') : '#ffd166'
             });
-        } else if (npc.interacted && npc.walkingWithPlayerMeters && npc.walkingWithPlayerMeters > 0) {
-            // Friendly floating banter while hiking side-by-side with your Trail-Familie buddy!
-            const walkQuote = npc.companionWalkLine || tr('Gemeinsam im Flow!', 'Hiking together!');
-            floatingTexts.push({
-                x: px,
-                y: groundY - 27 * P,
-                text: `${npc.companionIcon ?? '🤝'} ${npc.companionName}: "${walkQuote}"`,
-                color: npc.companionBadgeCol ?? '#ffd166'
-            });
+        } else if (npc.interacted) {
+            // Once greeted/helped, NEVER keep a heavy dark popup card over the hikers' heads!
+            // Show only a whisper-light single-line callout high above while walking together or passing by.
+            if (npc.companionId && npc.walkingWithPlayerMeters && npc.walkingWithPlayerMeters > 0) {
+                const walkQuote = npc.companionWalkLine || tr('Gemeinsam im Flow!', 'Hiking together!');
+                floatingTexts.push({
+                    x: px,
+                    y: groundY - 46 * P,
+                    text: `${npc.companionIcon ?? '🤝'} ${npc.companionName}: "${walkQuote}"`,
+                    color: npc.companionBadgeCol ?? '#ffd166'
+                });
+            } else if (!npc.companionId && absDist < 140) {
+                floatingTexts.push({
+                    x: px,
+                    y: groundY - 40 * P,
+                    text: tr('✓ Danke!', '✓ Thanks!'),
+                    color: '#a3d977'
+                });
+            }
         } else if (absDist < 210) {
-            queueNpcQuestCard(npc, px, groundY - 26 * P, absDist, waypointShortText, pendingCards, player);
+            // Position quest/greeting card cleanly high in the open sky above BOTH hikers & gait arrows!
+            queueNpcQuestCard(npc, px, groundY - 48 * P, absDist, waypointShortText, pendingCards, player);
         }
     }
 }
@@ -246,20 +257,6 @@ function queueNpcQuestCard(
     }
 
     if (npc.interacted) {
-        pendingCards.push({
-            anchorX: px,
-            anchorY,
-            distToPlayer: absDist,
-            iconType,
-            borderCol: npc.companionBadgeCol ?? '#8cb369',
-            line1Text: npc.companionId
-                ? `${npc.companionIcon ?? '🤝'} ${npc.companionName?.toUpperCase()} · ${tr('TRAIL-FAMILIE!', 'TRAIL FAMILY!')}`
-                : tr('✓ GEHOLFEN! DANKE!', '✓ HELPED! THANKS!'),
-            line1Col: '#a3d977',
-            line2Text: npc.thankYouText,
-            line2Col: '#ffffff',
-            actionable: false
-        });
         return;
     }
 

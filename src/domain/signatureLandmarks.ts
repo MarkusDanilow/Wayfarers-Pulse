@@ -11,7 +11,17 @@ export type SignatureLandmarkId =
     | 'sig_iron_tower'
     | 'sig_lighthouse'
     | 'sig_crimson_torii'
-    | 'sig_glacier_observatory';
+    | 'sig_glacier_observatory'
+    | 'sig_ancient_colonnade'
+    | 'sig_sky_bridge'
+    | 'sig_golden_pagoda'
+    | 'sig_basalt_monolith'
+    | 'sig_vintage_ferris'
+    | 'sig_crystal_grotto'
+    | 'sig_steam_viaduct'
+    | 'sig_summit_colossus'
+    | 'sig_aurora_dome'
+    | 'sig_legend_crown';
 
 export interface SignatureLandmarkDef {
     id: SignatureLandmarkId;
@@ -28,8 +38,9 @@ export interface SignatureLandmarkDef {
 }
 
 /**
- * Hand-curated roster of 10 unique world-wonder / sightseeing highlights tied to specific stages
- * (e.g. "Der Eiserne Turm" exclusively on Tour #12!). Always announced in advance before starting.
+ * Hand-curated roster of 20 unique world-wonder / sightseeing highlights distributed irregularly
+ * from Stage #1 all the way to the grand Stage #100 finale (e.g. "Der Eiserne Turm" on #12,
+ * "Nostalgie-Riesenrad" on #63, "Krone der 100 Gipfel" on #100). Always announced before starting.
  */
 export const SIGNATURE_LANDMARKS: readonly SignatureLandmarkDef[] = [
     {
@@ -150,6 +161,126 @@ export const SIGNATURE_LANDMARKS: readonly SignatureLandmarkDef[] = [
         teaserEn: 'High-alpine gleaming observatory dome perched amid eternal snows',
         photoBonusTp: 100,
         visitBonusTp: 45,
+        positionRatio: 0.58
+    },
+    {
+        id: 'sig_ancient_colonnade',
+        stageLevel: 35,
+        icon: '🏛️',
+        nameDe: 'Versunkener Säulentempel',
+        nameEn: 'Sunken Temple Colonnade',
+        teaserDe: 'Efeuumrankte Marmor-Säulenhalle mit goldenem Giebel mitten im Hochland',
+        teaserEn: 'Ivy-draped marble temple colonnade with golden pediment in the highlands',
+        photoBonusTp: 105,
+        visitBonusTp: 45,
+        positionRatio: 0.46
+    },
+    {
+        id: 'sig_sky_bridge',
+        stageLevel: 41,
+        icon: '🌉',
+        nameDe: 'Nebel-Hängebrücke',
+        nameEn: 'Cloud Suspension Bridge',
+        teaserDe: 'Spektakuläre rote Hängebrücke mit wehenden Gebetsfahnen über der Schlucht',
+        teaserEn: 'Dramatic crimson suspension bridge strung with fluttering mountain flags',
+        photoBonusTp: 110,
+        visitBonusTp: 45,
+        positionRatio: 0.52
+    },
+    {
+        id: 'sig_golden_pagoda',
+        stageLevel: 48,
+        icon: '🏯',
+        nameDe: 'Goldene Bergpagode',
+        nameEn: 'Golden Mountain Pagoda',
+        teaserDe: 'Fünfstöckige Tempel-Pagode mit geschwungenen Dächern und warmen Laternen',
+        teaserEn: 'Five-tier mountain pagoda with curved eaves and warm paper lanterns',
+        photoBonusTp: 115,
+        visitBonusTp: 50,
+        positionRatio: 0.54
+    },
+    {
+        id: 'sig_basalt_monolith',
+        stageLevel: 55,
+        icon: '🌋',
+        nameDe: 'Vulkan-Basaltobelisk',
+        nameEn: 'Volcanic Basalt Obelisk',
+        teaserDe: 'Gewaltiger schwarzer Basalt-Monolith mit glühenden Bernstein-Adern',
+        teaserEn: 'Towering black volcanic monolith veined with glowing amber fissures',
+        photoBonusTp: 120,
+        visitBonusTp: 50,
+        positionRatio: 0.49
+    },
+    {
+        id: 'sig_vintage_ferris',
+        stageLevel: 63,
+        icon: '🎡',
+        nameDe: 'Nostalgie-Riesenrad',
+        nameEn: 'Vintage Ferris Wheel',
+        teaserDe: 'Gemächlich drehendes Lichter-Riesenrad mit bunten Holzgondeln am Horizont',
+        teaserEn: 'Slowly turning fairground Ferris wheel with glowing vintage cabins',
+        photoBonusTp: 125,
+        visitBonusTp: 50,
+        positionRatio: 0.51
+    },
+    {
+        id: 'sig_crystal_grotto',
+        stageLevel: 71,
+        icon: '💎',
+        nameDe: 'Kristall-Eisgrotte',
+        nameEn: 'Crystal Ice Cavern',
+        teaserDe: 'Funkelnde azurblaue Gletscherkristalle, die von innen heraus leuchten',
+        teaserEn: 'Towering faceted sapphire glacier crystals glowing from within',
+        photoBonusTp: 130,
+        visitBonusTp: 55,
+        positionRatio: 0.56
+    },
+    {
+        id: 'sig_steam_viaduct',
+        stageLevel: 79,
+        icon: '🚂',
+        nameDe: 'Dampflok-Bergviadukt',
+        nameEn: 'Heritage Steam Viaduct',
+        teaserDe: 'Alte Gebirgsbahn-Brücke, über die eine historische Dampflok schnauft',
+        teaserEn: 'Grand mountain stone viaduct crossed by a puffing heritage steam train',
+        photoBonusTp: 135,
+        visitBonusTp: 55,
+        positionRatio: 0.47
+    },
+    {
+        id: 'sig_summit_colossus',
+        stageLevel: 87,
+        icon: '🗿',
+        nameDe: 'Gipfelwächter-Koloss',
+        nameEn: 'Summit Guardian Colossus',
+        teaserDe: 'Monumentale Bronze-Statue eines Ur-Wanderers mit leuchtender Laterne',
+        teaserEn: 'Colossal weathered bronze wanderer statue holding a bright summit beacon',
+        photoBonusTp: 145,
+        visitBonusTp: 60,
+        positionRatio: 0.55
+    },
+    {
+        id: 'sig_aurora_dome',
+        stageLevel: 94,
+        icon: '🌌',
+        nameDe: 'Polarlicht-Glaskuppel',
+        nameEn: 'Aurora Glass Conservatory',
+        teaserDe: 'Viktorianisches Glas-Palmenhaus unter tanzenden smaragdgrünen Polarlichtern',
+        teaserEn: 'Ornate Victorian glass dome shimmering beneath emerald aurora ribbons',
+        photoBonusTp: 160,
+        visitBonusTp: 65,
+        positionRatio: 0.53
+    },
+    {
+        id: 'sig_legend_crown',
+        stageLevel: 100,
+        icon: '👑',
+        nameDe: 'Krone der 100 Gipfel',
+        nameEn: 'Crown of the 100th Peak',
+        teaserDe: 'Legendäres goldenes Gipfel-Monument mit ewiger Flamme – nur auf Etappe #100!',
+        teaserEn: 'Legendary gilded summit monument with eternal beacon — exclusive to Stage #100!',
+        photoBonusTp: 250,
+        visitBonusTp: 100,
         positionRatio: 0.58
     }
 ];

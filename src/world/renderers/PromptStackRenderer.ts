@@ -30,9 +30,9 @@ export function drawForegroundPrompts(
     const MAX_UI_WIDTH = 1600;
     const uiWidth = Math.min(screenWidth, MAX_UI_WIDTH);
     const offsetX = Math.floor((screenWidth - uiWidth) / 2);
-    const leftHudRight = offsetX + 18 + 256;
-    const rightHudLeft = offsetX + uiWidth - 318 - 16;
-    const topHudBottom = 326;
+    const leftHudRight = offsetX + 18 + 264;
+    const rightHudLeft = offsetX + uiWidth - 334 - 16;
+    const topHudBottom = 374;
 
     const placedRects: PlacedRect[] = [];
     const gapX = 10;
@@ -178,14 +178,14 @@ function measureActionCard(card: ForegroundCardData): {
     cleanTitle: string;
 } {
     const { hasSpaceKey, cleanTitle } = parseActionTitle(card.line1Text);
-    const keycapW = hasSpaceKey ? 82 : 0;
+    const keycapW = hasSpaceKey ? 78 : 0;
     const w1 = PixelFont.measureText(cleanTitle, { pixelSize: 2, bold: true }).width + keycapW;
     const w2 = PixelFont.measureText(card.line2Text, { pixelSize: 2, bold: false }).width;
 
-    const iconArea = 64;
-    const padRight = 22;
-    const bw = Math.max(290, Math.ceil(iconArea + Math.max(w1, w2) + padRight));
-    return { bw, bh: 78, hasSpaceKey, cleanTitle };
+    const iconArea = 56;
+    const padRight = 18;
+    const bw = Math.max(248, Math.ceil(iconArea + Math.max(w1, w2) + padRight));
+    return { bw, bh: 64, hasSpaceKey, cleanTitle };
 }
 
 function renderActionCard(
@@ -200,65 +200,64 @@ function renderActionCard(
 ): void {
     const pulse = Math.floor(Date.now() / 360) % 2 === 0;
 
-    // Grounded soft drop shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-    ctx.fillRect(bx + 5, by + 5, bw, bh);
+    // Light airy drop shadow + sleek translucent glass card (less heavy over the landscape!)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    ctx.fillRect(bx + 3, by + 3, bw, bh);
 
-    // Rich dark slate card body
-    ctx.fillStyle = 'rgba(11, 16, 14, 0.96)';
+    ctx.fillStyle = 'rgba(10, 16, 14, 0.84)';
     ctx.fillRect(bx, by, bw, bh);
 
-    // Crisp outer rim + thick glowing left accent stripe
+    // Subtle crisp rim + slender left accent stripe
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
     ctx.fillRect(bx, by, bw, 2);
     ctx.fillRect(bx, by + bh - 2, bw, 2);
     ctx.fillRect(bx + bw - 2, by, 2, bh);
     ctx.fillStyle = card.borderCol;
-    ctx.fillRect(bx, by, 6, bh);
+    ctx.fillRect(bx, by, 5, bh);
 
-    // Pointer triangle toward the world entity
-    const pointerX = Math.max(bx + 26, Math.min(bx + bw - 26, Math.round(card.anchorX)));
+    // Subtle pointer chevron toward the world entity
+    const pointerX = Math.max(bx + 24, Math.min(bx + bw - 24, Math.round(card.anchorX)));
     ctx.fillStyle = card.borderCol;
-    ctx.fillRect(pointerX - 8, by + bh, 16, 5);
-    ctx.fillRect(pointerX - 4, by + bh + 5, 8, 4);
+    ctx.fillRect(pointerX - 6, by + bh, 12, 4);
+    ctx.fillRect(pointerX - 3, by + bh + 4, 6, 3);
 
-    // Icon Well (44x44)
-    const iconBoxX = bx + 14;
-    const iconBoxY = by + 17;
-    ctx.fillStyle = '#16201c';
-    ctx.fillRect(iconBoxX, iconBoxY, 44, 44);
+    // Compact Icon Well (40x40)
+    const iconBoxX = bx + 11;
+    const iconBoxY = by + 12;
+    ctx.fillStyle = 'rgba(20, 30, 26, 0.9)';
+    ctx.fillRect(iconBoxX, iconBoxY, 40, 40);
     ctx.fillStyle = card.borderCol;
-    ctx.fillRect(iconBoxX, iconBoxY, 44, 2);
-    ctx.fillRect(iconBoxX, iconBoxY + 42, 44, 2);
-    drawCardIcon(ctx, iconBoxX + 6, iconBoxY + 5, card.iconType);
+    ctx.fillRect(iconBoxX, iconBoxY, 40, 2);
+    ctx.fillRect(iconBoxX, iconBoxY + 38, 40, 2);
+    drawCardIcon(ctx, iconBoxX + 4, iconBoxY + 4, card.iconType);
 
     // Content column (left-aligned for instant scan speed!)
-    const contentX = bx + 68;
+    const contentX = bx + 60;
     let titleX = contentX;
 
     if (hasSpaceKey) {
-        // Raised 3D Pixel Keycap Badge [SPACE]
-        const capW = 72;
-        const capH = 24;
-        const capY = by + 13;
+        // Compact 3D Pixel Keycap Badge [SPACE]
+        const capW = 68;
+        const capH = 22;
+        const capY = by + 9;
         ctx.fillStyle = '#7a5a1b';
-        ctx.fillRect(contentX, capY + 3, capW, capH);
+        ctx.fillRect(contentX, capY + 2, capW, capH);
         ctx.fillStyle = pulse ? '#ffe280' : '#ffd166';
         ctx.fillRect(contentX, capY, capW, capH - 1);
         ctx.fillStyle = '#fff5cc';
         ctx.fillRect(contentX + 2, capY, capW - 4, 2);
-        PixelFont.drawText(ctx, 'SPACE', contentX + Math.floor(capW / 2), capY + 2, {
+        PixelFont.drawText(ctx, 'SPACE', contentX + Math.floor(capW / 2), capY + 1, {
             pixelSize: 2,
             bold: true,
             color: '#14120d',
             shadowColor: null,
             align: 'center'
         });
-        titleX = contentX + capW + 10;
+        titleX = contentX + capW + 8;
     }
 
     // Title Line
-    PixelFont.drawText(ctx, cleanTitle, titleX, by + 15, {
+    PixelFont.drawText(ctx, cleanTitle, titleX, by + 11, {
         pixelSize: 2,
         bold: true,
         color: card.line1Col,
@@ -266,7 +265,7 @@ function renderActionCard(
     });
 
     // Clear Reward / Trade Summary Line
-    PixelFont.drawText(ctx, card.line2Text, contentX, by + 46, {
+    PixelFont.drawText(ctx, card.line2Text, contentX, by + 38, {
         pixelSize: 2,
         bold: false,
         color: card.line2Col,

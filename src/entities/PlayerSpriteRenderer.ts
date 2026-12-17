@@ -495,11 +495,7 @@ export function drawPlayerEntity(
 
     ctx.save();
 
-    // 1. Diegetic 3-Gait Emblem (> Emerald REST / >> White TRAIL / >>> Blazing Gold RUSH)
-    // pinned cleanly right beneath the hiker's boots alongside the Flow cadence bar!
-    drawDiegeticGaitBadge(ctx, px, groundY, P, gait, isGliding);
-
-    // 1b. Diegetic Ground Flow / Cadence Arc directly under the hiker's boots (eyes stay on the trail!)
+    // 1. Diegetic Ground Flow / Cadence Arc directly under the hiker's boots (eyes stay on the trail!)
     const chargePct = Math.max(0, Math.min(1, (player.zoneCharge ?? 0) / 100));
     if (chargePct > 0.03 || inFlowZone || isGliding || isFlowFrozen) {
         const ringW = 46;
@@ -688,19 +684,24 @@ export function drawPlayerEntity(
         ctx.restore();
     }
 
+    // Drawn strictly LAST (above hat/pom-pom, hiking pole, and headlamp) so the 3-gait chevrons
+    // are ALWAYS crisp, legible at a glance, and never occluded by headgear!
+    const badgeRefY = py - (player.appearance.bodyType === 'MALE' ? P : 0);
+    drawDiegeticGaitBadge(ctx, px, badgeRefY, P, gait, isGliding);
+
     ctx.restore();
 }
 
 /**
- * Draws an unmistakable, compact diegetic 3-speed chevron emblem directly beside the hiker's stride:
- *  - REST  : 1 calm emerald chevron  ( > )  + tiny green dot
- *  - TRAIL : 2 crisp white chevrons  ( >> )
+ * Draws an unmistakable, high-contrast diegetic 3-speed chevron emblem cleanly above the hiker's head:
+ *  - REST  : 1 calm emerald chevron  ( > )
+ *  - TRAIL : 2 crisp bright chevrons ( >> )
  *  - RUSH  : 3 blazing gold chevrons ( >>> ) pulsing forward
  */
 function drawDiegeticGaitBadge(
     ctx: CanvasRenderingContext2D,
     px: number,
-    groundY: number,
+    refY: number,
     P: number,
     gait: HikeGait,
     isGliding: boolean
@@ -708,50 +709,55 @@ function drawDiegeticGaitBadge(
     const count = isGliding ? 3 : (gait === 'REST' ? 1 : (gait === 'RUSH' ? 3 : 2));
     const col = isGliding
         ? '#7cd1ff'
-        : (gait === 'REST' ? '#4ade80' : (gait === 'RUSH' ? '#ff9f43' : '#dce7e1'));
+        : (gait === 'REST' ? '#4ade80' : (gait === 'RUSH' ? '#ffaa33' : '#e6f5ed'));
     const brightCol = isGliding
         ? '#ffffff'
-        : (gait === 'REST' ? '#d1fae5' : (gait === 'RUSH' ? '#ffe082' : '#ffffff'));
+        : (gait === 'REST' ? '#d1fae5' : (gait === 'RUSH' ? '#fff0a6' : '#ffffff'));
     const bgCol = isGliding
-        ? 'rgba(8, 30, 46, 0.86)'
-        : (gait === 'REST' ? 'rgba(6, 36, 22, 0.86)' : (gait === 'RUSH' ? 'rgba(46, 20, 4, 0.88)' : 'rgba(14, 20, 18, 0.82)'));
+        ? 'rgba(6, 26, 42, 0.92)'
+        : (gait === 'REST' ? 'rgba(6, 32, 18, 0.92)' : (gait === 'RUSH' ? 'rgba(46, 18, 4, 0.94)' : 'rgba(12, 20, 17, 0.90)'));
 
-    const stepX = 8;
-    const totalW = count * stepX + 2;
-    const pillW = Math.max(20, totalW + 10);
+    const stepX = 11;
+    const chevronW = 8;
+    const totalW = (count - 1) * stepX + chevronW;
+    const pillW = Math.max(28, totalW + 16);
+    const pillH = 20;
     const pillX = px - Math.floor(pillW / 2);
-    const baseX = px - Math.floor(totalW / 2) + 1;
-    const baseY = groundY - P * 29;
+    const pillY = refY - P * 36;
+    const baseX = px - Math.floor(totalW / 2);
+    const baseY = pillY + 5;
     const activePulseIdx = Math.floor(Date.now() / (gait === 'RUSH' ? 130 : 320)) % count;
 
-    // High-contrast color-coded diegetic gait pill directly above hiker (readable in peripheral vision!)
-    ctx.fillStyle = '#070b09';
-    ctx.fillRect(pillX - 2, baseY - 5, pillW + 4, 18);
+    // Crisp outer dark shadow + vivid mode-colored border + high-contrast badge body
+    ctx.fillStyle = '#060908';
+    ctx.fillRect(pillX - 2, pillY - 2, pillW + 4, pillH + 4);
     ctx.fillStyle = col;
-    ctx.fillRect(pillX - 1, baseY - 4, pillW + 2, 16);
+    ctx.fillRect(pillX - 1, pillY - 1, pillW + 2, pillH + 2);
     ctx.fillStyle = bgCol;
-    ctx.fillRect(pillX, baseY - 3, pillW, 14);
-    // Crisp bright color accent strip along bottom edge of badge
+    ctx.fillRect(pillX, pillY, pillW, pillH);
+    // Vivid bottom accent bar & tiny pointer pip toward the hiker
     ctx.fillStyle = col;
-    ctx.fillRect(pillX, baseY + 9, pillW, 2);
+    ctx.fillRect(pillX, pillY + pillH - 2, pillW, 2);
+    ctx.fillRect(px - 3, pillY + pillH + 1, 6, 2);
+    ctx.fillRect(px - 1, pillY + pillH + 3, 2, 2);
 
     for (let i = 0; i < count; i++) {
         const cx = baseX + i * stepX;
         const cCol = i === activePulseIdx ? brightCol : col;
-        // Bold 5x8 pixel right-pointing chevron '>'
-        ctx.fillStyle = '#070b09';
-        ctx.fillRect(cx - 1, baseY - 1, 3, 2);
-        ctx.fillRect(cx + 1, baseY + 1, 3, 2);
-        ctx.fillRect(cx + 3, baseY + 3, 3, 2);
-        ctx.fillRect(cx + 1, baseY + 5, 3, 2);
-        ctx.fillRect(cx - 1, baseY + 7, 3, 2);
+        // Bold 8x10 crisp right-pointing chevron '>' (thick 3px stroke for effortless readability!)
+        ctx.fillStyle = '#060908';
+        ctx.fillRect(cx - 1, baseY - 1, 4, 3);
+        ctx.fillRect(cx + 2, baseY + 1, 4, 3);
+        ctx.fillRect(cx + 4, baseY + 3, 4, 4);
+        ctx.fillRect(cx + 2, baseY + 6, 4, 3);
+        ctx.fillRect(cx - 1, baseY + 8, 4, 3);
 
         ctx.fillStyle = cCol;
-        ctx.fillRect(cx, baseY, 2, 2);
-        ctx.fillRect(cx + 2, baseY + 2, 2, 2);
-        ctx.fillRect(cx + 4, baseY + 3, 2, 2);
-        ctx.fillRect(cx + 2, baseY + 4, 2, 2);
-        ctx.fillRect(cx, baseY + 6, 2, 2);
+        ctx.fillRect(cx, baseY, 3, 2);
+        ctx.fillRect(cx + 2, baseY + 2, 3, 2);
+        ctx.fillRect(cx + 4, baseY + 4, 3, 2);
+        ctx.fillRect(cx + 2, baseY + 6, 3, 2);
+        ctx.fillRect(cx, baseY + 8, 3, 2);
     }
 }
 

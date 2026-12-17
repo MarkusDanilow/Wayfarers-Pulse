@@ -1,3 +1,4 @@
+import { renderWelcomeVersionPill } from '../../config/appVersion';
 import type { PlayerAppearance } from '../../domain/types';
 import { drawCharacterSprite } from '../../entities/PlayerSpriteRenderer';
 import { getLanguage, setLanguage, tr, type Language } from '../../i18n/i18n';
@@ -46,9 +47,10 @@ export function renderWelcomeView(
                         RUSH &amp; REST
                     </div>
                 </div>
-                <div style="font-size: 16px; font-weight: 600; color: #ffffff; margin-bottom: 14px;">
+                <div style="font-size: 16px; font-weight: 600; color: #ffffff; margin-bottom: 8px;">
                     ${tr('Zwischen Gipfel-Flow & Pausenbank – Das Weitwander-Abenteuer', 'Between Trail Flow & Park Benches – The Thru-Hiking Adventure')}
                 </div>
+                ${renderWelcomeVersionPill()}
 
                 <div class="pixel-panel" style="
                     background: #121a16;

@@ -18,6 +18,39 @@ export interface SceneryClearingZone {
     halfWidth: number;
 }
 
+export interface SceneryFadeZone {
+    worldX: number;
+    halfWidth: number;
+    /** 0 = fully opaque backdrop, 1 = gently translucent backdrop behind an active trail obstacle. */
+    dimStrength: number;
+}
+
+/**
+ * Pure helper computing smooth backdrop opacity (`0.34..1.0`) for trees, houses & bushes
+ * sitting behind an active footing obstacle — ZERO sudden pop-out or pop-in!
+ */
+export function getSceneryAlphaAt(
+    wx: number,
+    fadeZones: readonly SceneryFadeZone[],
+    extraMargin = 0
+): number {
+    let maxDim = 0;
+    for (let i = 0; i < fadeZones.length; i++) {
+        const z = fadeZones[i];
+        if (z.dimStrength <= 0.01) continue;
+        const dist = Math.abs(wx - z.worldX);
+        const core = z.halfWidth + extraMargin;
+        const feather = 36;
+        if (dist <= core) {
+            maxDim = Math.max(maxDim, z.dimStrength);
+        } else if (dist < core + feather) {
+            const t = 1 - (dist - core) / feather;
+            maxDim = Math.max(maxDim, z.dimStrength * t);
+        }
+    }
+    return Math.max(0.34, 1 - maxDim * 0.66);
+}
+
 /**
  * Pure helper checking whether a midground prop at `wx` falls inside a landmark/monument/VP clearing
  * so buildings and trees NEVER overlap awkwardly behind or in front of Signature Landmarks or benches.
@@ -58,12 +91,24 @@ export function drawSceneryProps(
     windStrength = 0.3,
     levelSeed = 1,
     groundYGrid = 3,
-    clearingZones: readonly SceneryClearingZone[] = []
+    clearingZones: readonly SceneryClearingZone[] = [],
+    fadeZones: readonly SceneryFadeZone[] = []
 ): void {
     const P = pixelSize;
     const isLit = nightFactor > 0.14;
     const nowMs = Date.now();
     const firstPropWx = Math.floor((startWorldX - 240) / P) * P;
+
+    const withFade = (alpha: number, drawFn: () => void) => {
+        if (alpha >= 0.99) {
+            drawFn();
+            return;
+        }
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+        drawFn();
+        ctx.restore();
+    };
 
     for (let wx = firstPropWx; wx <= endWorldX + 240; wx += P) {
         const gridIndex = Math.floor(wx / P);
@@ -79,7 +124,8 @@ export function drawSceneryProps(
             if (isInsideSceneryClearing(wx, clearingZones, 120)) continue;
             const isGritty = grit > 0.48 || deterministicHash(gridIndex * 29.1 + levelSeed) > 0.64;
             const spr = atlas.getCityBuilding(gridIndex, isLit, isGritty);
-            ctx.drawImage(spr.canvas, sx - spr.anchorX, groundY - spr.anchorY);
+            const alpha = getSceneryAlphaAt(wx, fadeZones, 42);
+            withFade(alpha, () => ctx.drawImage(spr.canvas, sx - spr.anchorX, groundY - spr.anchorY));
             if (isLit && lighting) {
                 // Dim flickering streetlamp on gritty streets vs warm glowing café on restored streets
                 const lampFlicker = isGritty && Math.floor(nowMs / 180 + gridIndex) % 9 === 0 ? 0.25 : 1.0;
@@ -96,7 +142,8 @@ export function drawSceneryProps(
             if (isInsideSceneryClearing(wx, clearingZones, 110)) continue;
             const isDecayed = grit > 0.50 || deterministicHash(gridIndex * 23.7 + levelSeed) > 0.66;
             const spr = atlas.getVillageHouse(gridIndex, isLit, isDecayed);
-            ctx.drawImage(spr.canvas, sx - spr.anchorX, groundY - spr.anchorY);
+            const alpha = getSceneryAlphaAt(wx, fadeZones, 38);
+            withFade(alpha, () => ctx.drawImage(spr.canvas, sx - spr.anchorX, groundY - spr.anchorY));
             if (!isDecayed && particles && sx > -40 && sx < 1900) {
                 particles.spawnChimneySmoke(wx + 38, groundY - 176, windStrength);
             }
@@ -109,10 +156,13 @@ export function drawSceneryProps(
         // 3. Pasture fences & grazing Alpine Spotted Cows on meadows
         if (biome.theme === 'MEADOW' && gridIndex % 24 === 0 && roll < 0.58) {
             const fence = atlas.getPastureFence();
-            ctx.drawImage(fence.canvas, sx - fence.anchorX, groundY - fence.anchorY);
-            if (deterministicHash(gridIndex * 19.1) > 0.62) {
-                drawGrazingAlpineCow(ctx, sx + 22, groundY, gridIndex, nowMs);
-            }
+            const alpha = getSceneryAlphaAt(wx, fadeZones, 18);
+            withFade(alpha, () => {
+                ctx.drawImage(fence.canvas, sx - fence.anchorX, groundY - fence.anchorY);
+                if (deterministicHash(gridIndex * 19.1) > 0.62) {
+                    drawGrazingAlpineCow(ctx, sx + 22, groundY, gridIndex, nowMs);
+                }
+            });
         }
 
         // 4. Majestic Trees + Bleached Deadwood Snags / Storm Stumps in gritty stretches!
@@ -120,44 +170,47 @@ export function drawSceneryProps(
         const routeFactor = getSpatialRouteFactorAt(wx, route);
         const routeTreeMod = -routeFactor * 0.38;
         const effectiveTreeChance = Math.max(0.08, Math.min(0.92, biome.treeDensity * 0.85 + zoneWave * 0.16 + routeTreeMod));
+        const propAlpha = getSceneryAlphaAt(wx, fadeZones, 16);
 
         if (gridIndex % 12 === 0 && roll < effectiveTreeChance && !isInsideSceneryClearing(wx, clearingZones, 22)) {
             const deadRoll = deterministicHash(gridIndex * 41.3 + levelSeed);
-            if (biome.theme !== 'CITY' && grit > 0.54 && deadRoll > 0.72) {
-                // Storm-snapped stump, mossy fallen log, or bleached deadwood snag!
-                const dead = atlas.getDeadwoodOrStump(gridIndex);
-                ctx.drawImage(dead.canvas, sx - dead.anchorX, groundY - dead.anchorY);
-            } else {
-                const speciesRoll = deterministicHash(gridIndex * 11.3);
-                let spr;
-                if (speciesRoll < 0.38 || routeFactor < -0.3 || biome.theme === 'CITY' || biome.theme === 'MEADOW') {
-                    spr = atlas.getDeciduousTree(gridIndex);
-                } else if (speciesRoll < 0.60) {
-                    spr = atlas.getBirchTree(gridIndex);
+            withFade(propAlpha, () => {
+                if (biome.theme !== 'CITY' && grit > 0.54 && deadRoll > 0.72) {
+                    // Storm-snapped stump, mossy fallen log, or bleached deadwood snag!
+                    const dead = atlas.getDeadwoodOrStump(gridIndex);
+                    ctx.drawImage(dead.canvas, sx - dead.anchorX, groundY - dead.anchorY);
                 } else {
-                    spr = atlas.getConifer(gridIndex, biome.hasSnowCaps);
-                }
-                ctx.drawImage(spr.canvas, sx - spr.anchorX, groundY - spr.anchorY);
+                    const speciesRoll = deterministicHash(gridIndex * 11.3);
+                    let spr;
+                    if (speciesRoll < 0.38 || routeFactor < -0.3 || biome.theme === 'CITY' || biome.theme === 'MEADOW') {
+                        spr = atlas.getDeciduousTree(gridIndex);
+                    } else if (speciesRoll < 0.60) {
+                        spr = atlas.getBirchTree(gridIndex);
+                    } else {
+                        spr = atlas.getConifer(gridIndex, biome.hasSnowCaps);
+                    }
+                    ctx.drawImage(spr.canvas, sx - spr.anchorX, groundY - spr.anchorY);
 
-                // Authentic Hiking Detail: Painted Red-White-Red trail blaze on occasional tree trunks!
-                if (gridIndex % 48 === 0 && biome.theme !== 'CITY') {
-                    ctx.fillStyle = '#d93829';
-                    ctx.fillRect(sx - 6, groundY - 36, 12, 3);
-                    ctx.fillStyle = '#f5f7f8';
-                    ctx.fillRect(sx - 6, groundY - 33, 12, 3);
-                    ctx.fillStyle = '#d93829';
-                    ctx.fillRect(sx - 6, groundY - 30, 12, 3);
+                    // Authentic Hiking Detail: Painted Red-White-Red trail blaze on occasional tree trunks!
+                    if (gridIndex % 48 === 0 && biome.theme !== 'CITY') {
+                        ctx.fillStyle = '#d93829';
+                        ctx.fillRect(sx - 6, groundY - 36, 12, 3);
+                        ctx.fillStyle = '#f5f7f8';
+                        ctx.fillRect(sx - 6, groundY - 33, 12, 3);
+                        ctx.fillStyle = '#d93829';
+                        ctx.fillRect(sx - 6, groundY - 30, 12, 3);
+                    }
                 }
-            }
+            });
         } else if (biome.theme === 'ALPINE' && gridIndex % 12 === 0 && (roll > 0.58 || routeFactor > 0.3)) {
             const rock = atlas.getAlpineRockOrCairn(gridIndex, biome.hasSnowCaps);
-            ctx.drawImage(rock.canvas, sx - rock.anchorX, groundY - rock.anchorY);
+            withFade(propAlpha, () => ctx.drawImage(rock.canvas, sx - rock.anchorX, groundY - rock.anchorY));
         }
 
         // 5. Wild Overgrown Weed / Nettle / Bramble Thickets along gritty overgrown stretches!
         if (gridIndex % 18 === 6 && grit > 0.48 && deterministicHash(gridIndex * 53.7) > (biome.theme === 'CITY' ? 0.72 : 0.42)) {
             const thicket = atlas.getOvergrownThicket(gridIndex);
-            ctx.drawImage(thicket.canvas, sx - thicket.anchorX, groundY - thicket.anchorY);
+            withFade(propAlpha, () => ctx.drawImage(thicket.canvas, sx - thicket.anchorX, groundY - thicket.anchorY));
         }
 
         // 6. Authentic European Thru-Hiking Storytelling Props (skipped inside landmark clearings; no fake non-interactive benches!)
@@ -165,18 +218,18 @@ export function drawSceneryProps(
         const storySlot = gridIndex % 96;
         if (storySlot === 18 && (biome.theme === 'FOREST' || biome.theme === 'MEADOW') && roll > 0.48) {
             const pile = atlas.getTimberLogPile();
-            ctx.drawImage(pile.canvas, sx - pile.anchorX, groundY - pile.anchorY);
+            withFade(propAlpha, () => ctx.drawImage(pile.canvas, sx - pile.anchorX, groundY - pile.anchorY));
         } else if (storySlot === 42 && (biome.theme === 'FOREST' || biome.theme === 'MEADOW') && roll > 0.55) {
             const stand = atlas.getHuntingStand();
-            ctx.drawImage(stand.canvas, sx - stand.anchorX, groundY - stand.anchorY);
+            withFade(propAlpha, () => ctx.drawImage(stand.canvas, sx - stand.anchorX, groundY - stand.anchorY));
         } else if (storySlot === 66 && (biome.theme === 'VILLAGE' || biome.theme === 'MEADOW' || biome.theme === 'FOREST') && roll > 0.52) {
             const shrine = atlas.getWaysideShrine();
-            ctx.drawImage(shrine.canvas, sx - shrine.anchorX, groundY - shrine.anchorY);
+            withFade(propAlpha, () => ctx.drawImage(shrine.canvas, sx - shrine.anchorX, groundY - shrine.anchorY));
             if (isLit && lighting) {
                 lighting.queueLight(sx, groundY - 64, 34, '255, 210, 112', nightFactor * 0.42);
             }
         } else if (storySlot === 78 && (biome.theme === 'FOREST' || biome.theme === 'MEADOW') && roll > 0.72) {
-            drawFairyMushroomCluster(ctx, sx, groundY, nowMs);
+            withFade(propAlpha, () => drawFairyMushroomCluster(ctx, sx, groundY, nowMs));
         }
     }
 }

@@ -11,6 +11,8 @@ export interface TrailObstacle {
     readonly worldX: number;
     readonly kind: TrailObstacleKind;
     state: 'ACTIVE' | 'CLEARED' | 'MISSED';
+    /** Smooth 0..1 backdrop dimming strength so trees/houses behind an active obstacle fade gently instead of popping! */
+    dimStrength: number;
 }
 
 /**
@@ -57,7 +59,8 @@ export class TrailObstacleSystem {
             id: this.nextId++,
             worldX,
             kind,
-            state: 'ACTIVE'
+            state: 'ACTIVE',
+            dimStrength: 0
         });
     }
 
@@ -69,14 +72,16 @@ export class TrailObstacleSystem {
         targetDistanceKm: number | undefined,
         reservedZones: readonly ReservedZone[],
         isBlockedByHighlight: (worldX: number) => boolean,
-        suppressAhead: boolean
+        suppressSpawning: boolean,
+        dtScale = 1.0,
+        dissolveForUrgentJunction = false
     ): TrailObstacleKind | null {
         const finishWorldX = targetDistanceKm !== undefined
             ? GAME_CONFIG.player.startX + targetDistanceKm * 1000
             : null;
 
         // Spawn upcoming rhythmic footing obstacles during clear open trail stretches (disabled in Intro quiet mode!)
-        while (!this.quietMode && this.nextSpawnWorldX < offset + 1850) {
+        while (!this.quietMode && !suppressSpawning && this.nextSpawnWorldX < offset + 1850) {
             if (finishWorldX !== null && this.nextSpawnWorldX >= finishWorldX - 420) {
                 break;
             }
@@ -90,7 +95,8 @@ export class TrailObstacleSystem {
                     id: this.nextId++,
                     worldX: wx,
                     kind,
-                    state: 'ACTIVE'
+                    state: 'ACTIVE',
+                    dimStrength: 0
                 });
             }
 
@@ -99,10 +105,11 @@ export class TrailObstacleSystem {
             this.nextSpawnWorldX += 310 + Math.floor(stepRoll * 150);
         }
 
-        // During GPX junctions or bench rest, gently dissolve approaching obstacles so focus stays 100% calm
-        if (suppressAhead) {
+        // Only during an urgent GPX junction [H] or off-track detour dissolve upcoming obstacles so focus stays 100% calm;
+        // NEVER vanish an obstacle simply because a highlight/buddy is still hundreds of meters down the trail!
+        if (dissolveForUrgentJunction) {
             for (const obs of this.obstacles) {
-                if (obs.state === 'ACTIVE' && obs.worldX >= playerWorldX - 50 && obs.worldX <= playerWorldX + 320) {
+                if (obs.state === 'ACTIVE' && obs.worldX >= playerWorldX - 50 && obs.worldX <= playerWorldX + 360) {
                     obs.state = 'CLEARED';
                 }
             }
@@ -114,6 +121,17 @@ export class TrailObstacleSystem {
             if (obs.state === 'ACTIVE' && playerWorldX > obs.worldX + 26) {
                 obs.state = 'MISSED';
                 missedKind = obs.kind;
+            }
+        }
+
+        // Smoothly fade background scenery translucency behind active visible obstacles and smoothly restore to 100% once passed!
+        for (const obs of this.obstacles) {
+            const dx = obs.worldX - playerWorldX;
+            const shouldDimBackdrop = obs.state === 'ACTIVE' && dx >= -70 && dx <= 520;
+            if (shouldDimBackdrop) {
+                obs.dimStrength = Math.min(1, obs.dimStrength + 0.13 * dtScale);
+            } else {
+                obs.dimStrength = Math.max(0, obs.dimStrength - 0.08 * dtScale);
             }
         }
 

@@ -1,6 +1,7 @@
 import type { NavStatus } from '../../domain/types';
 import type { Player } from '../../entities/Player';
 import { tr } from '../../i18n/i18n';
+import { PixelFont } from '../../rendering/font/PixelFont';
 import { formatHoursMinutes } from '../../utils/math';
 import type { Terrain } from '../../world/Terrain';
 import type { HudPrimitives } from './HudPrimitives';
@@ -29,15 +30,16 @@ export interface TrailNaviMapParams {
     readonly markers: readonly MiniMapMarker[];
 }
 
-export const NAVI_PHONE_W = 296;
-export const NAVI_PHONE_H = 304;
+export const NAVI_PHONE_W = 312;
+export const NAVI_PHONE_H = 354;
 
 /**
  * Diegetic rugged outdoor navigation smartphone mounted cleanly in the top-right corner:
- * - Chunky phone bezel with big readable clock, GPX status & battery gauge
- * - Large topographic mini-map with curving blue GPX route, VP pins, highlights, benches & live junctions
- * - Synced elevation profile (slope-colored ridge + markers)
- * - Crisp 2x-pixel telemetry footer (KM, slope, elapsed time, next VP & color-coded ETA)
+ * - Header bar: Clock | Stage Distance / Urgent GPX Alert | Battery gauge
+ * - Topographic route mini-map with curving blue GPX route & upcoming pins
+ * - Synced live elevation profile
+ * - Structured 3-tile Live Movement bar: TEMPO (km/h) | STEIGUNG (%) | NÄCHSTER VP/ZIEL
+ * - Structured Time & Target card: ZEIT / LIMIT + ZIEL-Prognose + color-coded LUFT/SPÄT pill
  */
 export function drawTrailNaviMap(
     ctx: CanvasRenderingContext2D,
@@ -70,17 +72,18 @@ export function drawTrailNaviMap(
         ? (Math.floor(now / 32) % 2 === 0 ? -3 : 3)
         : 0;
     const px = x + buzzShake;
+    const walkedKm = terrain.getOffset() / 1000;
 
     ctx.save();
 
-    // 1. Rugged Outdoor Smartphone Bezel (slate chassis + dark rubber bumper + side buttons)
+    // 1. Rugged Outdoor Smartphone Bezel (slate chassis + rubber bumper + side buttons)
     ctx.fillStyle = 'rgba(4, 7, 6, 0.74)';
     ctx.fillRect(px - 4, y - 1, w + 8, h + 7);
     ctx.fillStyle = isUrgentJunction ? '#ffd166' : '#2a383f';
     ctx.fillRect(px - 3, y - 3, w + 6, h + 6);
     ctx.fillStyle = '#131b1f';
     ctx.fillRect(px, y, w, h);
-    // Top speaker notch + side power/volume buttons
+    // Top speaker notch + side buttons
     ctx.fillStyle = '#33434b';
     ctx.fillRect(px + Math.floor(w / 2) - 24, y + 3, 48, 3);
     ctx.fillRect(px + w + 2, y + 48, 3, 24);
@@ -89,21 +92,31 @@ export function drawTrailNaviMap(
     const sx = px + 8;
     const sw = w - 16;
 
-    // 2. Smartphone Status Bar (Big crisp 2x Clock | GPX / INTRO / ABZWEIG! | Battery gauge)
+    // 2. Clean Top Status Bar: Clock (left) | Distance or Urgent Turn Alert (center) | Battery (right)
     const statusY = y + 10;
     ui.drawPixelText(ctx, clockText, sx + 2, statusY + 1, 2, '#dce7ec', 'left');
+
+    const targetText = targetDistanceKm !== undefined
+        ? (Number.isInteger(targetDistanceKm) ? `${targetDistanceKm}` : targetDistanceKm.toFixed(1))
+        : '';
+    const centerStatus = navStatus.offTrackMeters > 0
+        ? tr('UMWEG!', 'OFF TRACK!')
+        : (navStatus.activeJunction
+            ? tr('ABZWEIG!', 'JUNCTION!')
+            : (targetDistanceKm !== undefined
+                ? `${walkedKm.toFixed(1)}/${targetText} KM`
+                : `${walkedKm.toFixed(1)} KM`));
     ui.drawPixelText(
         ctx,
-        navStatus.offTrackMeters > 0
-            ? tr('UMWEG!', 'OFF!')
-            : (navStatus.activeJunction ? tr('ABZWEIG!', 'TURN!') : (isIntroMode ? 'INTRO' : 'GPX')),
-        sx + Math.floor(sw * 0.53),
+        centerStatus,
+        sx + Math.floor(sw * 0.54),
         statusY + 1,
         2,
-        isUrgentJunction ? '#ffd166' : '#7cd1ff',
-        'center'
+        isUrgentJunction ? '#ffd166' : '#8ce0ff',
+        'center',
+        true
     );
-    // Chunky pixel battery gauge top-right
+
     const batPct = Math.max(0, Math.min(100, navStatus.battery));
     const batX = sx + sw - 28;
     const batY = statusY + 2;
@@ -115,18 +128,17 @@ export function drawTrailNaviMap(
     ctx.fillStyle = batPct <= 15 ? '#ff595e' : (batPct <= 35 ? '#ffd166' : '#8cb369');
     ctx.fillRect(batX + 3, batY + 3, Math.max(2, Math.round((batPct / 100) * 18)), 5);
 
-    // 3. Large Topographic Navigation Mini-Map Panel (live scrolling window: -220m .. +2100m ahead)
+    // 3. Topographic Navigation Mini-Map Panel (live scrolling window: -220m .. +2100m ahead)
     const mapX = sx;
     const mapY = y + 32;
     const mapW = sw;
-    const mapH = 122;
+    const mapH = 108;
 
     ctx.save();
     ctx.beginPath();
     ctx.rect(mapX, mapY, mapW, mapH);
     ctx.clip();
 
-    // Pale olive-green topographic map base
     ctx.fillStyle = '#d4e2bc';
     ctx.fillRect(mapX, mapY, mapW, mapH);
 
@@ -137,22 +149,20 @@ export function drawTrailNaviMap(
     const startWx = playerWorldX - behindM;
     const toMapX = (wx: number) => mapX + Math.round(((wx - startWx) / spanM) * mapW);
     const routeYAt = (wx: number) =>
-        mapY + Math.round(mapH * 0.52 + Math.sin(wx * 0.0021) * 24 + Math.cos(wx * 0.0009) * 12);
+        mapY + Math.round(mapH * 0.52 + Math.sin(wx * 0.0021) * 21 + Math.cos(wx * 0.0009) * 10);
 
-    // Subtle topographic forest patches & contour rings scrolling naturally with worldX
     const cellStep = 340;
     const firstCell = Math.floor(startWx / cellStep) - 1;
     for (let c = firstCell; c <= firstCell + 10; c++) {
         const cx = toMapX(c * cellStep);
-        const cy = mapY + 20 + Math.abs((c * 53) % 74);
+        const cy = mapY + 18 + Math.abs((c * 53) % 68);
         ctx.fillStyle = '#c1d5a1';
-        ctx.fillRect(cx - 28, cy - 14, 56, 30);
+        ctx.fillRect(cx - 28, cy - 13, 56, 28);
         ctx.strokeStyle = 'rgba(130, 145, 102, 0.45)';
         ctx.lineWidth = 1;
-        ctx.strokeRect(cx - 42, cy - 22, 84, 46);
+        ctx.strokeRect(cx - 42, cy - 20, 84, 42);
     }
 
-    // Subtle white secondary roads crossing map
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -163,7 +173,6 @@ export function drawTrailNaviMap(
     }
     ctx.stroke();
 
-    // Branching detour/fork path rendered brightly whenever a GPX junction is active!
     if (navStatus.activeJunction) {
         const juncWx = playerWorldX + Math.max(40, navStatus.junctionMeters);
         const jx = Math.min(mapX + mapW - 22, Math.max(mapX + 44, toMapX(juncWx)));
@@ -172,11 +181,10 @@ export function drawTrailNaviMap(
         ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.moveTo(jx, jy);
-        ctx.lineTo(jx + 36, jy - 28);
+        ctx.lineTo(jx + 34, jy - 24);
         ctx.moveTo(jx, jy);
-        ctx.lineTo(jx + 36, jy + 28);
+        ctx.lineTo(jx + 34, jy + 24);
         ctx.stroke();
-        // Pulsing yellow junction beacon ring
         const pulseR = Math.floor(now / 260) % 2 === 0 ? 9 : 6;
         ctx.fillStyle = '#141c20';
         ctx.fillRect(jx - pulseR, jy - pulseR, pulseR * 2, pulseR * 2);
@@ -184,7 +192,6 @@ export function drawTrailNaviMap(
         ctx.fillRect(jx - pulseR + 2, jy - pulseR + 2, pulseR * 2 - 4, pulseR * 2 - 4);
     }
 
-    // Vivid blue curving GPX route line with crisp white casing
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 8;
     ctx.beginPath();
@@ -201,7 +208,6 @@ export function drawTrailNaviMap(
     ctx.lineWidth = 5;
     ctx.stroke();
 
-    // Upcoming Markers right on the Navigation Map (VPs, Landmarks, Photo Spots, Benches, Finish!)
     for (const m of markers) {
         const mx = toMapX(m.worldX);
         if (mx < mapX + 6 || mx > mapX + mapW - 6) continue;
@@ -244,7 +250,6 @@ export function drawTrailNaviMap(
         }
     }
 
-    // Live Hiker GPS Position Beacon on the route
     const hikerMapX = toMapX(playerWorldX);
     const hikerMapY = routeYAt(playerWorldX);
     ctx.fillStyle = '#0c1410';
@@ -254,85 +259,239 @@ export function drawTrailNaviMap(
     ctx.fillStyle = player.isInFlowZone ? '#f59e0b' : '#16a34a';
     ctx.fillRect(hikerMapX - 3, hikerMapY - 3, 6, 6);
 
-    // Compass "N" chip inside top-right corner of map
     ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
     ctx.fillRect(mapX + mapW - 19, mapY + 6, 14, 14);
     ui.drawPixelText(ctx, 'N', mapX + mapW - 12, mapY + 9, 1, '#1b2e1e', 'center', true);
 
     ctx.restore();
 
-    // 4. Light Telemetry Card Lower Half: Elevation Profile + Crisp 2x Live Route Stats
+    // 4. Structured Light GPS Computer Telemetry Deck
     const cardY = mapY + mapH;
     const cardH = h - (cardY - y) - 8;
-    ctx.fillStyle = '#f4f6f0';
+    ctx.fillStyle = '#e7ede2';
     ctx.fillRect(sx, cardY, sw, cardH);
 
-    // 4a. Tall Elevation Profile (exact 1:1 synced TerrainMath curve!)
+    // 4a. Synced Live Elevation Profile
     const profX = sx + 8;
-    const profY = cardY + 8;
+    const profY = cardY + 6;
     const profW = sw - 16;
-    const profH = 62;
+    const profH = 50;
     drawNaviElevationProfile(ctx, terrain, player, screenHeight, profX, profY, profW, profH, markers);
 
-    // 4b. Crisp Divider + 2-Row Telemetry Footer at big, super-readable pixelSize = 2!
-    const infoY = profY + profH + 8;
-    ctx.fillStyle = '#cdd6c8';
-    ctx.fillRect(sx + 8, infoY - 4, sw - 16, 2);
+    // Helper for razor-sharp 1x micro-labels inside white GPS metric tiles
+    const drawMicroLabel = (text: string, cx: number, cy: number, align: 'left' | 'center' | 'right' = 'center') => {
+        PixelFont.drawText(ctx, text, cx, cy, {
+            pixelSize: 1,
+            color: '#46594d',
+            shadowColor: null,
+            align,
+            bold: false
+        });
+    };
 
-    const walkedKm = terrain.getOffset() / 1000;
-    const targetText = targetDistanceKm !== undefined
-        ? (Number.isInteger(targetDistanceKm) ? `${targetDistanceKm}` : targetDistanceKm.toFixed(1))
-        : '';
-    const distLabel = targetDistanceKm !== undefined
-        ? `${walkedKm.toFixed(1)}/${targetText}KM`
-        : `${walkedKm.toFixed(1)} KM`;
-    ui.drawPixelText(ctx, distLabel, sx + 8, infoY + 3, 2, '#1d2b22', 'left', true);
+    // 4b. Row 1: 3-Tile Live Hiking Dashboard — [ TEMPO km/h ] [ HANG % ] [ VP / ZIEL ]
+    const tileY = profY + profH + 7;
+    const tileH = 44;
+    const gap = 5;
+    const t1W = 104;
+    const t2W = 70;
+    const t3W = profW - t1W - t2W - gap * 2;
+    const t1X = profX;
+    const t2X = t1X + t1W + gap;
+    const t3X = t2X + t2W + gap;
 
+    const drawTileBox = (tx: number, ty: number, tw: number, th: number, topAccent: string) => {
+        ctx.fillStyle = '#c9d4c2';
+        ctx.fillRect(tx, ty, tw, th);
+        ctx.fillStyle = '#f8faf6';
+        ctx.fillRect(tx + 1, ty + 1, tw - 2, th - 2);
+        ctx.fillStyle = topAccent;
+        ctx.fillRect(tx + 1, ty + 1, tw - 2, 2);
+    };
+
+    // Tile 1: Live Speed in KM/H (instant pace feedback!)
+    const paceKmH = player.isSittingOnBench ? 0 : player.getPaceKmH();
+    const isGliding = player.glideSeconds > 0;
+    const paceAccent = isGliding
+        ? '#2596be'
+        : (player.gait === 'RUSH' ? '#d97706' : (player.gait === 'REST' ? '#2f8f4e' : '#4a6354'));
+    drawTileBox(t1X, tileY, t1W, tileH, paceAccent);
+    drawMicroLabel(tr('TEMPO', 'PACE'), t1X + Math.floor(t1W / 2), tileY + 6, 'center');
+    const paceStr = paceKmH.toFixed(1);
+    const paceValW = PixelFont.measureText(paceStr, { pixelSize: 2, bold: true }).width;
+    const unitW = PixelFont.measureText('KM/H', { pixelSize: 1, bold: false }).width;
+    const paceStartX = t1X + Math.floor((t1W - (paceValW + 4 + unitW)) / 2);
+    PixelFont.drawText(ctx, paceStr, paceStartX, tileY + 19, {
+        pixelSize: 2,
+        color: paceAccent === '#4a6354' ? '#18241c' : paceAccent,
+        shadowColor: null,
+        align: 'left',
+        bold: true
+    });
+    PixelFont.drawText(ctx, 'KM/H', paceStartX + paceValW + 4, tileY + 26, {
+        pixelSize: 1,
+        color: '#46594d',
+        shadowColor: null,
+        align: 'left',
+        bold: false
+    });
+
+    // Tile 2: Live Terrain Slope (%)
     const slopePrefix = cachedSlope > 1 ? '+' : (cachedSlope < -1 ? '-' : '');
     const slopeCol = cachedSlope >= 12
         ? '#d93829'
         : (cachedSlope >= 4 ? '#c47a14' : (cachedSlope <= -10 ? '#c45d1a' : '#2f7d3a'));
-    ui.drawPixelText(ctx, `${slopePrefix}${Math.abs(cachedSlope)}%`, sx + Math.floor(sw * 0.61), infoY + 3, 2, slopeCol, 'center', true);
-    ui.drawPixelText(ctx, elapsedText, sx + sw - 8, infoY + 3, 2, '#37474f', 'right', true);
+    drawTileBox(t2X, tileY, t2W, tileH, slopeCol);
+    drawMicroLabel(tr('HANG', 'SLOPE'), t2X + Math.floor(t2W / 2), tileY + 6, 'center');
+    PixelFont.drawText(ctx, `${slopePrefix}${Math.abs(cachedSlope)}%`, t2X + Math.floor(t2W / 2), tileY + 19, {
+        pixelSize: 2,
+        color: slopeCol,
+        shadowColor: null,
+        align: 'center',
+        bold: true
+    });
 
-    // Row 2: Next VP or Mode | Color-coded ETA vs Cutoff
-    const row2Y = infoY + 26;
-    if (targetDistanceKm !== undefined) {
-        const vps = terrain.getActiveVpList();
-        const nextVpKm = vps.find(vp => vp > walkedKm);
-        const leftStr = nextVpKm !== undefined
-            ? `VP${terrain.getVpNumber(nextVpKm)} ${Math.max(0.1, nextVpKm - walkedKm).toFixed(1)}KM`
-            : tr(`ZIEL ${Math.max(0, targetDistanceKm - walkedKm).toFixed(1)}KM`, `END ${Math.max(0, targetDistanceKm - walkedKm).toFixed(1)}KM`);
-        ui.drawPixelText(ctx, leftStr, sx + 8, row2Y, 2, nextVpKm !== undefined ? '#166d91' : '#9c5f14', 'left', true);
+    // Tile 3: Next Waypoint (VP / Finish / Elevation in Free Walk)
+    const vps = terrain.getActiveVpList();
+    const nextVpKm = targetDistanceKm !== undefined ? vps.find(vp => vp > walkedKm) : undefined;
+    const wpLabel = nextVpKm !== undefined
+        ? `VP ${terrain.getVpNumber(nextVpKm)}`
+        : (targetDistanceKm !== undefined ? tr('BIS ZIEL', 'TO END') : tr('HÖHE', 'GAIN'));
+    const wpValue = nextVpKm !== undefined
+        ? `${Math.max(0.1, nextVpKm - walkedKm).toFixed(1)}KM`
+        : (targetDistanceKm !== undefined
+            ? `${Math.max(0, targetDistanceKm - walkedKm).toFixed(1)}KM`
+            : `+${Math.round(player.totalElevationGainMeters)}M`);
+    const wpCol = nextVpKm !== undefined ? '#166d91' : (targetDistanceKm !== undefined ? '#b56712' : '#2f7d3a');
+    drawTileBox(t3X, tileY, t3W, tileH, wpCol);
+    drawMicroLabel(wpLabel, t3X + Math.floor(t3W / 2), tileY + 6, 'center');
+    PixelFont.drawText(ctx, wpValue, t3X + Math.floor(t3W / 2), tileY + 19, {
+        pixelSize: 2,
+        color: wpCol,
+        shadowColor: null,
+        align: 'center',
+        bold: true
+    });
 
-        if (projectedTotalSeconds !== undefined && maxTimeSeconds !== undefined) {
-            const etaCol = projectedTotalSeconds > maxTimeSeconds ? '#d93829' : '#2f7d3a';
-            ui.drawPixelText(ctx, `ETA ${formatHoursMinutes(projectedTotalSeconds, 'H')}`, sx + sw - 8, row2Y, 2, etaCol, 'right', true);
-        } else if (isIntroMode) {
-            ui.drawPixelText(ctx, 'INTRO', sx + sw - 8, row2Y, 2, '#166d91', 'right', true);
-        }
+    // 4c. Row 2: Dedicated Time, Stage Limit & Plain-Language Forecast Card
+    const timeY = tileY + tileH + 7;
+    const timeH = 66;
+    ctx.fillStyle = '#c9d4c2';
+    ctx.fillRect(profX, timeY, profW, timeH);
+    ctx.fillStyle = '#f8faf6';
+    ctx.fillRect(profX + 1, timeY + 1, profW - 2, timeH - 2);
+
+    // Sub-row A: Elapsed Time (left) | Max Stage Limit (right)
+    const subAY = timeY + 7;
+    drawMicroLabel(tr('ZEIT', 'TIME'), profX + 8, subAY + 5, 'left');
+    PixelFont.drawText(ctx, elapsedText, profX + 40, subAY, {
+        pixelSize: 2,
+        color: '#18241c',
+        shadowColor: null,
+        align: 'left',
+        bold: true
+    });
+
+    if (maxTimeSeconds !== undefined) {
+        const limitText = formatHoursMinutes(maxTimeSeconds, 'H');
+        const limitValW = PixelFont.measureText(limitText, { pixelSize: 2, bold: true }).width;
+        drawMicroLabel(tr('LIMIT', 'MAX'), profX + profW - 8 - limitValW - 6, subAY + 5, 'right');
+        PixelFont.drawText(ctx, limitText, profX + profW - 8, subAY, {
+            pixelSize: 2,
+            color: '#2a3e4d',
+            shadowColor: null,
+            align: 'right',
+            bold: true
+        });
     } else {
-        ui.drawPixelText(
+        PixelFont.drawText(
             ctx,
-            isIntroMode ? tr('INTRO-TOUR', 'INTRO TRAIL') : 'TRAINING',
-            sx + 8,
-            row2Y,
-            2,
-            isIntroMode ? '#166d91' : '#2f7d3a',
-            'left',
-            true
+            isIntroMode ? tr('INTRO-MODUS', 'INTRO MODE') : tr('FREIE TOUR', 'FREE HIKE'),
+            profX + profW - 8,
+            subAY + 4,
+            {
+                pixelSize: 1,
+                color: '#166d91',
+                shadowColor: null,
+                align: 'right',
+                bold: true
+            }
         );
-        ui.drawPixelText(ctx, `+${Math.round(player.totalElevationGainMeters)}M`, sx + sw - 8, row2Y, 2, '#37474f', 'right', true);
     }
 
-    // Crisp total route progress bar along bottom edge of phone screen
+    // Crisp horizontal hairline divider inside Time Card
+    ctx.fillStyle = '#dde5d7';
+    ctx.fillRect(profX + 8, timeY + 31, profW - 16, 1);
+
+    // Sub-row B: Projected Finish (`~03:06H`) + Solid Color-Coded Status Pill (`+1H09 LUFT` / `-12M SPÄT!`)
+    const subBY = timeY + 38;
+    if (projectedTotalSeconds !== undefined && maxTimeSeconds !== undefined) {
+        const diffMinutes = Math.round((maxTimeSeconds - projectedTotalSeconds) / 60);
+        const isLate = diffMinutes < 0;
+        const isTight = !isLate && diffMinutes < 15;
+        const fgCol = isLate ? '#c92a2a' : (isTight ? '#a85f0a' : '#1b6e32');
+        const pillBg = isLate ? '#fde4e4' : (isTight ? '#fff3d1' : '#dff5e3');
+        const pillBorder = isLate ? '#f5a6a6' : (isTight ? '#f0c869' : '#95d6a4');
+
+        drawMicroLabel(tr('ZIEL', 'EST'), profX + 8, subBY + 5, 'left');
+        PixelFont.drawText(ctx, `~${formatHoursMinutes(projectedTotalSeconds, 'H')}`, profX + 40, subBY, {
+            pixelSize: 2,
+            color: fgCol,
+            shadowColor: null,
+            align: 'left',
+            bold: true
+        });
+
+        const absMin = Math.abs(diffMinutes);
+        const deltaFmt = absMin >= 60
+            ? `${Math.floor(absMin / 60)}H${String(absMin % 60).padStart(2, '0')}`
+            : `${absMin}M`;
+        const statusText = diffMinutes >= 0
+            ? tr(`+${deltaFmt} LUFT`, `+${deltaFmt} SAFE`)
+            : tr(`-${deltaFmt} SPÄT!`, `-${deltaFmt} LATE!`);
+
+        const pillTextW = PixelFont.measureText(statusText, { pixelSize: 1, bold: false }).width;
+        const pillW = Math.min(118, pillTextW + 16);
+        const pillH = 20;
+        const pillX = profX + profW - 7 - pillW;
+        const pillY = subBY - 1;
+        ctx.fillStyle = pillBorder;
+        ctx.fillRect(pillX - 1, pillY - 1, pillW + 2, pillH + 2);
+        ctx.fillStyle = pillBg;
+        ctx.fillRect(pillX, pillY, pillW, pillH);
+        PixelFont.drawText(ctx, statusText, pillX + Math.floor(pillW / 2), pillY + 6, {
+            pixelSize: 1,
+            color: fgCol,
+            shadowColor: null,
+            align: 'center',
+            bold: false
+        });
+    } else {
+        drawMicroLabel(tr('ANSTIEG', 'CLIMB'), profX + 8, subBY + 5, 'left');
+        PixelFont.drawText(ctx, `+${Math.round(player.totalElevationGainMeters)}M`, profX + 58, subBY, {
+            pixelSize: 2,
+            color: '#2f7d3a',
+            shadowColor: null,
+            align: 'left',
+            bold: true
+        });
+        PixelFont.drawText(ctx, tr('OHNE LIMIT', 'NO LIMIT'), profX + profW - 8, subBY + 5, {
+            pixelSize: 1,
+            color: '#5a6c60',
+            shadowColor: null,
+            align: 'right',
+            bold: true
+        });
+    }
+
+    // 4d. Crisp Route Progress Bar along bottom edge of phone screen
     if (targetDistanceKm !== undefined) {
-        const barY = cardY + cardH - 8;
+        const barY = cardY + cardH - 11;
         const pct = Math.min(1, walkedKm / Math.max(0.1, targetDistanceKm));
-        ctx.fillStyle = '#dce4d6';
-        ctx.fillRect(sx + 8, barY, sw - 16, 4);
-        ctx.fillStyle = '#539e38';
-        ctx.fillRect(sx + 8, barY, Math.round((sw - 16) * pct), 4);
+        ctx.fillStyle = '#cdd8c6';
+        ctx.fillRect(profX, barY, profW, 5);
+        ctx.fillStyle = '#4f9d3a';
+        ctx.fillRect(profX, barY, Math.round(profW * pct), 5);
     }
 
     ctx.restore();
@@ -349,10 +508,9 @@ function drawNaviElevationProfile(
     h: number,
     markers: readonly MiniMapMarker[]
 ): void {
-    // Crisp subtle grid backdrop inside white profile panel
-    ctx.fillStyle = '#eef2ea';
+    ctx.fillStyle = '#f5f8f2';
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#dce3d6';
+    ctx.fillStyle = '#dde5d7';
     ctx.fillRect(x, y + Math.floor(h * 0.5), w, 1);
 
     const rawBaseHeight = screenHeight * 0.64;
@@ -381,33 +539,30 @@ function drawNaviElevationProfile(
     for (let i = 0; i < cols; i++) {
         const { alt, slope } = samples[i];
         const norm = (alt - minAlt + padBottom) / altRange;
-        const barH = Math.max(5, Math.round(norm * (h - 12)) + 5);
+        const barH = Math.max(5, Math.round(norm * (h - 10)) + 5);
         const x0 = x + Math.floor((i * w) / cols);
         const x1 = x + Math.floor(((i + 1) * w) / cols);
         const cw = Math.max(1, x1 - x0);
         const cy = y + h - barH;
 
-        // Charcoal mountain fill + vivid green/amber/red slope top ridge
         ctx.fillStyle = '#2b363d';
         ctx.fillRect(x0, cy, cw, barH);
         const topCol = slope >= 12
             ? '#e63946'
             : (slope >= 4 ? '#f59e0b' : (slope <= -10 ? '#f97316' : '#65a30d'));
         ctx.fillStyle = topCol;
-        ctx.fillRect(x0, cy, cw, 4);
+        ctx.fillRect(x0, cy, cw, 3);
     }
 
-    // VP & Landmark pins along the elevation curve
     for (const m of markers) {
         if (m.kind !== 'VP' && m.kind !== 'SIGNATURE' && m.kind !== 'FINISH') continue;
         if (m.worldX < startWx || m.worldX > startWx + spanM) continue;
         const mx = x + Math.round(((m.worldX - startWx) / spanM) * w);
         ctx.fillStyle = m.kind === 'SIGNATURE' ? '#e63946' : (m.kind === 'VP' ? '#1d82b0' : '#d97706');
         ctx.fillRect(mx, y + 3, 2, h - 5);
-        ctx.fillRect(mx - 3, y + 3, 8, 6);
+        ctx.fillRect(mx - 3, y + 3, 8, 5);
     }
 
-    // Live green vertical hiker line & glowing dot
     const playerPx = x + Math.round((behindM / spanM) * w);
     ctx.fillStyle = '#65a30d';
     ctx.fillRect(playerPx, y + 3, 3, h - 3);

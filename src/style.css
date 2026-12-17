@@ -649,3 +649,116 @@ canvas {
   border-radius: 4px;
   padding: 9px 10px;
 }
+
+/* 5. CREATIVE ALPINE WANDERWEG VERSION SIGN (Main Menu & Welcome) */
+.version-sign-hanger {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 14px;
+  z-index: 19;
+  user-select: none;
+  cursor: default;
+}
+
+.version-chain {
+  position: absolute;
+  top: -12px;
+  width: 3px;
+  height: 14px;
+  background: repeating-linear-gradient(180deg, #b8c7d1 0 3px, #2b3238 3px 6px);
+  box-shadow: 1px 0 0 rgba(0, 0, 0, 0.65);
+}
+
+.version-chain--l { left: 20px; }
+.version-chain--r { right: 26px; }
+
+.version-trail-sign {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 15px 5px 10px;
+  background: linear-gradient(180deg, #e7c262 0%, #cf9d3a 58%, #b38024 100%);
+  border: 3px solid #2a1a0d;
+  border-radius: 3px 10px 10px 3px;
+  box-shadow:
+    3px 4px 0 rgba(6, 10, 8, 0.78),
+    inset 0 2px 0 rgba(255, 246, 204, 0.65),
+    inset 0 -2px 0 rgba(74, 44, 12, 0.45);
+  color: #1f1308;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  transform: rotate(-1.4deg);
+  transform-origin: 20px 0;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.version-trail-sign:hover {
+  transform: rotate(0deg) translateY(-1px);
+  box-shadow:
+    4px 5px 0 rgba(6, 10, 8, 0.85),
+    0 0 14px rgba(255, 209, 102, 0.42),
+    inset 0 2px 0 rgba(255, 246, 204, 0.82);
+}
+
+.version-blaze {
+  display: inline-flex;
+  flex-direction: column;
+  width: 14px;
+  height: 12px;
+  border: 2px solid #24160a;
+  border-radius: 1px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.version-blaze > span {
+  flex: 1;
+  display: block;
+}
+
+.version-blaze--sm {
+  width: 12px;
+  height: 10px;
+  border-width: 1px;
+}
+
+.version-num {
+  color: #140c05;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.version-sep {
+  color: rgba(42, 26, 13, 0.55);
+}
+
+.version-codename {
+  color: #2f1b0a;
+  font-weight: 700;
+}
+
+.version-alt {
+  background: rgba(24, 15, 7, 0.86);
+  color: #ffd166;
+  padding: 1px 6px;
+  border-radius: 2px;
+  font-size: 11px;
+  letter-spacing: 0.3px;
+}
+
+.version-welcome-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 3px 10px;
+  background: rgba(255, 209, 102, 0.12);
+  border: 2px solid rgba(255, 209, 102, 0.48);
+  border-radius: 3px;
+  color: #ffd166;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}

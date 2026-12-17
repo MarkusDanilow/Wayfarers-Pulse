@@ -97,7 +97,8 @@ Der dynamische Sweet-Spot verschiebt sich mit der aktuellen Steigung:
 
 ### 4.2 Kamera-Modus (`[F]`), Bestimmungsbuch & Sonder-Wahrzeichen
 Maximal `8` Fotos pro Etappe (`10` mit Powerbank, `-2 %` Akku je Foto):
-- **10 exklusive Tour-Sonderwahrzeichen:** `+50` bis `+100 TP` Foto-Bonus + `+25` bis `+45 TP` Besuchs-Bonus (z. B. *Der Eiserne Turm* auf Tour #12: `+75 TP` Foto).
+- **20 exklusive Tour-Sonderwahrzeichen (Etappe #1 bis #100):** `+50` bis `+250 TP` Foto-Bonus + `+25` bis `+100 TP` Besuchs-Bonus (z. B. *Der Eiserne Turm* auf Tour #12: `+75 TP`, *Nostalgie-Riesenrad* auf #63: `+125 TP`, *Krone der 100 Gipfel* auf #100: `+250 TP`).
+- **HD-Motiv-Fokus (`640×360`):** Die Kamera zentriert automatisch auf das fotografierte Motiv; Wildtiere & Gefährten erhalten einen gestochen scharfen 2× Tele-Zoom samt goldenem Autofokus-Sucherrahmen (`AF`).
 - **Trail-Familie-Foto:** `+25 TP`.
 - **Klassische Motive:** Burgruine `+22 TP`, Aussichtsturm/Kauz/Specht/Wildtier/Regenbogen `+20 TP`, Eichhörnchen/Busch-Tier/Ziel `+18 TP`, Wasserfall/Bergsee/Gipfel `+15 TP`, Quelle/Stempel/Brücke/Nacht `+12 TP`, Beeren/Bank/Nebel/Stadt `+10 TP`, Trail-Erinnerung `+3 TP`.
 - **Tele-Aufstecklinse:** `+85 %` Erkennungsreichweite & `+50 %` Foto-TP.
@@ -130,4 +131,4 @@ Beispiele: St. 1→2: `280 TP` · St. 2→3: `390 TP` · St. 3→4: `510 TP` · 
 - **Strecken-TP:** `max(5, round(distanceKm * 5))` (auch bei Abbruch/Erschöpfung).
 - **Ziel-Prämie:** `round(baseRewardTp * starMult)` (`1.0` / `1.15` / `1.35`); bei Wiederholung ohne Sterne-Verbesserung `35 %`.
 - **Tempo-Prämie:** `round(baseRewardTp * (1 - elapsed / maxTime) * 0.85)` · **Bestzeit-Bonus:** `+15 TP`.
-- **Zusatz-TP:** `IM FLOW` (`+15 TP/km`), Trail-Familie & Karma (`+12..24 TP`), Entdeckungen & Wahrzeichen (`+5..45 TP`), Foto-Album & Bestimmungsbuch (`+3..100 TP`).
+- **Zusatz-TP:** `IM FLOW` (`+15 TP/km`), Trail-Familie & Karma (`+12..24 TP`), Entdeckungen & Wahrzeichen (`+5..100 TP`), Foto-Album & Bestimmungsbuch (`+3..250 TP`).

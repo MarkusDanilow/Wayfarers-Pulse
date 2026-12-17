@@ -444,40 +444,85 @@ export function drawSpringFountain(
     collected: boolean,
     pendingCards: ForegroundCardData[]
 ): void {
-    const anim = Math.floor(Date.now() / 160) % 2;
+    const now = Date.now();
+    const anim = Math.floor(now / 150) % 4;
 
-    // Mossy stone base
-    fillOutlinedPixelRect(ctx, sx - 13 * U, y - 3 * U, 26 * U, 3 * U, '#54636e', '#1a2026', U);
+    // Grounded contact shadow + mossy flagstone apron + alpine ferns
+    ctx.fillStyle = 'rgba(6, 11, 9, 0.45)';
+    ctx.fillRect(sx - 18 * U, y - U, 36 * U, 2 * U);
+    fillOutlinedPixelRect(ctx, sx - 16 * U, y - 4 * U, 32 * U, 4 * U, '#54636e', '#171e24', U);
+    // Individual flagstone joints & moss tufts
+    ctx.fillStyle = '#738594';
+    ctx.fillRect(sx - 15 * U, y - 4 * U, 9 * U, 2 * U);
+    ctx.fillRect(sx - 4 * U, y - 4 * U, 10 * U, 2 * U);
+    ctx.fillRect(sx + 8 * U, y - 4 * U, 7 * U, 2 * U);
+    ctx.fillStyle = '#366b3c';
+    ctx.fillRect(sx - 18 * U, y - 5 * U, 4 * U, 4 * U);
+    ctx.fillRect(sx + 14 * U, y - 5 * U, 4 * U, 4 * U);
+    ctx.fillStyle = '#5ca358';
+    ctx.fillRect(sx - 17 * U, y - 6 * U, 2 * U, 2 * U);
+    ctx.fillRect(sx + 15 * U, y - 6 * U, 2 * U, 2 * U);
+    // Tiny white alpine daisy beside stones
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(sx + 16 * U, y - 7 * U, U, U);
 
-    // Carved wooden Brunnen trough filled with clear alpine water
-    fillOutlinedPixelRect(ctx, sx - 11 * U, y - 10 * U, 22 * U, 7 * U, '#63432c', '#1c120b', U);
-    ctx.fillStyle = '#25708a';
-    ctx.fillRect(sx - 9 * U, y - 9 * U, 18 * U, 2 * U);
-    ctx.fillStyle = '#8ee0ff';
-    ctx.fillRect(sx - (7 - anim * 2) * U, y - 9 * U, 6 * U, U);
+    // Carved larch-wood Alpine Brunnen trough with woodgrain planks & forged iron binding bands
+    fillOutlinedPixelRect(ctx, sx - 12 * U, y - 13 * U, 25 * U, 9 * U, '#6b472d', '#1a1009', U);
+    ctx.fillStyle = '#8a5d3b';
+    ctx.fillRect(sx - 11 * U, y - 12 * U, 23 * U, 2 * U);
+    ctx.fillStyle = '#523420';
+    ctx.fillRect(sx - 11 * U, y - 8 * U, 23 * U, U);
+    // Forged dark-iron hoop straps & brass rivets
+    ctx.fillStyle = '#242c33';
+    ctx.fillRect(sx - 9 * U, y - 13 * U, 2 * U, 9 * U);
+    ctx.fillRect(sx + 8 * U, y - 13 * U, 2 * U, 9 * U);
+    ctx.fillStyle = '#a3b3bf';
+    ctx.fillRect(sx - 9 * U, y - 11 * U, U, U);
+    ctx.fillRect(sx + 9 * U, y - 11 * U, U, U);
 
-    // Roofed wooden post + iron spout
-    fillOutlinedPixelRect(ctx, sx - 12 * U, y - 26 * U, 5 * U, 24 * U, '#5c3c26', '#1c120b', U);
-    drawGabledPixelRoof(ctx, sx - 16 * U, y - 25 * U, 16, 6, U, '#473020', '#63432d', '#2e1e14');
+    // Multi-layered crystal-clear turquoise pool with shimmering ripples & water overflow drip
+    ctx.fillStyle = '#18546e';
+    ctx.fillRect(sx - 10 * U, y - 12 * U, 21 * U, 3 * U);
+    ctx.fillStyle = '#3ba6cc';
+    ctx.fillRect(sx - 9 * U, y - 12 * U, 19 * U, 2 * U);
+    ctx.fillStyle = '#b8f2ff';
+    ctx.fillRect(sx - (7 - (anim % 2) * 2) * U, y - 12 * U, 5 * U, U);
+    ctx.fillRect(sx + (2 + ((anim + 1) % 2) * 2) * U, y - 11 * U, 4 * U, U);
+    // Wet glistening trickle down trough front
+    ctx.fillStyle = 'rgba(130, 224, 255, 0.55)';
+    ctx.fillRect(sx + 3 * U, y - 10 * U, U, 6 * U);
 
-    ctx.fillStyle = '#7e919e';
-    ctx.fillRect(sx - 7 * U, y - 18 * U, 6 * U, 2 * U);
+    // Timber Brunnen pillar + pitched shingled mini-canopy roof with carved eaves
+    fillOutlinedPixelRect(ctx, sx - 14 * U, y - 31 * U, 6 * U, 27 * U, '#5e3e27', '#1a1009', U);
+    ctx.fillStyle = '#855a3a';
+    ctx.fillRect(sx - 13 * U, y - 30 * U, 2 * U, 25 * U);
+    drawGabledPixelRoof(ctx, sx - 19 * U, y - 30 * U, 20, 7, U, '#473020', '#6e4a30', '#2b1b11');
+    // Moss ridge on roof + hanging wooden drip trim
+    ctx.fillStyle = '#488246';
+    ctx.fillRect(sx - 14 * U, y - 34 * U, 5 * U, 2 * U);
 
-    // Flowing sparkling water stream + foam splash
-    ctx.fillStyle = '#68c8f5';
-    ctx.fillRect(sx - 2 * U, y - 16 * U, 2 * U, 8 * U);
-    ctx.fillStyle = '#e0f8ff';
-    ctx.fillRect(sx - 2 * U, y - 15 * U + anim * 2 * U, U, 3 * U);
-    ctx.fillRect(sx - 3 * U, y - 10 * U, 4 * U, U);
+    // Forged copper waterspout pipe + animated sparkling water arc + splash droplets!
+    fillOutlinedPixelRect(ctx, sx - 8 * U, y - 22 * U, 7 * U, 2 * U, '#8c563b', '#1c120d', U);
+    ctx.fillStyle = '#d18e66';
+    ctx.fillRect(sx - 7 * U, y - 22 * U, 5 * U, U);
+    ctx.fillStyle = '#4dbbe8';
+    ctx.fillRect(sx - 2 * U, y - 20 * U, 2 * U, 9 * U);
+    ctx.fillStyle = '#e0faff';
+    ctx.fillRect(sx - 2 * U, y - 19 * U + (anim % 3) * 2 * U, U, 3 * U);
+    ctx.fillRect(sx - 3 * U, y - 12 * U, 4 * U, U);
+    // Tiny bouncing splash droplets above surface
+    ctx.fillStyle = '#ccf5ff';
+    ctx.fillRect(sx - 4 * U, y - (13 + (anim % 2)) * U, U, U);
+    ctx.fillRect(sx + U, y - (14 - (anim % 2)) * U, U, U);
 
     if (!collected) {
-        drawSparkleGlint(ctx, sx + 4 * U, y - 14 * U, '#a6ecff');
+        drawSparkleGlint(ctx, sx + 5 * U, y - 18 * U, '#a6ecff');
     }
 
     if (absDist < 190) {
         pendingCards.push({
             anchorX: sx,
-            anchorY: y - 33 * U,
+            anchorY: y - 40 * U,
             distToPlayer: absDist,
             iconType: 'SPRING',
             borderCol: collected ? '#8cb369' : '#7cd1ff',
@@ -499,40 +544,81 @@ export function drawSummitVista(
     collected: boolean,
     pendingCards: ForegroundCardData[]
 ): void {
-    // Cozy wooden panorama bench to the left
-    fillOutlinedPixelRect(ctx, sx - 25 * U, y - 6 * U, 12 * U, 2 * U, '#734d32', '#1c120b', U);
-    ctx.fillStyle = '#472e1d';
-    ctx.fillRect(sx - 24 * U, y - 4 * U, 2 * U, 4 * U);
-    ctx.fillRect(sx - 16 * U, y - 4 * U, 2 * U, 4 * U);
+    const wave = Math.floor(Date.now() / 220) % 2;
 
-    // Stacked Alpine Stone Plinth
-    drawPixelEllipse(ctx, sx, y - 4 * U, 9, 4, U, '#202a33');
-    drawPixelEllipse(ctx, sx, y - 4 * U, 8, 3, U, '#546673');
-    ctx.fillStyle = '#7e93a3';
-    ctx.fillRect(sx - 5 * U, y - 6 * U, 7 * U, 2 * U);
+    // Grounded shadow + cozy timber panorama bench with carved legs on the left
+    ctx.fillStyle = 'rgba(6, 10, 8, 0.44)';
+    ctx.fillRect(sx - 30 * U, y - U, 46 * U, 2 * U);
+    fillOutlinedPixelRect(ctx, sx - 28 * U, y - 9 * U, 14 * U, 2 * U, '#7a5233', '#1c120b', U);
+    fillOutlinedPixelRect(ctx, sx - 29 * U, y - 5 * U, 16 * U, 2 * U, '#94643f', '#1c120b', U);
+    ctx.fillStyle = '#bf8756';
+    ctx.fillRect(sx - 28 * U, y - 5 * U, 14 * U, U);
+    ctx.fillStyle = '#3b2416';
+    ctx.fillRect(sx - 27 * U, y - 9 * U, 2 * U, 9 * U);
+    ctx.fillRect(sx - 16 * U, y - 9 * U, 2 * U, 9 * U);
 
-    // Towering Wooden Gipfelkreuz (~114px tall)
-    fillOutlinedPixelRect(ctx, sx - 2 * U, y - 38 * U, 4 * U, 32 * U, '#69462c', '#1a110b', U);
-    fillOutlinedPixelRect(ctx, sx - 11 * U, y - 31 * U, 22 * U, 4 * U, '#69462c', '#1a110b', U);
-    // Sunlit timber highlight
-    ctx.fillStyle = '#8c603e';
-    ctx.fillRect(sx - U, y - 37 * U, U, 30 * U);
-    ctx.fillRect(sx - 10 * U, y - 31 * U, 20 * U, U);
-    // Golden sunburst hub & summit book box
+    // Sculpted layered granite alpine cairn plinth with boulders, moss & snow-white Edelweiss!
+    fillOutlinedPixelRect(ctx, sx - 12 * U, y - 6 * U, 24 * U, 6 * U, '#4e5d69', '#161d24', U);
+    fillOutlinedPixelRect(ctx, sx - 9 * U, y - 10 * U, 18 * U, 5 * U, '#637582', '#161d24', U);
+    ctx.fillStyle = '#8ea3b3';
+    ctx.fillRect(sx - 8 * U, y - 10 * U, 8 * U, 2 * U);
+    ctx.fillRect(sx - 11 * U, y - 5 * U, 7 * U, 2 * U);
+    ctx.fillStyle = '#3b6e42';
+    ctx.fillRect(sx + 5 * U, y - 6 * U, 5 * U, 2 * U);
+    // Tiny Edelweiss flowers blooming in rock crevices
+    ctx.fillStyle = '#f5f8fa';
+    ctx.fillRect(sx - 10 * U, y - 7 * U, 2 * U, 2 * U);
     ctx.fillStyle = '#ffd166';
-    ctx.fillRect(sx - 3 * U, y - 32 * U, 6 * U, 6 * U);
-    ctx.fillStyle = '#fff3b0';
-    ctx.fillRect(sx - U, y - 30 * U, 2 * U, 2 * U);
-    fillOutlinedPixelRect(ctx, sx + 2 * U, y - 16 * U, 4 * U, 5 * U, '#8fa2b0', '#1c242b', U);
+    ctx.fillRect(sx - 10 * U, y - 7 * U, U, U);
+
+    // Ornate wrought-iron golden sunburst halo radiating behind the cross junction!
+    ctx.fillStyle = '#d9a42b';
+    ctx.fillRect(sx - 6 * U, y - 39 * U, 12 * U, U);
+    ctx.fillRect(sx - 6 * U, y - 28 * U, 12 * U, U);
+    ctx.fillRect(sx - 6 * U, y - 39 * U, U, 12 * U);
+    ctx.fillRect(sx + 5 * U, y - 39 * U, U, 12 * U);
+    // Diagonal halo rays
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(sx - 5 * U, y - 38 * U, 2 * U, 2 * U);
+    ctx.fillRect(sx + 3 * U, y - 38 * U, 2 * U, 2 * U);
+    ctx.fillRect(sx - 5 * U, y - 30 * U, 2 * U, 2 * U);
+    ctx.fillRect(sx + 3 * U, y - 30 * U, 2 * U, 2 * U);
+
+    // Towering weathered Alpine Oak Gipfelkreuz (~138px tall) with chamfered tips & woodgrain
+    fillOutlinedPixelRect(ctx, sx - 2 * U, y - 45 * U, 4 * U, 36 * U, '#69452a', '#170f09', U);
+    fillOutlinedPixelRect(ctx, sx - 12 * U, y - 35 * U, 24 * U, 4 * U, '#69452a', '#170f09', U);
+    // Sunlit bevel & grain lines
+    ctx.fillStyle = '#946542';
+    ctx.fillRect(sx - U, y - 44 * U, U, 34 * U);
+    ctx.fillRect(sx - 11 * U, y - 35 * U, 22 * U, U);
+    // Forged iron brackets & bolts at cross center
+    ctx.fillStyle = '#242c33';
+    ctx.fillRect(sx - 3 * U, y - 36 * U, 6 * U, 6 * U);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(sx - 2 * U, y - 35 * U, 4 * U, 4 * U);
+    ctx.fillStyle = '#fff6bf';
+    ctx.fillRect(sx - U, y - 34 * U, 2 * U, 2 * U);
+
+    // Fluttering red alpine summit pennant ribbon tied to right arm
+    ctx.fillStyle = '#d93829';
+    ctx.fillRect(sx + 9 * U, y - 31 * U, 2 * U, 5 * U);
+    ctx.fillRect(sx + (10 + wave) * U, y - 27 * U, 2 * U, 3 * U);
+
+    // Brushed aluminum Summit Register Box (Gipfelbuch) mounted on post
+    fillOutlinedPixelRect(ctx, sx + 2 * U, y - 20 * U, 5 * U, 6 * U, '#9fb3c2', '#1b242b', U);
+    ctx.fillStyle = '#dce8f0';
+    ctx.fillRect(sx + 3 * U, y - 19 * U, 2 * U, 4 * U);
+    ctx.fillStyle = '#d93829';
+    ctx.fillRect(sx + 4 * U, y - 18 * U, U, 2 * U);
 
     if (!collected) {
-        drawSparkleGlint(ctx, sx, y - 41 * U, '#ffe580');
+        drawSparkleGlint(ctx, sx, y - 48 * U, '#ffe580');
     }
 
     if (absDist < 190) {
         pendingCards.push({
             anchorX: sx,
-            anchorY: y - 43 * U,
+            anchorY: y - 50 * U,
             distToPlayer: absDist,
             iconType: 'SUMMIT',
             borderCol: '#ffd166',
@@ -554,63 +640,99 @@ export function drawMountainLake(
     collected: boolean,
     pendingCards: ForegroundCardData[]
 ): void {
-    const anim = Math.floor(Date.now() / 320) % 4;
-    const lakeW = 92 * U;
+    const now = Date.now();
+    const anim = Math.floor(now / 320) % 4;
+    const boatBob = Math.round(Math.sin(now / 420));
+    const lakeW = 100 * U;
     const startX = sx - Math.floor(lakeW / 2);
 
-    // Swaying shoreline reeds & cattails behind the lake
-    for (let rx = startX + 4 * U; rx < startX + lakeW - 4 * U; rx += 7 * U) {
-        const reedH = (8 + (Math.abs(rx) % 5)) * U;
-        ctx.fillStyle = '#295236';
-        ctx.fillRect(rx, y - reedH, U, reedH);
-        ctx.fillStyle = '#3f7349';
-        ctx.fillRect(rx + U, y - reedH + 2 * U, U, reedH - 2 * U);
-        if (Math.abs(rx) % 3 === 0) {
+    // Sculpted shoreline boulders & swaying reeds with cattails behind the lake
+    for (let rx = startX + 3 * U; rx < startX + lakeW - 3 * U; rx += 6 * U) {
+        const sway = Math.round(Math.sin(now / 460 + rx * 0.05));
+        const reedH = (7 + (Math.abs(rx) % 6)) * U;
+        ctx.fillStyle = '#234a30';
+        ctx.fillRect(rx + sway, y - reedH, U, reedH);
+        ctx.fillStyle = '#3d7548';
+        ctx.fillRect(rx + U + sway, y - reedH + 2 * U, U, reedH - 2 * U);
+        if (Math.abs(rx) % 4 === 0) {
             ctx.fillStyle = '#5c3621';
-            ctx.fillRect(rx, y - reedH - U, 2 * U, 3 * U);
+            ctx.fillRect(rx + sway, y - reedH - U, 2 * U, 3 * U);
         }
     }
+    // Shoreline granite boulders
+    fillOutlinedPixelRect(ctx, startX - 6 * U, y - 5 * U, 9 * U, 6 * U, '#5e6d78', '#172026', U);
+    fillOutlinedPixelRect(ctx, startX + lakeW - 3 * U, y - 4 * U, 8 * U, 5 * U, '#54626d', '#172026', U);
 
-    // Deep Alpine Lake Basin + Shimmering Sky/Pine Water Reflections!
-    ctx.fillStyle = '#12384a';
-    ctx.fillRect(startX, y, lakeW, 18 * U);
-    ctx.fillStyle = '#1d5b73';
-    ctx.fillRect(startX + 4 * U, y + 2 * U, lakeW - 8 * U, 13 * U);
-    // Reflected pine silhouettes & soft sky bands shimmering across the surface
-    ctx.fillStyle = '#15434f';
-    ctx.fillRect(startX + 10 * U, y + 4 * U, 18 * U, 6 * U);
-    ctx.fillRect(startX + lakeW - 32 * U, y + 4 * U, 20 * U, 6 * U);
-    ctx.fillStyle = '#5fb8d9';
+    // Multi-layered Deep Alpine Mirror Lake Basin + Snow-Peak Reflections!
+    ctx.fillStyle = '#0d2b3b';
+    ctx.fillRect(startX, y, lakeW, 20 * U);
+    ctx.fillStyle = '#15475e';
+    ctx.fillRect(startX + 3 * U, y + U, lakeW - 6 * U, 16 * U);
+    ctx.fillStyle = '#216987';
+    ctx.fillRect(startX + 6 * U, y + 2 * U, lakeW - 12 * U, 11 * U);
+
+    // Reflected alpine peaks & sunlit pine silhouettes on mirror surface
+    ctx.fillStyle = 'rgba(204, 240, 255, 0.22)';
+    ctx.fillRect(sx - 18 * U, y + 3 * U, 36 * U, 5 * U);
+    ctx.fillRect(sx - 11 * U, y + 8 * U, 22 * U, 3 * U);
+    ctx.fillStyle = '#123e4a';
+    ctx.fillRect(startX + 8 * U, y + 4 * U, 16 * U, 7 * U);
+    ctx.fillRect(startX + lakeW - 28 * U, y + 4 * U, 18 * U, 7 * U);
+
+    // Lily pads & tiny pink alpine water-lily blossom floating gently
+    ctx.fillStyle = '#2d6e3e';
+    ctx.fillRect(startX + 18 * U, y + 12 * U, 5 * U, 2 * U);
+    ctx.fillRect(startX + 25 * U, y + 14 * U, 4 * U, 2 * U);
+    ctx.fillStyle = '#ff9eb5';
+    ctx.fillRect(startX + 20 * U, y + 11 * U, 2 * U, U);
+
+    // Animated sparkling sunlight ripples across water
+    ctx.fillStyle = '#6ec8eb';
     for (let wx = startX + (6 + anim * 3) * U; wx < startX + lakeW - 10 * U; wx += 14 * U) {
         ctx.fillRect(wx, y + 4 * U, 8 * U, U);
         ctx.fillRect(wx + 4 * U, y + 9 * U, 6 * U, U);
     }
-    ctx.fillStyle = '#ccf2ff';
+    ctx.fillStyle = '#e0faff';
     for (let wx = startX + (10 + anim * 2) * U; wx < startX + lakeW - 14 * U; wx += 22 * U) {
         ctx.fillRect(wx, y + 6 * U, 4 * U, U);
     }
 
-    // Weathered Wooden Boardwalk Pier over the water
+    // Charming little wooden rowboat gently bobbing moored beside the pier!
+    const boatX = sx + 22 * U;
+    const boatY = y + 9 * U + boatBob;
+    fillOutlinedPixelRect(ctx, boatX, boatY, 16 * U, 4 * U, '#8c5a35', '#1a1009', U);
+    ctx.fillStyle = '#b57b4c';
+    ctx.fillRect(boatX + U, boatY, 14 * U, U);
+    ctx.fillStyle = '#5c381f';
+    ctx.fillRect(boatX + 6 * U, boatY + U, 4 * U, 2 * U);
+
+    // Weathered Wooden Boardwalk Pier with individual planks, nail heads, rope railing & lantern post
     fillOutlinedPixelRect(ctx, startX - 4 * U, y - 2 * U, lakeW + 8 * U, 4 * U, '#6e4c32', '#1c120b', U);
-    ctx.fillStyle = '#8c6343';
+    ctx.fillStyle = '#946a46';
     for (let px = startX; px < startX + lakeW; px += 6 * U) {
         ctx.fillRect(px, y - 2 * U, 4 * U, U);
     }
     for (let px = startX; px <= startX + lakeW; px += 16 * U) {
-        fillOutlinedPixelRect(ctx, px, y - 11 * U, 2 * U, 15 * U, '#4f3522', '#170f09', U);
+        fillOutlinedPixelRect(ctx, px, y - 12 * U, 2 * U, 16 * U, '#4f3522', '#170f09', U);
+        ctx.fillStyle = '#855c3c';
+        ctx.fillRect(px, y - 12 * U, U, 10 * U);
     }
-    // Rope handrail connecting posts
-    ctx.fillStyle = '#bda073';
-    ctx.fillRect(startX, y - 9 * U, lakeW + 2 * U, U);
+    // Sagging thick hemp rope handrail between posts
+    ctx.fillStyle = '#d4b483';
+    for (let px = startX + 2 * U; px < startX + lakeW; px += 16 * U) {
+        ctx.fillRect(px, y - 10 * U, 4 * U, U);
+        ctx.fillRect(px + 4 * U, y - 9 * U, 6 * U, U);
+        ctx.fillRect(px + 10 * U, y - 10 * U, 4 * U, U);
+    }
 
     if (!collected) {
-        drawSparkleGlint(ctx, sx, y - 14 * U, '#9ce8ff');
+        drawSparkleGlint(ctx, sx, y - 16 * U, '#9ce8ff');
     }
 
     if (absDist < 190) {
         pendingCards.push({
             anchorX: sx,
-            anchorY: y - 20 * U,
+            anchorY: y - 34 * U,
             distToPlayer: absDist,
             iconType: 'LAKE',
             borderCol: collected ? '#8cb369' : '#7cd1ff',
@@ -632,32 +754,63 @@ export function drawBerryPatch(
     collected: boolean,
     pendingCards: ForegroundCardData[]
 ): void {
-    // Lush 3-tone shaded forest bramble bush
-    drawShadedFoliagePuff(ctx, sx - 5 * U, y - 5 * U, 6, 4, U, '#16331e', '#265432', '#3f7d47', '#0c1c11');
-    drawShadedFoliagePuff(ctx, sx + 5 * U, y - 4 * U, 6, 4, U, '#16331e', '#265432', '#3f7d47', '#0c1c11');
-    drawShadedFoliagePuff(ctx, sx, y - 8 * U, 7, 5, U, '#16331e', '#2c6139', '#4a8f4f', '#0c1c11');
+    const now = Date.now();
+    // Grounded shadow + gnarled woody bramble stems beneath thicket
+    ctx.fillStyle = 'rgba(6, 12, 8, 0.42)';
+    ctx.fillRect(sx - 13 * U, y - U, 26 * U, 2 * U);
+    ctx.fillStyle = '#3b2416';
+    ctx.fillRect(sx - 4 * U, y - 4 * U, 2 * U, 4 * U);
+    ctx.fillRect(sx + 3 * U, y - 4 * U, 2 * U, 4 * U);
+
+    // Rich 5-puff depth-shaded wild forest berry bramble thicket
+    drawShadedFoliagePuff(ctx, sx - 7 * U, y - 5 * U, 6, 4, U, '#142e1b', '#224c2d', '#3a7542', '#0a170e');
+    drawShadedFoliagePuff(ctx, sx + 7 * U, y - 4 * U, 6, 4, U, '#142e1b', '#224c2d', '#3a7542', '#0a170e');
+    drawShadedFoliagePuff(ctx, sx - 2 * U, y - 9 * U, 6, 5, U, '#16361f', '#2b5e36', '#488c4d', '#0b1a0f');
+    drawShadedFoliagePuff(ctx, sx + 4 * U, y - 8 * U, 5, 4, U, '#16361f', '#2b5e36', '#488c4d', '#0b1a0f');
+    drawShadedFoliagePuff(ctx, sx, y - 6 * U, 5, 4, U, '#1c4225', '#347040', '#5aa65b');
+
+    // Delicate white bramble blossoms
+    ctx.fillStyle = '#fff5e0';
+    ctx.fillRect(sx - 9 * U, y - 7 * U, U, U);
+    ctx.fillRect(sx + 8 * U, y - 6 * U, U, U);
+    ctx.fillRect(sx + U, y - 12 * U, U, U);
 
     if (!collected) {
         const berries = [
-            { dx: -6, dy: -6, col: '#e63946' },
-            { dx: -2, dy: -10, col: '#e63946' },
-            { dx: 3, dy: -8, col: '#5c4d9e' },
-            { dx: 6, dy: -5, col: '#e63946' },
-            { dx: -1, dy: -5, col: '#5c4d9e' }
+            { dx: -8, dy: -6, col: '#e63946', hi: '#ffd6e0' },
+            { dx: -4, dy: -11, col: '#e63946', hi: '#ffd6e0' },
+            { dx: 1, dy: -9, col: '#4a4399', hi: '#c9c4ff' },
+            { dx: 5, dy: -8, col: '#e63946', hi: '#ffd6e0' },
+            { dx: 8, dy: -5, col: '#4a4399', hi: '#c9c4ff' },
+            { dx: -1, dy: -5, col: '#e63946', hi: '#ffd6e0' },
+            { dx: -5, dy: -4, col: '#4a4399', hi: '#c9c4ff' }
         ];
         for (const b of berries) {
+            ctx.fillStyle = '#140c10';
+            ctx.fillRect(sx + b.dx * U - 1, y + b.dy * U - 1, 2 * U + 2, 2 * U + 2);
             ctx.fillStyle = b.col;
             ctx.fillRect(sx + b.dx * U, y + b.dy * U, 2 * U, 2 * U);
-            ctx.fillStyle = '#ffccd5';
+            ctx.fillStyle = b.hi;
             ctx.fillRect(sx + b.dx * U, y + b.dy * U, U, U);
         }
-        drawSparkleGlint(ctx, sx + 2 * U, y - 14 * U, '#ff9eb5');
+        // Tiny golden-yellow forest butterfly fluttering softly over the berries!
+        const bt = now / 360;
+        const bx = Math.round(sx + Math.sin(bt * 1.4) * 18);
+        const by = Math.round(y - 17 * U + Math.cos(bt * 2.1) * 6);
+        const wingOpen = Math.floor(now / 120) % 2 === 0;
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(bx - (wingOpen ? 2 * U : U), by, wingOpen ? 2 * U : U, 2 * U);
+        ctx.fillRect(bx + U, by, wingOpen ? 2 * U : U, 2 * U);
+        ctx.fillStyle = '#241a10';
+        ctx.fillRect(bx, by, U, 2 * U);
+
+        drawSparkleGlint(ctx, sx + 3 * U, y - 15 * U, '#ff9eb5');
     }
 
     if (absDist < 190) {
         pendingCards.push({
             anchorX: sx,
-            anchorY: y - 18 * U,
+            anchorY: y - 34 * U,
             distToPlayer: absDist,
             iconType: 'BERRY',
             borderCol: collected ? '#8cb369' : '#ff6b7a',
@@ -679,35 +832,63 @@ export function drawTrailShrine(
     collected: boolean,
     pendingCards: ForegroundCardData[]
 ): void {
-    // Timber post with red-white-red blaze
-    fillOutlinedPixelRect(ctx, sx - 2 * U, y - 18 * U, 4 * U, 18 * U, '#593b26', '#1a110b', U);
+    // Mossy stone base + alpine flowers
+    ctx.fillStyle = 'rgba(6, 10, 8, 0.42)';
+    ctx.fillRect(sx - 10 * U, y - U, 20 * U, 2 * U);
+    fillOutlinedPixelRect(ctx, sx - 8 * U, y - 4 * U, 16 * U, 4 * U, '#63707a', '#181e24', U);
+    ctx.fillStyle = '#3f7344';
+    ctx.fillRect(sx - 9 * U, y - 4 * U, 3 * U, 3 * U);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(sx - 8 * U, y - 5 * U, U, U);
+
+    // Timber shrine pillar with sunlit edge, diagonal braces & red-white-red trail blaze
+    fillOutlinedPixelRect(ctx, sx - 3 * U, y - 22 * U, 6 * U, 19 * U, '#5e3d26', '#1a110b', U);
+    ctx.fillStyle = '#855a3a';
+    ctx.fillRect(sx - 2 * U, y - 21 * U, 2 * U, 17 * U);
     ctx.fillStyle = '#d93829';
-    ctx.fillRect(sx - 2 * U, y - 10 * U, 4 * U, U);
+    ctx.fillRect(sx - 3 * U, y - 12 * U, 6 * U, U);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(sx - 2 * U, y - 9 * U, 4 * U, U);
+    ctx.fillRect(sx - 3 * U, y - 11 * U, 6 * U, U);
     ctx.fillStyle = '#d93829';
-    ctx.fillRect(sx - 2 * U, y - 8 * U, 4 * U, U);
+    ctx.fillRect(sx - 3 * U, y - 10 * U, 6 * U, U);
 
-    // Carved Wooden Stempelstelle Box + Pitched Roof
-    fillOutlinedPixelRect(ctx, sx - 6 * U, y - 28 * U, 12 * U, 11 * U, '#734d30', '#1a110b', U);
-    drawGabledPixelRoof(ctx, sx - 9 * U, y - 28 * U, 18, 6, U, '#472e1d', '#63412a', '#2e1d12');
+    // Hand-carved Alpine Stempelstelle cabinet + overhanging red-shingled gable roof
+    fillOutlinedPixelRect(ctx, sx - 9 * U, y - 34 * U, 18 * U, 14 * U, '#7a5233', '#1a110b', U);
+    ctx.fillStyle = '#9e6d47';
+    ctx.fillRect(sx - 8 * U, y - 33 * U, 16 * U, 2 * U);
+    drawGabledPixelRoof(ctx, sx - 13 * U, y - 34 * U, 26, 8, U, '#7a3326', '#a34836', '#4a1d15');
+    // Golden roof ridge finial
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(sx - U, y - 44 * U, 2 * U, 3 * U);
 
-    // Stamp emblem inside shrine niche
+    // Recessed showcase niche with trail-pass booklet, ink-pad & tiny brass stamp!
     ctx.fillStyle = '#1b1410';
-    ctx.fillRect(sx - 4 * U, y - 26 * U, 8 * U, 7 * U);
-    ctx.fillStyle = collected ? '#a3d977' : '#ffd166';
-    ctx.fillRect(sx - 2 * U, y - 25 * U, 4 * U, 5 * U);
-    ctx.fillStyle = '#e63946';
-    ctx.fillRect(sx - U, y - 23 * U, 2 * U, 2 * U);
+    ctx.fillRect(sx - 6 * U, y - 31 * U, 12 * U, 9 * U);
+    // Open creamy wanderpass book inside
+    ctx.fillStyle = '#f2e8cf';
+    ctx.fillRect(sx - 5 * U, y - 29 * U, 6 * U, 5 * U);
+    ctx.fillStyle = collected ? '#4f9d5a' : '#e63946';
+    ctx.fillRect(sx - 4 * U, y - 28 * U, 3 * U, 3 * U);
+    // Brass stamp handle on right inside cabinet
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(sx + 2 * U, y - 29 * U, 3 * U, 4 * U);
+    ctx.fillStyle = '#5c3c24';
+    ctx.fillRect(sx + 3 * U, y - 30 * U, U, 2 * U);
+
+    // Tiny warm glowing hiker lantern dangling from right roof eave!
+    ctx.fillStyle = '#24292e';
+    ctx.fillRect(sx + 10 * U, y - 33 * U, U, 3 * U);
+    ctx.fillStyle = '#ffe082';
+    ctx.fillRect(sx + 9 * U, y - 30 * U, 3 * U, 3 * U);
 
     if (!collected) {
-        drawSparkleGlint(ctx, sx, y - 36 * U, '#ffe580');
+        drawSparkleGlint(ctx, sx, y - 47 * U, '#ffe580');
     }
 
     if (absDist < 190) {
         pendingCards.push({
             anchorX: sx,
-            anchorY: y - 36 * U,
+            anchorY: y - 48 * U,
             distToPlayer: absDist,
             iconType: 'SHRINE',
             borderCol: collected ? '#8cb369' : '#ffd166',
@@ -976,7 +1157,7 @@ export function drawRestBench(
     if (!isPlayerSittingHere && absDist < 175) {
         pendingCards.push({
             anchorX: sx,
-            anchorY: y - 22 * U,
+            anchorY: y - 38 * U,
             distToPlayer: absDist,
             iconType: 'BENCH',
             borderCol: '#f4b942',

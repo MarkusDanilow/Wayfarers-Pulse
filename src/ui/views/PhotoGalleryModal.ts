@@ -62,7 +62,7 @@ function buildDownloadFilename(photo: GalleryPhotoRecord): string {
 /**
  * Interactive dual-tab persistent Photo Album & Foto-Bestimmungsbuch (Field Guide):
  * Tab 1 shows stage-grouped postcards (Level 1 => N photos, Level 2 => M photos, ...) + Lightbox/PNG export.
- * Tab 2 tracks all 24 collectible motifs including the 10 exclusive Tour Signature Landmarks!
+ * Tab 2 tracks all 34 collectible motifs including the 20 exclusive Tour Signature Landmarks (Stages #1..#100)!
  */
 export function renderPhotoGalleryModal(
     container: HTMLElement,
@@ -258,7 +258,7 @@ export function renderPhotoGalleryModal(
                         <span style="font-size: 13px; color: #cbd9de;">${idx + 1} / ${visiblePhotos.length} · KM ${activePhoto.distanceKm.toFixed(1)} · ${formatPhotoDate(activePhoto.capturedAt)}</span>
                     </div>
 
-                    <div style="background: #060908; border: 4px solid #f2e8cf; max-width: min(580px, 76vh); margin: 0 auto 10px auto; box-shadow: 0 8px 24px rgba(0,0,0,0.6);">
+                    <div style="background: #060908; border: 4px solid #f2e8cf; max-width: min(640px, 66vh); margin: 0 auto 10px auto; box-shadow: 0 8px 24px rgba(0,0,0,0.6);">
                         <img src="${activePhoto.dataUrl}" alt="${escapeHtml(activePhoto.label)}" style="width: 100%; aspect-ratio: 16 / 9; object-fit: cover; image-rendering: pixelated; display: block;">
                     </div>
 

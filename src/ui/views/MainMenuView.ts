@@ -1,3 +1,4 @@
+import { renderAlpineVersionPlaque } from '../../config/appVersion';
 import { PIXEL_UI_FONT } from '../../config/gameConfig';
 import { EventGenerator } from '../../domain/EventGenerator';
 import { getBodyTypeLabel, getHairStyleLabel } from '../../domain/appearance';
@@ -236,6 +237,7 @@ export function renderMainMenuView(
                 z-index: 20;
             ">
                 <div class="pixel-panel" style="
+                    position: relative;
                     background: #0a100d;
                     border: 3px solid #6b4c30;
                     padding: 10px 14px;
@@ -335,6 +337,7 @@ export function renderMainMenuView(
                     ">
                         🌐 ${lang.toUpperCase()}
                     </button>
+                    ${renderAlpineVersionPlaque()}
                 </div>
 
                 <div style="display: flex; align-items: center; gap: 10px;">

@@ -83,21 +83,39 @@ test('Player respects packed supplies, missing rain jacket, thermos warming, and
     assert.ok(player.thermalBalance > -60, 'Thermos flask should warm up chilled player when drinking');
 });
 
-test('Signature Landmarks & Stage Forecasts announce Tour #12 Iron Tower and keep clean world placement', () => {
-    assert.equal(SIGNATURE_LANDMARKS.length, 10);
+test('Signature Landmarks & Stage Forecasts span irregularly through Stage #100 with clean placement', () => {
+    assert.equal(SIGNATURE_LANDMARKS.length, 20);
+
+    // Strictly ascending unique stage levels from Stage #1 all the way to Stage #100!
+    const levels = SIGNATURE_LANDMARKS.map(l => l.stageLevel);
+    assert.equal(levels[0], 1);
+    assert.equal(levels[levels.length - 1], 100);
+    for (let i = 1; i < levels.length; i++) {
+        assert.ok(levels[i] > levels[i - 1], `Stage levels must be strictly ascending: ${levels[i - 1]} < ${levels[i]}`);
+    }
+    assert.ok(levels.filter(lvl => lvl > 30).length === 10, 'Must include 10 high-level landmarks between Stages #31 and #100');
+
     const tour12 = EventGenerator.getEventForLevel(12);
     const fc12 = buildStageForecast(12, tour12);
     assert.equal(fc12.signatureLandmark?.id, 'sig_iron_tower');
     assert.equal(getSignatureLandmarkForLevel(5), null);
 
+    const tour100 = EventGenerator.getEventForLevel(100);
+    const fc100 = buildStageForecast(100, tour100);
+    assert.equal(fc100.signatureLandmark?.id, 'sig_legend_crown');
+
     const sig12 = fc12.signatureLandmark!;
     const vps = [8, 16];
     const wx = getSignatureLandmarkWorldX(sig12, tour12.distanceKm, vps);
-    assert.ok(wx > 2000 && wx < tour12.distanceKm * 1000, 'Landmark must sit inside the stage');
+    assert.ok(wx > 2000 && wx < tour12.distanceKm * 1000, 'Stage #12 landmark must sit inside the stage');
+
+    const wx100 = getSignatureLandmarkWorldX(fc100.signatureLandmark!, tour100.distanceKm, [10, 20, 30, 40, 50, 60, 70, 80, 90]);
+    assert.ok(wx100 > 20000 && wx100 < tour100.distanceKm * 1000, 'Stage #100 Crown landmark must sit cleanly inside the 100 km stage');
 
     const guideEmpty = getFieldGuideCompletion({});
     assert.equal(guideEmpty.total, FIELD_GUIDE_CATALOG.length);
-    assert.equal(guideEmpty.signaturesTotal, 10);
+    assert.equal(guideEmpty.total, 34);
+    assert.equal(guideEmpty.signaturesTotal, 20);
     assert.equal(guideEmpty.discovered, 0);
 });
 

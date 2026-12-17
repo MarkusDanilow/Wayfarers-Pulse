@@ -18,6 +18,7 @@ export type IntroStepId =
     | 'DONE';
 
 export type IntroPhase = 'LEAD_IN' | 'APPROACHING' | 'BRIEFING' | 'ACTIVE' | 'PAUSE' | 'DONE';
+type WeatherSubPhase = 'PUT_ON' | 'WALK_IN_RAIN' | 'TAKE_OFF';
 
 export interface IntroDirectorCallbacks {
     /** Stages roots strictly off-screen beyond the right horizon so they scroll in naturally. */
@@ -47,7 +48,9 @@ export interface IntroDirectorOptions {
     readonly interStepPauseSec?: number;
     /** Duration of the gentle "✓ Stark gemacht!" banner at start of each pause (default: 2.6s). */
     readonly celebrationBannerSec?: number;
-    /** Whether each new step freezes gently on its Briefing card until [SPACE] (default: true). */
+    /** How long rain keeps falling after putting on the rain jacket before the sun clears (default: 6.5s). */
+    readonly rainSoakSec?: number;
+    /** Whether each new step freezes gently on its Briefing popup until [SPACE] (default: true). */
     readonly pauseOnBriefing?: boolean;
     /** Whether spatial props wait for natural horizon approach before opening their Briefing (default: true). */
     readonly waitForNaturalApproach?: boolean;
@@ -86,11 +89,10 @@ interface StepCopy {
 }
 
 /**
- * Choreographs the complete, distraction-free 11-step Interactive Intro Trail all the way to the Finish Arch:
- * - Teaches EVERY Rush & Rest mechanic (including pulse redline >168 BPM, downhill recovery vs. braking,
- *   rain jacket overheating in sun, blisters, GPX navigation, VP1, and Finish) so Stage 1 needs ZERO tutorial popups!
- * - All spatial props (Roots, Lookout Tower, Wooden Bench, VP1, Finish Arch) approach smoothly from off-screen
- *   beyond the right horizon (`APPROACHING`) before pausing gently on their centered Briefing (`BRIEFING`).
+ * Choreographs the complete, welcoming 11-step Interactive Intro Trail all the way to the Finish Arch:
+ * - Teaches EVERY Rush & Rest mechanic in warm, natural language (including full rain-on & sun-off jacket cycle,
+ *   pulse redline >168 BPM, downhill recovery vs. braking, shoe friction & plasters, GPX navigation, VP1, and Finish)
+ * - All spatial props approach naturally from off-screen beyond the right horizon before pausing on their Briefing.
  */
 export class IntroTutorialDirector {
     private stepIndex = 0;
@@ -100,6 +102,7 @@ export class IntroTutorialDirector {
     private readonly initialLeadInSec: number;
     private readonly interStepPauseSec: number;
     private readonly celebrationBannerSec: number;
+    private readonly rainSoakSec: number;
     private readonly pauseOnBriefing: boolean;
     private readonly waitForNaturalApproach: boolean;
     private lastCompletedStepNum = 0;
@@ -108,6 +111,8 @@ export class IntroTutorialDirector {
     private sawRush = false;
     private sawRest = false;
     private gaitShiftCount = 0;
+    private weatherSubPhase: WeatherSubPhase = 'PUT_ON';
+    private rainSoakElapsedSec = 0;
     private usedWater = false;
     private usedSnack = false;
     private musicTurnedOn = false;
@@ -122,6 +127,7 @@ export class IntroTutorialDirector {
         this.initialLeadInSec = Math.max(0, options?.initialLeadInSec ?? 2.0);
         this.interStepPauseSec = Math.max(0, options?.interStepPauseSec ?? 11.5);
         this.celebrationBannerSec = Math.max(0, options?.celebrationBannerSec ?? 2.6);
+        this.rainSoakSec = Math.max(0, options?.rainSoakSec ?? 6.5);
         this.pauseOnBriefing = options?.pauseOnBriefing ?? true;
         this.waitForNaturalApproach = options?.waitForNaturalApproach ?? true;
 
@@ -157,7 +163,7 @@ export class IntroTutorialDirector {
     }
 
     /**
-     * True whenever a new tutorial hint is displayed as a centered Briefing Card awaiting [SPACE]
+     * True whenever a new tutorial hint is displayed as a centered blurred Briefing Modal awaiting [SPACE]
      * so the world pauses gently while the player reads!
      */
     public isPausedForBriefing(): boolean {
@@ -165,7 +171,7 @@ export class IntroTutorialDirector {
     }
 
     /**
-     * Dismisses the centered Briefing Card on [SPACE] so the hiker immediately applies the mechanic live!
+     * Dismisses the Briefing Modal on [SPACE] so the hiker immediately applies the mechanic live!
      */
     public confirmBriefing(): boolean {
         if (this.phase !== 'BRIEFING') return false;
@@ -186,8 +192,8 @@ export class IntroTutorialDirector {
                     keyBadge: '✓',
                     title: tr('✓ Stark gemacht!', '✓ Well done!'),
                     subtitle: tr(
-                        'Genieße kurz den Trail – gleich folgt der nächste Schritt.',
-                        'Enjoy the trail for a moment — next step coming up soon.'
+                        'Genieße kurz den Weg – gleich entdecken wir den nächsten Teil.',
+                        'Enjoy the trail for a moment — next discovery coming up soon.'
                     ),
                     celebrationOnly: true
                 };
@@ -245,8 +251,6 @@ export class IntroTutorialDirector {
         if (this.phase === 'PAUSE') {
             const nextStep = STEP_SEQUENCE[this.stepIndex];
             const isNextSpatial = nextStep !== undefined && APPROACH_TRIGGER_METERS[nextStep] !== undefined;
-            // Spatial steps naturally spend ~11-15s scrolling in from the right horizon,
-            // so after the 2.8s celebration pill we immediately stage them off-screen!
             const waitDuration = isNextSpatial && this.waitForNaturalApproach
                 ? Math.min(this.interStepPauseSec, Math.max(this.celebrationBannerSec + 0.4, 3.0))
                 : this.interStepPauseSec;
@@ -269,9 +273,18 @@ export class IntroTutorialDirector {
             return;
         }
 
-        // ACTIVE step retry safety nets (player can never softlock!)
+        // ACTIVE step timers & safety nets
         const step = STEP_SEQUENCE[this.stepIndex];
-        if (step === 'OBSTACLE') {
+        if (step === 'WEATHER' && this.weatherSubPhase === 'WALK_IN_RAIN') {
+            this.rainSoakElapsedSec += dtSeconds;
+            if (this.rainSoakElapsedSec >= this.rainSoakSec) {
+                this.weatherSubPhase = 'TAKE_OFF';
+                this.cb.onClearRain();
+                this.cb.onStepCompletedChime();
+                this.phase = this.pauseOnBriefing ? 'BRIEFING' : 'ACTIVE';
+                this.phaseElapsedSec = 0;
+            }
+        } else if (step === 'OBSTACLE') {
             this.obstacleRetryTimer += dtSeconds;
             if (this.obstacleRetryTimer >= 16.0) {
                 this.obstacleRetryTimer = 0;
@@ -318,8 +331,27 @@ export class IntroTutorialDirector {
     }
 
     public onRainJacketToggled(nowOn: boolean): void {
-        if (this.phase === 'ACTIVE' && STEP_SEQUENCE[this.stepIndex] === 'WEATHER' && nowOn) {
-            this.cb.onClearRain();
+        if (this.phase !== 'ACTIVE' || STEP_SEQUENCE[this.stepIndex] !== 'WEATHER') return;
+        if (this.weatherSubPhase === 'PUT_ON' && nowOn) {
+            // Keep raining smoothly for several seconds so the player experiences staying dry,
+            // then clear the sky and let them take the jacket back off in sunshine!
+            if (this.rainSoakSec <= 0) {
+                this.weatherSubPhase = 'TAKE_OFF';
+                this.cb.onClearRain();
+                this.cb.onStepCompletedChime();
+                if (this.pauseOnBriefing) {
+                    this.phase = 'BRIEFING';
+                    this.phaseElapsedSec = 0;
+                }
+            } else {
+                this.weatherSubPhase = 'WALK_IN_RAIN';
+                this.rainSoakElapsedSec = 0;
+                this.cb.onStepCompletedChime();
+            }
+        } else if (this.weatherSubPhase === 'WALK_IN_RAIN' && !nowOn) {
+            // Player took jacket off while it's still raining -> gently prompt to put it back on!
+            this.weatherSubPhase = 'PUT_ON';
+        } else if (this.weatherSubPhase === 'TAKE_OFF' && !nowOn) {
             this.completeCurrentStep();
         }
     }
@@ -428,6 +460,8 @@ export class IntroTutorialDirector {
             this.obstacleRetryTimer = 0;
             this.cb.onSpawnRootsAhead();
         } else if (next === 'WEATHER') {
+            this.weatherSubPhase = 'PUT_ON';
+            this.rainSoakElapsedSec = 0;
             this.cb.onTriggerRain();
         } else if (next === 'SUPPLIES') {
             this.cb.onPrepareSuppliesStep();
@@ -452,172 +486,198 @@ export class IntroTutorialDirector {
             case 'GAITS':
                 return {
                     keyBadge: '↑/↓',
-                    title: tr('3 Gangarten, Puls & Höhenprofil', '3 Gaits, Pulse & Elevation'),
+                    title: tr('Dein Tempo & der Berg', 'Your Pace & the Climb'),
                     line1: tr(
-                        'Mausrad / ↑↓ wechselt zwischen Locker (>), Wandern (>>) & Rush (>>>).',
-                        'Wheel / ↑↓ shifts between Easy (>), Trail (>>) & Rush (>>>).'
+                        'Mit dem Mausrad oder ↑ / ↓ wechselst du ganz entspannt zwischen Locker (>), Wandern (>>) und Rush (>>>) – deinen Modus erkennst du jederzeit direkt an den Pfeilen über deiner Figur.',
+                        'Use the scroll wheel or ↑ / ↓ to shift effortlessly between Easy (>), Trail (>>), and Rush (>>>) — you can always read your gait right from the chevrons above your hiker.'
                     ),
                     line2: tr(
-                        'Schau rechts aufs Höhenprofil: Bergauf auf Locker! Über 168 BPM sinkt deine MAX-Kraft 2× schneller.',
-                        'Watch the right elevation profile: climb in Easy! Above 168 BPM your MAX cap drains 2× faster.'
+                        'Schau dabei immer wieder aufs Höhenprofil rechts: Bergauf solltest du locker angehen, denn über 168 BPM schmilzt deine maximale Ausdauer doppelt so schnell.',
+                        'Keep an eye on the elevation profile on the right: climbing in Easy saves your legs, since pushing above 168 BPM erodes your max stamina twice as fast.'
                     ),
-                    activeHint: tr('Probiere Rush (↑) & Locker (↓) per Mausrad / Pfeiltasten', 'Try Rush (↑) & Easy (↓) with wheel / arrow keys')
+                    activeHint: tr('Probiere Rush (↑) & Locker (↓) per Mausrad oder Pfeiltasten aus', 'Try shifting into Rush (↑) & Easy (↓) with wheel or arrows')
                 };
             case 'OBSTACLE':
                 return {
                     keyBadge: 'SPACE',
-                    title: tr('Weg-Lesen & Bergab-Regel', 'Trail Reading & Downhills'),
+                    title: tr('Den Pfad lesen – Wurzeln voraus!', 'Reading the Trail – Roots Ahead!'),
                     line1: tr(
-                        'Vor dir liegen Wurzeln! Drücke [SPACE] beim goldenen Pfeil für Flow & weniger Kraftverlust.',
-                        'Roots ahead! Press [SPACE] at the golden arrow for Flow & less stamina drain.'
+                        'Direkt vor dir liegen knorrige Wurzeln auf dem Weg. Sobald der goldene Pfeil darüber aufleuchtet, drücke kurz [SPACE] für einen sauberen Schritt – das hält dich im Flow und schont die Füße.',
+                        'Gnarled roots lie just ahead on the path. As soon as the golden arrow lights up above them, tap [SPACE] for a clean stride — keeping your Flow alive and sparing your feet.'
                     ),
                     line2: tr(
-                        'Tipp für Steigungen: Leicht bergab (-3% bis -9%) erholst du dich gratis – ab -10% musst du bremsen!',
-                        'Slope tip: Gentle downhills (-3% to -9%) recover free energy — steeper drops (-10%) need braking!'
+                        'Übrigens für später am Hang: Bei leichtem Gefälle (-3% bis -9%) rollst du locker und tankst gratis Kraft; erst ab -10% Steilabstieg musst du spürbar bremsen.',
+                        'Good to know for hills ahead: gentle downhills (-3% to -9%) give you free recovery, while steeper drops beyond -10% require careful braking.'
                     ),
-                    activeHint: tr('Drücke [SPACE] am goldenen Pfeil über den Wurzeln', 'Press [SPACE] at the golden arrow over the roots')
+                    activeHint: tr('Drücke [SPACE], sobald der goldene Pfeil über den Wurzeln leuchtet', 'Press [SPACE] when the golden arrow shines above the roots')
                 };
-            case 'WEATHER':
+            case 'WEATHER': {
+                if (this.weatherSubPhase === 'WALK_IN_RAIN') {
+                    return {
+                        keyBadge: '☔',
+                        title: tr('Warm & trocken im Regen', 'Warm & Dry in the Rain'),
+                        line1: '',
+                        line2: '',
+                        activeHint: tr('Perfekt! Wandere kurz trocken im Schauer – gleich bricht die Sonne durch', 'Nice! Hike dry through the shower — sunshine is about to return')
+                    };
+                }
+                if (this.weatherSubPhase === 'TAKE_OFF') {
+                    return {
+                        keyBadge: '3',
+                        title: tr('Die Sonne ist zurück – Jacke aus!', 'Sunshine Returns – Jacket Off!'),
+                        line1: tr(
+                            'Der Schauer ist vorüber und die Luft wird wieder warm! Wenn du die Regenjacke bei Sonnenschein anbehältst, staut sich darunter schnell die Hitze.',
+                            'The rain shower has passed and the sun is back out! Keeping your rain shell on in sunny weather quickly causes overheating.'
+                        ),
+                        line2: tr(
+                            'Drücke einfach noch einmal [3], um die Jacke wieder in den Rucksack zu packen – so bleibst du angenehm kühl.',
+                            'Just press [3] once more to stow your rain jacket back in your pack and stay cool.'
+                        ),
+                        activeHint: tr('Drücke jetzt wieder [3], um die Regenjacke bei Sonne auszuziehen', 'Press [3] again to take off your rain jacket in the sun'),
+                        highlightKey: '3'
+                    };
+                }
                 return {
                     keyBadge: '3',
-                    title: tr('Regen – Jacke an (bei Sonne aus!)', 'Rain – Jacket On (Off in Sun!)'),
+                    title: tr('Ein Regenschauer zieht auf!', 'A Rain Shower Rolls In!'),
                     line1: tr(
-                        'Regen! Ohne Jacke kühlst du aus und nasse Socken machen schnell Blasen.',
-                        'Rain! Without a jacket you get chilled and wet socks quickly cause blisters.'
+                        'Das Wetter schlägt um – es beginnt zu regnen! Ohne Regenjacke kühlst du rasch aus, und durch nasse Socken steigt die Reibung in den Schuhen deutlich schneller.',
+                        'The weather is turning rainy! Without a shell you get chilled quickly, and wet socks make shoe friction climb much faster.'
                     ),
                     line2: tr(
-                        'Drücke [3] (Flow friert 5s ein) – und zieh die Jacke bei Sonne wieder aus gegen Hitzestau!',
-                        'Press [3] (Flow freezes 5s) — and take it off again in sunshine to avoid overheating!'
+                        'Drücke [3] in deiner Inventarleiste unten, um die Jacke überzuwerfen. Keine Sorge um deinen Rhythmus: Dein Flow friert dabei für fünf ruhige Sekunden ein.',
+                        'Press [3] in your bottom inventory bar to slip on your rain jacket. Don\'t worry about your rhythm — your Flow stays calmly frozen for five seconds.'
                     ),
-                    activeHint: tr('Drücke [3], um die Regenjacke anzuziehen', 'Press [3] to put on your rain jacket'),
+                    activeHint: tr('Drücke [3], um deine Regenjacke im Regen anzuziehen', 'Press [3] to put on your rain jacket in the rain'),
                     highlightKey: '3'
                 };
+            }
             case 'SUPPLIES': {
                 const needKey = !this.usedWater ? '1' : '2';
                 return {
                     keyBadge: needKey,
-                    title: tr('Vorräte halten dein Energielevel!', 'Supplies Keep Your Energy Up!'),
+                    title: tr('Stärkung aus dem Rucksack', 'Fuel from Your Backpack'),
                     line1: tr(
-                        '[1] Wasser kühlt, senkt deinen Puls (-8 BPM) und füllt direkt Ausdauer nach.',
-                        '[1] Water cools, drops heart rate (-8 BPM), and restores stamina right away.'
+                        'Auf anspruchsvollen Kilometern sinkt dein Energiebalken oben links spürbar. Mit [1] nimmst du einen frischen Schluck Wasser – das kühlt, beruhigt deinen Puls (-8 BPM) und gibt sofort Kraft.',
+                        'Over tough kilometers your top-left energy bar steadily dips. Pressing [1] drinks fresh water — cooling you down, dropping your heart rate (-8 BPM), and restoring stamina.'
                     ),
                     line2: tr(
-                        '[2] Hafer-Riegel liefert extra viel Energie und vertreibt mentale Tiefs auf langen Touren!',
-                        '[2] Oat bars deliver big energy and clear mental slumps on long stages!'
+                        'Und wenn die Beine schwer werden oder die Laune kippt, hilft [2]: Ein Hafer-Riegel füllt kräftig Energie nach und vertreibt mentale Tiefs im Nu.',
+                        'And whenever your legs feel heavy or spirits dip, press [2]: an oat bar restores a generous boost of energy and clears mental slumps right away.'
                     ),
                     activeHint: !this.usedWater
-                        ? tr('Drücke [1] für Wasser – danach [2] für einen Riegel', 'Press [1] for Water — then [2] for an Oat Bar')
-                        : tr('Super! Jetzt [2] für den Hafer-Riegel drücken', 'Great! Now press [2] to eat an Oat Bar'),
+                        ? tr('Drücke [1] für Wasser – und danach [2] für einen Hafer-Riegel', 'Press [1] to drink water — then [2] to eat an oat bar')
+                        : tr('Tut gut! Probiere jetzt noch [2] für einen Hafer-Riegel', 'Refreshing! Now press [2] to enjoy an oat bar'),
                     highlightKey: needKey
                 };
             }
             case 'PLASTER':
                 return {
                     keyBadge: '4',
-                    title: tr('Reibung & Blase – Pflaster kleben!', 'Friction & Blister – Plaster!'),
+                    title: tr('Reibung im Schuh & Blasenpflaster', 'Shoe Friction & Blister Care'),
                     line1: tr(
-                        'Autsch – Reibung im Schuh kann auf langen Etappen eine schmerzhafte Blase auslösen!',
-                        'Ouch — rising shoe friction on long stages can cause a painful foot blister!'
+                        'Schau einmal nach oben links: Unter deinem Puls siehst du die Reibung im Schuh. Steigt sie auf 100%, entsteht eine lästige Blase, die dich bremst und extra Energie kostet.',
+                        'Glance up to the top-left: right below your heart rate you can track shoe friction. If it reaches 100%, a painful blister slows you down and drains extra energy.'
                     ),
                     line2: tr(
-                        'Sie bremst dich & zieht Kraft. [4] heilt sofort und schützt deine Füße 2,5 km lang!',
-                        'It slows you down & drains stamina. [4] heals immediately and protects for 2.5 km!'
+                        'Gerade drückt es schon etwas am Fuß! Drücke [4], um ein Blasenpflaster aufzukleben – das heilt sofort und schützt deine Füße für die nächsten 2,5 Kilometer.',
+                        'You can already feel a hot spot! Press [4] to apply a blister plaster — it heals immediately and shields your feet for the next 2.5 kilometers.'
                     ),
-                    activeHint: tr('Drücke [4], um ein Blasenpflaster zu kleben', 'Press [4] to apply a blister plaster'),
+                    activeHint: tr('Drücke [4], um das Blasenpflaster aufzukleben', 'Press [4] to apply a blister plaster'),
                     highlightKey: '4'
                 };
             case 'PHOTO':
                 return {
                     keyBadge: 'F',
-                    title: tr('Aussichtsturm voraus – Foto!', 'Lookout Tower Ahead – Snap!'),
+                    title: tr('Aussichtsturm voraus – Kamera bereit!', 'Lookout Tower Ahead – Camera Ready!'),
                     line1: tr(
-                        'Vor dir steht ein Aussichtsturm! Mit [F] knipst du eine saubere Pixel-Postkarte.',
-                        'A lookout tower stands ahead! Press [F] to snap a clean pixel postcard.'
+                        'Vor dir ragt ein wunderbarer Aussichtsturm in den Himmel. Mit [F] machst du eine gestochen scharfe Postkarte ganz ohne HUD – perfekt für dein persönliches Wander-Album.',
+                        'A scenic lookout tower rises just ahead of you. Press [F] to snap a clean HUD-free postcard for your personal hiking album.'
                     ),
                     line2: tr(
-                        'Besondere Motive & Wahrzeichen geben Extra-TP und füllen dein Album & Bestimmungsbuch!',
-                        'Special sights award bonus TP and fill your Photo Album & Field Guide!'
+                        'Wildtiere, besondere Natur-Spots und seltene Wahrzeichen bringen dir obendrein extra Trail-Punkte und schalten Einträge in deinem Bestimmungsbuch frei.',
+                        'Wildlife, scenic spots, and rare landmarks also award bonus Trail Points and unlock new entries in your Field Guide.'
                     ),
-                    activeHint: tr('Drücke [F] beim Aussichtsturm für deine erste Postkarte', 'Press [F] near the lookout tower to take a photo'),
+                    activeHint: tr('Drücke [F] beim Aussichtsturm für deine erste Postkarte', 'Press [F] near the lookout tower to snap your first postcard'),
                     highlightKey: 'F'
                 };
             case 'MUSIC': {
                 const nextKey = !this.musicTurnedOn ? 'M' : 'N';
                 return {
                     keyBadge: nextKey,
-                    title: tr('Kopfhörer-Musik & 6 Songs', 'Headphone Music & 6 Tracks'),
+                    title: tr('Kopfhörer auf & Lieblingssongs hören', 'Headphones On & Trail Playlist'),
                     line1: tr(
-                        'Mit [M] setzt du Kopfhörer auf: Natur wird dumpfer und deine Trail-Musik startet!',
-                        'Press [M] for headphones: nature softly muffles and trail music starts!'
+                        'Manchmal trägt dich die richtige Musik wie von selbst über den Trail. Mit [M] setzt du Kopfhörer auf: Die Umgebung wird realistisch gedämpft und deine Playlist läuft los.',
+                        'Sometimes the right soundtrack carries you effortlessly down the trail. Press [M] to put on headphones: nature softens realistically and your music begins.'
                     ),
                     line2: tr(
-                        'Mit [N] schaltest du durch 6 Songs (ruhig bis Rock) – bei Abzweigen vibriert dein Handy!',
-                        'Press [N] to switch across 6 songs (calm to rock) — phone buzzes at turns!'
+                        'Über [N] wechselst du jederzeit durch sechs ganz unterschiedliche Songs – von ruhiger Akustik bis energiegeladenem Rock. Bei Abzweigen vibriert dein Handy dann besonders spürbar.',
+                        'Tap [N] anytime to skip across six distinct tracks — from gentle acoustic to energetic rock. Your phone even buzzes extra clearly when a turn comes up.'
                     ),
                     activeHint: !this.musicTurnedOn
-                        ? tr('Drücke [M] für Kopfhörer – danach [N] für den nächsten Song', 'Press [M] for headphones — then [N] for next song')
-                        : tr('Cool! Drücke jetzt [N] für den nächsten Song', 'Nice! Now press [N] to skip to the next track'),
+                        ? tr('Drücke [M] für Kopfhörer – und danach [N] für den nächsten Song', 'Press [M] for headphones — then [N] to try another song')
+                        : tr('Klingt gut! Drücke jetzt noch [N] für den nächsten Song', 'Sounds great! Now press [N] to try the next track'),
                     highlightKey: nextKey
                 };
             }
             case 'GPX_NAVI':
                 return {
                     keyBadge: 'H',
-                    title: tr('Navigation: GPX-Abzweig voraus!', 'Navigation: GPX Turn Ahead!'),
+                    title: tr('Weggabelung auf dem Navigations-Handy', 'Trail Junction on Your Navigation Phone'),
                     line1: tr(
-                        'Schau oben rechts auf dein Navi – gleich gabelt sich der Weg!',
-                        'Look at your top-right navigation phone — a fork is coming up!'
+                        'Wirf einen Blick oben rechts auf dein Outdoor-Navi: Gleich teilt sich der Pfad! Dort siehst du auch immer deine Distanz, die maximale Etappenzeit und deine voraussichtliche Ankunft.',
+                        'Check your outdoor navigation phone in the top-right: a turn is coming up! It also always shows your distance, stage time limit, and live finish forecast.'
                     ),
                     line2: tr(
-                        'Drücke [H] und folge der grünen GPX-Linie, sonst läufst du einen kräftezehrenden Umweg!',
-                        'Press [H] and follow the green GPX line to avoid getting lost!'
+                        'Drücke [H], um kurz die große Karte zu öffnen, und folge der grünen Spur – so bleibst du sicher auf Kurs und sparst dir anstrengende Umwege.',
+                        'Press [H] to pull up the full trail map and follow the green GPX line so you stay right on course without losing time to detours.'
                     ),
-                    activeHint: tr('Drücke [H], öffne das Navi & folge der grünen Spur', 'Press [H], open navigation & follow the green track'),
+                    activeHint: tr('Drücke [H], öffne die Karte und folge der grünen GPX-Spur', 'Press [H] to open the map and follow the green GPX track'),
                     highlightKey: 'H'
                 };
             case 'BENCH':
                 return {
                     keyBadge: 'SPACE',
-                    title: tr('Holzbank voraus – kurz durchatmen!', 'Trail Bench Ahead – Take a Rest!'),
+                    title: tr('Zeit zum Durchatmen – eine Holzbank!', 'Time to Breathe – a Wooden Bench!'),
                     line1: tr(
-                        'Rush & Rest! Setz dich mit [SPACE] kurz auf die Holzbank vor dir.',
-                        'Rush & Rest! Press [SPACE] at the wooden bench ahead to sit down.'
+                        'Unser Spiel heißt nicht umsonst Rush & Rest: Direkt vor dir lädt eine sonnige Holzbank zu einer kurzen Rast ein. Drücke dort [SPACE], um dich hinzusetzen – dein Puls beruhigt sich und neue Kraft kehrt zurück.',
+                        'The game is called Rush & Rest for a reason: a sunny wooden bench awaits just ahead. Press [SPACE] there to sit down — your pulse drops and fresh strength returns.'
                     ),
                     line2: tr(
-                        'Puls sinkt & Kraft kehrt zurück. Tipp: [TAB] blendet das HUD aus, [I] öffnet jederzeit Hilfe!',
-                        'Pulse drops & energy returns. Tip: [TAB] hides the HUD, [I] opens help anytime!'
+                        'Noch zwei kleine Extras für unterwegs: Mit [TAB] blendest du das gesamte HUD für pure Natur aus, und mit [I] kannst du jederzeit kurz Hilfe nachschlagen.',
+                        'Two handy extras for later: press [TAB] to hide the entire HUD for pure scenery, and press [I] anytime if you want a quick tip.'
                     ),
                     activeHint: this.satOnBench
-                        ? tr('Puls sinkt! Drücke [SPACE], wenn du weiterwandern möchtest', 'Pulse dropping! Press [SPACE] whenever you want to walk on')
-                        : tr('Drücke [SPACE] an der Holzbank für eine kurze Pause', 'Press [SPACE] at the wooden bench for a quick rest')
+                        ? tr('Genieß die Pause – mit [SPACE] stehst du wieder auf, wann du magst', 'Enjoy the break — press [SPACE] whenever you feel ready to walk on')
+                        : tr('Setz dich an der Holzbank mit [SPACE] für einen Moment hin', 'Press [SPACE] at the wooden bench to sit down for a moment')
                 };
             case 'AID_STATION':
                 return {
                     keyBadge: 'VP1',
-                    title: tr('Verpflegungsposten (VP1) voraus!', 'Aid Station (VP1) Ahead!'),
+                    title: tr('Verpflegungsposten VP1 in Sicht!', 'Aid Station VP1 in Sight!'),
                     line1: tr(
-                        'Du näherst dich VP1 – schau oben rechts auf die Karte & ins Höhenprofil!',
-                        'You are approaching VP1 — check your top-right map & elevation profile!'
+                        'Gleich erreichst du deinen ersten Verpflegungsposten – du siehst ihn schon vor dir und als blaues Symbol auf deinem Navi. Hier kannst du Wasser, Riegel, Pflaster, Energie und Handy-Akku auffüllen.',
+                        'You are just reaching your first Aid Station — already visible ahead and marked in blue on your navigation phone. Here you can refill water, snacks, plasters, stamina, and battery.'
                     ),
                     line2: tr(
-                        'Hier lädst du Kraft, MAX-Cap, Vorräte & Akku auf – längere Pausen kosten mehr Marschzeit.',
-                        'Refill energy, MAX cap, supplies & battery here — longer stops add trail time.'
+                        'Das Schöne an jedem VP ist die Taktik: Ein schneller Griff kostet null Minuten, während eine warme Brühe oder Sanitäts-Rast dich richtig aufbaut, aber etwas Marschzeit kostet.',
+                        'Every Aid Station is a neat tactical choice: a quick grab-and-go costs zero minutes, while warm broth or medical care restores you deeply at the cost of extra trail time.'
                     ),
-                    activeHint: tr('Wandere bis zu VP1 vor dir und wähle deine Rast', 'Walk up to VP1 ahead and choose your rest stop')
+                    activeHint: tr('Wandere entspannt zu VP1 vor dir und wähle deine Rast', 'Walk up to Aid Station VP1 ahead and choose your rest stop')
                 };
             case 'FINISH':
                 return {
                     keyBadge: 'ZIEL',
-                    title: tr('Endspurt – das Zieltor ist in Sicht!', 'Final Stretch – Finish Arch Ahead!'),
+                    title: tr('Endspurt – das Zieltor wartet!', 'Final Stretch – the Finish Arch Awaits!'),
                     line1: tr(
-                        'Auf deinem Navi oben rechts siehst du bereits die Zielflagge!',
-                        'You can already spot the checkered finish flag on your navigation map!'
+                        'Du hast es fast geschafft! Sowohl auf dem Pfad als auch auf deinem Navigations-Handy siehst du bereits die karierte Zielflagge auf dich zukommen.',
+                        'You are almost there! Both on the path ahead and on your navigation phone you can already spot the checkered finish flag coming closer.'
                     ),
                     line2: tr(
-                        'Lauf entspannt ins Ziel – danach warten 100 Etappen ganz ohne störende Popups auf dich!',
-                        'Cross the finish arch ahead — then 100 stages await with zero tutorial interruptions!'
+                        'Spaziere entspannt durch den Zielbogen – danach warten 100 abwechslungsreiche Etappen auf dich, in denen du ganz ungestört dein eigenes Abenteuer gehst.',
+                        'Stroll right through the finish arch ahead — after that, 100 varied stages await for you to explore completely uninterrupted.'
                     ),
-                    activeHint: tr('Lauf durch den Zielbogen vor dir, um das Intro abzuschließen!', 'Walk through the finish arch ahead to complete the Intro!')
+                    activeHint: tr('Lauf durch den Zielbogen vor dir, um deine Intro-Tour abzuschließen!', 'Cross the finish arch ahead to complete your Intro Trail!')
                 };
             default:
                 return {

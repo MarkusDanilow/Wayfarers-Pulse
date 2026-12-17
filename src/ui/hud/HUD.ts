@@ -35,6 +35,7 @@ export interface HudGameSnapshot {
     pureCinemaHud?: boolean;
     isIntroMode?: boolean;
     introBanner?: IntroHudBanner;
+    hasActiveWorldCard?: boolean;
 }
 
 interface ActionAlert {
@@ -232,11 +233,42 @@ export class HUD {
         const maxSafeW = Math.max(360, rightLimit - leftLimit);
 
         if (banner.celebrationOnly) {
-            const boxW = Math.min(maxSafeW, 560);
-            const boxH = 74;
+            const padX = 34;
+            const maxInnerW = Math.max(300, maxSafeW - padX * 2);
+            const titleW3 = PixelFont.measureText(banner.title, { pixelSize: 3, bold: true }).width;
+            const titleScale = titleW3 <= maxInnerW ? 3 : 2;
+            const titleW = titleScale === 3
+                ? titleW3
+                : PixelFont.measureText(banner.title, { pixelSize: 2, bold: true }).width;
+
+            // Word-wrap subtitle cleanly if needed so long warm German/English cheers NEVER clip left or right!
+            const subLines: string[] = [];
+            if (banner.subtitle) {
+                const words = banner.subtitle.split(' ');
+                let cur = '';
+                for (const w of words) {
+                    const cand = cur ? `${cur} ${w}` : w;
+                    if (cur && PixelFont.measureText(cand, { pixelSize: 2 }).width > maxInnerW) {
+                        subLines.push(cur);
+                        cur = w;
+                    } else {
+                        cur = cand;
+                    }
+                }
+                if (cur) subLines.push(cur);
+            }
+            const maxSubW = subLines.reduce(
+                (best, line) => Math.max(best, PixelFont.measureText(line, { pixelSize: 2 }).width),
+                0
+            );
+
+            const boxW = Math.min(maxSafeW, Math.max(460, Math.ceil(Math.max(titleW, maxSubW) + padX * 2)));
+            const titleBlockH = titleScale === 3 ? 34 : 26;
+            const subLineH = 22;
+            const boxH = 20 + titleBlockH + Math.max(1, subLines.length) * subLineH + 16;
             const idealX = Math.floor((screenWidth - boxW) / 2);
             const boxX = Math.max(leftLimit, Math.min(rightLimit - boxW, idealX));
-            const boxY = Math.max(88, Math.round(screenHeight * 0.27));
+            const boxY = Math.max(82, Math.round(screenHeight * 0.24));
 
             ctx.fillStyle = 'rgba(8, 18, 12, 0.72)';
             ctx.fillRect(boxX - 4, boxY - 1, boxW + 8, boxH + 7);
@@ -249,17 +281,20 @@ export class HUD {
             ctx.fillRect(boxX, boxY + boxH - 4, boxW, 4);
 
             PixelFont.drawText(ctx, banner.title, boxX + Math.floor(boxW / 2), boxY + 14, {
-                pixelSize: 3,
+                pixelSize: titleScale,
                 color: '#184225',
                 shadowColor: null,
                 align: 'center',
                 bold: true
             });
-            PixelFont.drawText(ctx, banner.subtitle, boxX + Math.floor(boxW / 2), boxY + 46, {
-                pixelSize: 2,
-                color: '#2f5d3a',
-                shadowColor: null,
-                align: 'center'
+            const subStartY = boxY + 14 + titleBlockH;
+            subLines.forEach((line, idx) => {
+                PixelFont.drawText(ctx, line, boxX + Math.floor(boxW / 2), subStartY + idx * subLineH, {
+                    pixelSize: 2,
+                    color: '#2f5d3a',
+                    shadowColor: null,
+                    align: 'center'
+                });
             });
             return;
         }
@@ -567,6 +602,8 @@ export class HUD {
 
         if (!alert) return;
         if (pureCinema && !alert.urgent) return;
+        // Never crowd the screen with a secondary top banner while a Buddy/Highlight world card is active!
+        if (snapshot.hasActiveWorldCard && !alert.urgent) return;
 
         const leftBound = offsetX + 278;
         const rightBound = offsetX + uiWidth - NAVI_PHONE_W - 30;
@@ -621,8 +658,8 @@ export class HUD {
     ): void {
         const x = offsetX + 16;
         const y = 14;
-        const w = 248;
-        const h = 48;
+        const w = 254;
+        const h = 72;
 
         const staminaPct = Math.max(0, Math.min(1, player.stamina / GAME_CONFIG.player.baseStamina));
         const capPct = Math.max(0, Math.min(1, player.maxStaminaCap / GAME_CONFIG.player.baseStamina));
@@ -679,6 +716,59 @@ export class HUD {
             rightCol = '#9be4ff';
         }
         this.ui.drawPixelText(ctx, rightStatus, x + w - 10, y + 28, 2, rightCol, 'right');
+        // Subtle bottom divider + Row 3: Shoe Friction / Blister Risk Gauge (always visible at a glance!)
+        const row3Y = y + 48;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
+        ctx.fillRect(x + 12, row3Y - 3, w - 24, 1);
+
+        if (player.hasBlister) {
+            const flash = Math.floor(Date.now() / 320) % 2 === 0;
+            this.ui.drawPixelText(
+                ctx,
+                tr('BLASE! [4] PFLASTER', 'BLISTER! [4] PLASTER'),
+                x + Math.floor(w / 2),
+                row3Y + 3,
+                2,
+                flash ? '#ffffff' : '#ff6b5b',
+                'center'
+            );
+        } else if (player.blisterImmunityMeters > 0) {
+            const kmLeft = (player.blisterImmunityMeters / 1000).toFixed(1);
+            this.ui.drawPixelText(
+                ctx,
+                tr(`SCHUTZ ${kmLeft}KM`, `SHIELD ${kmLeft}KM`),
+                x + 14,
+                row3Y + 3,
+                2,
+                '#7cd1ff',
+                'left'
+            );
+            this.ui.drawPixelText(ctx, '0%', x + w - 10, row3Y + 3, 2, '#a3d977', 'right');
+        } else {
+            const risk = Math.max(0, Math.min(100, Math.round(player.blisterRisk)));
+            const riskCol = risk >= 75 ? '#ff595e' : (risk >= 45 ? '#ffd166' : '#a3d977');
+            this.ui.drawPixelText(
+                ctx,
+                tr('SCHUH', 'SHOE'),
+                x + 14,
+                row3Y + 3,
+                2,
+                '#b5c7be',
+                'left'
+            );
+            const fBarX = x + 84;
+            const fBarY = row3Y + 6;
+            const fBarW = 104;
+            const fBarH = 8;
+            ctx.fillStyle = '#121a16';
+            ctx.fillRect(fBarX, fBarY, fBarW, fBarH);
+            const fFillW = Math.round((risk / 100) * fBarW);
+            if (fFillW > 0) {
+                ctx.fillStyle = riskCol;
+                ctx.fillRect(fBarX, fBarY, fFillW, fBarH);
+            }
+            this.ui.drawPixelText(ctx, `${risk}%`, x + w - 10, row3Y + 3, 2, riskCol, 'right');
+        }
     }
 
     private drawBenchRestBar(

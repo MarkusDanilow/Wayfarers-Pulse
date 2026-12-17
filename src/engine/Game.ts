@@ -13,9 +13,11 @@ import type { SaveRepository } from '../persistence/SaveRepository';
 import { HUD } from '../ui/hud/HUD';
 import { renderAidStationModal, type AidStationChoice } from '../ui/modals/AidStationModal';
 import { renderCoachModal } from '../ui/modals/CoachModal';
+import { renderIntroBriefingModal } from '../ui/modals/IntroFlowModals';
 import { renderPhoneNaviModal, type NavDirection } from '../ui/modals/PhoneNaviModal';
 import { Terrain } from '../world/Terrain';
 import { CoachSystem } from './CoachSystem';
+import { EventDirector } from './EventDirector';
 import { InputController } from './InputController';
 import { IntroTutorialDirector } from './IntroTutorialDirector';
 import { NavigationSystem } from './NavigationSystem';
@@ -48,11 +50,14 @@ export class Game {
     private readonly soundManager: SoundManager;
     private readonly navigation: NavigationSystem;
     private readonly coach: CoachSystem;
+    private readonly eventDirector = new EventDirector({ minCooldownSeconds: 10.0, postWorldCalmSeconds: 6.5 });
     private readonly input: InputController;
 
     private isRunning = false;
     private isPaused = false;
     private isDemoMode = false;
+    private isIntroBriefingModalOpen = false;
+    private pendingQueuedWeather: 'RAIN' | 'STORM' = 'RAIN';
     private animFrameId = 0;
     private activeModalCleanup?: () => void;
     private resumeInputLockUntil = 0;
@@ -298,6 +303,7 @@ export class Game {
         this.announcedVpFar.clear();
         this.announcedVpNear.clear();
         this.eventCooldownUntilMs = 0;
+        this.eventDirector.reset();
 
         let currentVp = 6 + Math.floor(Math.random() * 4);
         while (currentVp < distanceKm - 3) {
@@ -332,6 +338,7 @@ export class Game {
         this.player.isSittingOnBench = false;
         this.resumeInputLockUntil = performance.now() + 160;
         this.eventCooldownUntilMs = performance.now() + 3000;
+        this.eventDirector.recordWorldEvent(8.5);
         this.soundManager.playStepSound(0.7);
         this.player.notifySimple(tr('🥾 WEITER GEHT’S!', '🥾 BACK ON THE TRAIL!'), '#a3d977', 2.0);
         this.introDirector?.onStoodUpFromBench();
@@ -410,6 +417,7 @@ export class Game {
             this.resumeInputLockUntil = now + 140;
             // Guarantee calm breathing room after closing ANY modal so dialogs never pile up back-to-back!
             this.eventCooldownUntilMs = Math.max(this.eventCooldownUntilMs, now + 3500);
+            this.eventDirector.recordWorldEvent(8.5);
             this.soundManager.resumeAmbience();
             this.lastFrameTime = now;
         }
@@ -437,6 +445,7 @@ export class Game {
     public stop(): void {
         this.isRunning = false;
         this.isCoachPopupOpen = false;
+        this.isIntroBriefingModalOpen = false;
         this.restingBench = null;
         this.player.isSittingOnBench = false;
         this.player.isListeningToMusic = false;
@@ -523,6 +532,7 @@ export class Game {
         if (hit && hit !== 'NPC_NO_ITEM') {
             // 5s Tactical Flow-Freeze on every trail interaction so helping/discovering NEVER breaks your Flow!
             this.player.freezeFlow(5.0);
+            this.eventDirector.recordWorldEvent(9.0);
         }
 
         if (hit === 'SIGNATURE_LANDMARK') {
@@ -671,6 +681,7 @@ export class Game {
         const navCost = 3 * this.player.getLoadoutStats().batteryDrainMult;
         if (this.player.phoneBattery < navCost) {
             this.navigation.clearJunction();
+            this.eventDirector.completeActiveEvent('GPX_JUNCTION', 10.0);
             this.player.triggerLostDetour(380);
             this.soundManager.playNegativeEventSound();
             return;
@@ -688,6 +699,7 @@ export class Game {
             (chosen: NavDirection) => {
                 this.activeModalCleanup = undefined;
                 this.navigation.clearJunction();
+                this.eventDirector.completeActiveEvent('GPX_JUNCTION', 10.0);
                 this.player.phoneBattery = Math.max(0, this.player.phoneBattery - navCost);
                 this.uiLayer.innerHTML = '';
 
@@ -721,6 +733,8 @@ export class Game {
         if (this.uiLayer.childElementCount > 0) return;
         // Silently clear any active GPX junction so a dialog & junction can NEVER overlap
         this.navigation.clearJunction();
+        this.eventDirector.completeActiveEvent('GPX_JUNCTION', 10.0);
+        this.eventDirector.recordWorldEvent(10.0);
         this.pause();
         this.soundManager.playChime();
         const vpNum = this.terrain.getVpNumber(km);
@@ -797,19 +811,51 @@ export class Game {
         };
     }
 
+    private syncIntroBriefingModal(): void {
+        if (!this.introDirector?.isPausedForBriefing()) return;
+        if (this.isIntroBriefingModalOpen || this.isPaused || this.uiLayer.childElementCount > 0) return;
+
+        const banner = this.introDirector.getHudBanner();
+        if (!banner || !banner.awaitingSpaceConfirm) return;
+
+        this.isIntroBriefingModalOpen = true;
+        this.activeModalCleanup?.();
+        this.activeModalCleanup = renderIntroBriefingModal(this.uiLayer, banner, () => {
+            this.isIntroBriefingModalOpen = false;
+            this.activeModalCleanup = undefined;
+            this.uiLayer.innerHTML = '';
+            this.resumeInputLockUntil = performance.now() + 140;
+            this.introDirector?.confirmBriefing();
+        });
+    }
+
     private update(dt: number): void {
         if (this.introDirector?.isPausedForBriefing()) {
+            this.syncIntroBriefingModal();
             return;
         }
         const dtScale = dt * 60;
-        this.atmosphere.update(this.player.elapsedSeconds, dt);
+        // On normal stages, Atmosphere defers wet weather fronts to EventDirector so rain NEVER overlaps buddies/landmarks/GPX!
+        const allowDirectWetFront = this.isDemoMode || this.introDirector !== null;
+        this.atmosphere.update(this.player.elapsedSeconds, dt, allowDirectWetFront);
+
+        if (!this.isDemoMode && this.introDirector === null) {
+            const deferredWet = this.atmosphere.consumeDeferredWetRequest();
+            if (deferredWet) {
+                this.pendingQueuedWeather = deferredWet;
+                this.eventDirector.enqueue('WEATHER_FRONT');
+            }
+            if (this.atmosphere.consumeWetFrontJustArrived()) {
+                this.eventDirector.completeActiveEvent('WEATHER_FRONT', 10.0);
+            }
+        }
 
         if (!this.isDemoMode && this.atmosphere.consumeRainbowAppearance()) {
             this.player.notifyRainbowBonus();
             this.soundManager.playDiscoveryChime();
         }
 
-        // Calm 10-second weather telegraphing before rain/storm hits so player puts on [3] without stress!
+        // Calm weather telegraphing before rain/storm hits so player puts on [3] without stress!
         if (!this.isDemoMode) {
             const incomingWet = this.atmosphere.consumeIncomingWeatherWarning();
             if (incomingWet) {
@@ -817,8 +863,8 @@ export class Game {
                 if (!this.player.isWearingRainJacket && this.player.hasPackedRainJacket) {
                     this.player.notifySimple(
                         incomingWet === 'STORM'
-                            ? tr('⛈️ GEWITTERFRONT IN 10S · [3] JACKE!', '⛈️ STORM IN 10S · [3] JACKET!')
-                            : tr('🌧️ REGENFRONT IN 10S · [3] JACKE!', '🌧️ RAIN IN 10S · [3] JACKET!'),
+                            ? tr('⛈️ GEWITTERFRONT NAHT · [3] JACKE!', '⛈️ STORM APPROACHING · [3] JACKET!')
+                            : tr('🌧️ REGENFRONT NAHT · [3] JACKE!', '🌧️ RAIN APPROACHING · [3] JACKET!'),
                         '#7cd1ff',
                         3.4
                     );
@@ -842,6 +888,10 @@ export class Game {
         if (this.restingBench) {
             this.restingBench.restedSeconds += dt;
             this.introDirector?.update(dt, true, false);
+            if (this.introDirector?.isPausedForBriefing()) {
+                this.syncIntroBriefingModal();
+                return;
+            }
             this.player.isListeningToMusic = this.soundManager.isTrailChillMusicPlaying();
             this.player.restOnBench(dt, currentWeather);
             this.terrain.update(0, dtScale, this.player.x);
@@ -886,13 +936,19 @@ export class Game {
         const forwardSpeed = this.player.offTrackMeters > 0
             ? this.player.currentSpeed * 0.15
             : this.player.currentSpeed;
-        const suppressObstacles = this.navigation.isJunctionActive() || this.player.offTrackMeters > 0 || (this.introDirector !== null && this.introDirector.getTargetStep() !== 'OBSTACLE');
+        const nearWorldEventBeforeStep = this.introDirector === null && this.terrain.hasInteractiveEventNear(this.player.x, 420, 220);
+        const urgentNavActive = this.navigation.isJunctionActive() || this.player.offTrackMeters > 0;
+        const suppressObstacleSpawning =
+            urgentNavActive ||
+            (this.introDirector === null && (this.atmosphere.getIncomingWeather() !== null || nearWorldEventBeforeStep)) ||
+            (this.introDirector !== null && this.introDirector.getTargetStep() !== 'OBSTACLE');
         const missedObstacle = this.terrain.update(
             forwardSpeed,
             dtScale,
             this.player.x,
             currentWeather,
-            suppressObstacles
+            suppressObstacleSpawning,
+            urgentNavActive
         );
         if (missedObstacle) {
             this.player.triggerMinorStumble(missedObstacle);
@@ -926,18 +982,17 @@ export class Game {
                 : undefined;
             this.introDirector.update(dt, false, this.navigation.isJunctionActive(), distToTargetM);
             if (!this.isRunning) return;
+            // Immediately mount blurred DOM Briefing modal in the SAME frame (zero 1-frame Canvas flash!)
+            if (this.introDirector.isPausedForBriefing()) {
+                this.syncIntroBriefingModal();
+                return;
+            }
         }
 
         const nowMs = performance.now();
-        const nearWorldEvent = this.terrain.hasInteractiveEventNear(this.player.x, 560, 260);
-        const canTriggerJunction =
-            this.introDirector === null &&
-            !this.isPaused &&
-            this.uiLayer.childElementCount === 0 &&
-            this.restingBench === null &&
-            nowMs >= this.eventCooldownUntilMs &&
-            !nearWorldEvent;
+        const nearWorldEvent = this.terrain.hasInteractiveEventNear(this.player.x, 620, 260);
 
+        // Pass canTriggerJunction=false on normal stages so NavigationSystem hands due junctions to EventDirector!
         this.navigation.update(
             forwardSpeed * dtScale,
             currentDist,
@@ -948,13 +1003,59 @@ export class Game {
                 this.player.freezeFlow(5.0);
                 this.soundManager.playPhonePing();
             },
-            () => this.soundManager.playNegativeEventSound(),
+            () => {
+                this.eventDirector.completeActiveEvent('GPX_JUNCTION', 10.0);
+                this.soundManager.playNegativeEventSound();
+            },
             () => {
                 this.player.freezeFlow(5.0);
                 this.soundManager.playPhoneVibration();
             },
-            canTriggerJunction
+            false
         );
+
+        if (this.introDirector === null) {
+            if (this.navigation.consumeDeferredJunctionRequest()) {
+                this.eventDirector.enqueue('GPX_JUNCTION');
+            }
+
+            const worldIsCalm =
+                !this.isPaused &&
+                this.uiLayer.childElementCount === 0 &&
+                this.restingBench === null &&
+                !nearWorldEvent &&
+                !this.terrain.hasVisiblePromptCard() &&
+                this.player.offTrackMeters <= 0 &&
+                !this.navigation.isJunctionActive() &&
+                this.atmosphere.getIncomingWeather() === null &&
+                nowMs >= this.eventCooldownUntilMs;
+
+            const dispatched = this.eventDirector.tick(dt, worldIsCalm);
+            if (dispatched === 'WEATHER_FRONT') {
+                const started = this.atmosphere.triggerQueuedWetFront(this.pendingQueuedWeather);
+                if (!started) {
+                    this.eventDirector.completeActiveEvent('WEATHER_FRONT', 2.0);
+                }
+            } else if (dispatched === 'GPX_JUNCTION') {
+                const started = this.navigation.triggerQueuedJunction(
+                    currentDist,
+                    this.targetDistanceKm,
+                    this.activeVpKmList,
+                    this.player,
+                    () => {
+                        this.player.freezeFlow(5.0);
+                        this.soundManager.playPhonePing();
+                    },
+                    () => {
+                        this.player.freezeFlow(5.0);
+                        this.soundManager.playPhoneVibration();
+                    }
+                );
+                if (!started) {
+                    this.eventDirector.completeActiveEvent('GPX_JUNCTION', 2.0);
+                }
+            }
+        }
 
         this.soundManager.updateAmbience(
             dt,
@@ -998,6 +1099,7 @@ export class Game {
         // Stage-exclusive Signature Landmark advance announcement (~450m ahead so player prepares camera [F]!)
         const upcomingSig = this.terrain.consumeSignatureApproachAlert(this.player.x);
         if (upcomingSig) {
+            this.eventDirector.recordWorldEvent(10.0);
             this.player.notifySimple(
                 tr(
                     `🌟 HIGHLIGHT VORAUS: ${upcomingSig.icon} ${getSignatureLandmarkName(upcomingSig)} · [F] FOTO!`,
@@ -1127,6 +1229,16 @@ export class Game {
                     this.introDirector?.onPhotoTaken();
                 }
             }
+            // Guarantee blurred DOM Intro Briefing modal is already mounted before drawing HUD (eliminates any 1-frame flicker!)
+            if (this.introDirector?.isPausedForBriefing()) {
+                this.syncIntroBriefingModal();
+            }
+            const rawIntroBanner = this.introDirector?.getHudBanner();
+            const canvasIntroBanner =
+                this.uiLayer.childElementCount === 0 && rawIntroBanner && !rawIntroBanner.awaitingSpaceConfirm
+                    ? rawIntroBanner
+                    : undefined;
+
             const navStatus = this.getNavStatus();
             const suppressWorldCards =
                 this.isPaused ||
@@ -1134,6 +1246,10 @@ export class Game {
                 this.restingBench !== null ||
                 navStatus.activeJunction ||
                 navStatus.offTrackMeters > 0;
+            // Foreground obstacle cues render ABOVE trees, bushes, fellow hikers & player — never occluded, never in photos!
+            if (!suppressWorldCards) {
+                this.terrain.drawForegroundObstacleCues(this.ctx, this.canvas.width, this.canvas.height, this.player.x);
+            }
             this.terrain.drawForegroundPrompts(this.ctx, this.canvas.width, this.canvas.height, this.player, suppressWorldCards);
             this.hud.draw(this.ctx, this.player, this.terrain, this.canvas.width, this.canvas.height, {
                 targetDistanceKm: this.targetDistanceKm,
@@ -1146,7 +1262,8 @@ export class Game {
                 trailTrack: this.soundManager.getCurrentTrailTrackInfo(),
                 pureCinemaHud: this.pureCinemaHud,
                 isIntroMode: this.introDirector !== null,
-                introBanner: this.uiLayer.childElementCount === 0 ? this.introDirector?.getHudBanner() : undefined
+                introBanner: canvasIntroBanner,
+                hasActiveWorldCard: !suppressWorldCards && this.terrain.hasVisiblePromptCard()
             });
         }
     }

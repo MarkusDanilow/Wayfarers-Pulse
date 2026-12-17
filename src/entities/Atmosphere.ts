@@ -40,6 +40,8 @@ export class Atmosphere {
     private incomingWeather: 'RAIN' | 'STORM' | null = null;
     private incomingWeatherSeconds = 0;
     private incomingWarningPending = false;
+    private deferredWetRequest: 'RAIN' | 'STORM' | null = null;
+    private wetFrontJustArrived = false;
 
     private shootingStarX = -100;
     private shootingStarY = -100;
@@ -147,7 +149,7 @@ export class Atmosphere {
         }
     }
 
-    public update(elapsedMarchSeconds: number, dtSeconds = 0.016): void {
+    public update(elapsedMarchSeconds: number, dtSeconds = 0.016, allowWetFront = true): void {
         const startHourSeconds = 6 * 3600;
         const currentDaySeconds = (startHourSeconds + elapsedMarchSeconds) % 86400;
         this.timeOfDay = currentDaySeconds / 86400;
@@ -169,6 +171,7 @@ export class Atmosphere {
                     : (24 + Math.random() * 18);
                 this.incomingWeather = null;
                 this.incomingWeatherSeconds = 0;
+                this.wetFrontJustArrived = true;
             }
         } else {
             this.weatherTimer -= dtSeconds;
@@ -186,19 +189,22 @@ export class Atmosphere {
                     const roll = Math.random();
                     const wetThreshold = this.forecastRainBias;
                     if (roll < wetThreshold) {
-                        if (this.forecastWeather === 'STORM' && Math.random() < 0.62) {
-                            this.incomingWeather = 'STORM';
-                            this.incomingWeatherSeconds = 10.0;
-                            this.incomingWarningPending = true;
-                            this.isWindyPhase = true;
-                        } else if (this.forecastWeather === 'MIST' && Math.random() < 0.55) {
+                        const desiredWet: 'RAIN' | 'STORM' | null =
+                            (this.forecastWeather === 'STORM' && Math.random() < 0.62)
+                                ? 'STORM'
+                                : ((this.forecastWeather === 'MIST' && Math.random() < 0.55)
+                                    ? null
+                                    : (Math.random() < 0.78 ? 'RAIN' : 'STORM'));
+
+                        if (desiredWet === null) {
                             this.currentWeather = 'MIST';
                             this.weatherTimer = 24 + Math.random() * 16;
+                        } else if (allowWetFront) {
+                            this.startIncomingWetFront(desiredWet);
                         } else {
-                            this.incomingWeather = Math.random() < 0.78 ? 'RAIN' : 'STORM';
-                            this.incomingWeatherSeconds = 10.0;
-                            this.incomingWarningPending = true;
-                            this.isWindyPhase = true;
+                            // Queue the wet weather front politely in EventDirector until the trail is calm!
+                            this.deferredWetRequest = desiredWet;
+                            this.weatherTimer = 12;
                         }
                     } else if (roll < wetThreshold + 0.16 && this.forecastWeather !== 'CLEAR') {
                         this.currentWeather = 'MIST';
@@ -257,6 +263,39 @@ export class Atmosphere {
     public consumeRainbowAppearance(): boolean {
         if (this.rainbowJustAppeared) {
             this.rainbowJustAppeared = false;
+            return true;
+        }
+        return false;
+    }
+
+    private startIncomingWetFront(type: 'RAIN' | 'STORM'): void {
+        this.incomingWeather = type;
+        this.incomingWeatherSeconds = 10.0;
+        this.incomingWarningPending = true;
+        this.weatherTimer = 10.5;
+    }
+
+    public consumeDeferredWetRequest(): 'RAIN' | 'STORM' | null {
+        const req = this.deferredWetRequest;
+        this.deferredWetRequest = null;
+        return req;
+    }
+
+    public triggerQueuedWetFront(type: 'RAIN' | 'STORM'): boolean {
+        if (
+            this.currentWeather === 'RAIN' ||
+            this.currentWeather === 'STORM' ||
+            this.incomingWeather !== null
+        ) {
+            return false;
+        }
+        this.startIncomingWetFront(type);
+        return true;
+    }
+
+    public consumeWetFrontJustArrived(): boolean {
+        if (this.wetFrontJustArrived) {
+            this.wetFrontJustArrived = false;
             return true;
         }
         return false;

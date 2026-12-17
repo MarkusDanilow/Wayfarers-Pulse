@@ -109,9 +109,16 @@ test('IntroTutorialDirector walks through all 11 mechanics (incl. Plaster, VP1, 
     assert.ok(events.includes('TRIGGER_RAIN'));
     assert.equal(dir.getHudBanner()?.highlightKey, '3');
 
-    // 3. WEATHER
+    // 3. WEATHER (full realistic cycle: put jacket ON -> walk dry in rain for ~6.5s -> sky clears -> take jacket OFF!)
     dir.onRainJacketToggled(true);
-    assert.ok(events.includes('CLEAR_RAIN'));
+    assert.equal(events.includes('CLEAR_RAIN'), false, 'Rain must continue for several seconds after putting on jacket');
+    assert.equal(dir.getCurrentStep(), 'WEATHER', 'Player should experience hiking dry in the rain first');
+    dir.update(3.0, false, false);
+    assert.equal(events.includes('CLEAR_RAIN'), false, 'Still raining mid-shower');
+    dir.update(4.0, false, false);
+    assert.ok(events.includes('CLEAR_RAIN'), 'Rain clears into sunshine after ~6.5s');
+    assert.equal(dir.getCurrentStep(), 'WEATHER', 'Now player must take jacket back off in the sun');
+    dir.onRainJacketToggled(false);
     assert.equal(dir.getCurrentStep(), 'SUPPLIES');
     assert.ok(events.includes('PREPARE_SUPPLIES'));
     assert.equal(dir.getHudBanner()?.highlightKey, '1');
@@ -207,4 +214,86 @@ test('SaveRepository.hasCompletedIntro handles fresh installs, legacy saves, and
 
     freshRepo.markIntroCompleted();
     assert.equal(freshRepo.hasCompletedIntro(), true);
+});
+
+test('IntroTutorialDirector opens sunny take-off Briefing 3b after rain clears when pauseOnBriefing is enabled', () => {
+    let rainCleared = false;
+    const dir = new IntroTutorialDirector({
+        onSpawnRootsAhead: () => {},
+        onTriggerRain: () => {},
+        onClearRain: () => { rainCleared = true; },
+        onPrepareSuppliesStep: () => {},
+        onTriggerBlisterStep: () => {},
+        onSpawnPhotoHighlightAhead: () => {},
+        onTriggerGpxJunction: () => {},
+        onSpawnBenchAhead: () => {},
+        onSpawnVpAhead: () => {},
+        onSpawnFinishAhead: () => {},
+        onStepCompletedChime: () => {},
+        onIntroFinished: () => {}
+    }, { initialLeadInSec: 0, interStepPauseSec: 0, pauseOnBriefing: true, waitForNaturalApproach: false });
+
+    // Confirm & clear Step 1 + Step 2
+    assert.equal(dir.confirmBriefing(), true);
+    dir.onGaitShifted('RUSH');
+    dir.onGaitShifted('REST');
+    assert.equal(dir.confirmBriefing(), true);
+    dir.onCleanStride();
+
+    // Step 3 Briefing 3a (Rain starts!)
+    assert.equal(dir.getCurrentStep(), 'WEATHER');
+    assert.equal(dir.isPausedForBriefing(), true);
+    assert.equal(dir.confirmBriefing(), true);
+
+    // Put jacket ON -> stays raining while walking
+    dir.onRainJacketToggled(true);
+    assert.equal(rainCleared, false);
+    assert.equal(dir.isPausedForBriefing(), false);
+
+    // After 6.6s -> sky clears AND Briefing 3b pauses to explain taking off jacket!
+    dir.update(6.6, false, false);
+    assert.equal(rainCleared, true);
+    assert.equal(dir.isPausedForBriefing(), true, 'Briefing 3b should pause when sun returns');
+    assert.equal(dir.confirmBriefing(), true);
+
+    // Take jacket OFF -> advances cleanly to Step 4!
+    dir.onRainJacketToggled(false);
+    assert.equal(dir.getCurrentStep(), 'SUPPLIES');
+});
+
+test('Terrain.inspectPhotoSubject returns exact live telephoto coordinates for wildlife & landmarks', () => {
+    const terrain = new Terrain(2);
+    terrain.setIntroQuietMode(true);
+    terrain.setOffset(1000);
+    const animalWx = terrain.spawnIntroHighlightAhead(400, 120, 'WILDLIFE');
+
+    const subj = terrain.inspectPhotoSubject(400, false, false, 'CLEAR', 1.0);
+    assert.equal(subj.motifId, 'wildlife_deer_ibex');
+    assert.equal(subj.isTelephoto, true);
+    assert.equal(subj.subjectWorldX, animalWx);
+    assert.ok((subj.focusBoxW ?? 0) >= 50 && (subj.focusBoxH ?? 0) >= 40);
+});
+
+test('Terrain.inspectPhotoSubject prioritizes Woodpecker/Wildlife over a nearby Companion and limits Companion portraits to once per stage', () => {
+    const terrain = new Terrain(1);
+    terrain.configureStageEvents(14, {}, []);
+    const compZone = terrain.getReservedZones().find(z => z.kind === 'COMPANION');
+    assert.ok(compZone, 'Stage should spawn at least one Trail-Familie companion');
+
+    // Place hiker right next to the companion, materialize NPC via update(), AND place a Woodpecker right in frame!
+    terrain.setOffset(compZone.worldX - 460);
+    terrain.update(0.1, 1.0, 400);
+    terrain.spawnIntroHighlightAhead(400, 60, 'WOODPECKER_TREE');
+
+    // Shot #1 MUST photograph the Woodpecker, NOT the companion!
+    const shot1 = terrain.inspectPhotoSubject(400, false, false, 'CLEAR', 1.0);
+    assert.equal(shot1.motifId, 'wildlife_woodpecker', 'Woodpecker must beat nearby companion');
+
+    // Shot #2 (Woodpecker already captured) -> now takes 1 portrait of the Companion!
+    const shot2 = terrain.inspectPhotoSubject(400, false, false, 'CLEAR', 1.0);
+    assert.ok(shot2.label.includes('TRAIL-FAMILIE') || shot2.label.includes('TRAIL FAMILY'), `Expected companion portrait, got ${shot2.label}`);
+
+    // Shot #3 -> same Companion is already photographed, so it must NOT hijack subsequent shots!
+    const shot3 = terrain.inspectPhotoSubject(400, false, false, 'CLEAR', 1.0);
+    assert.equal(shot3.label.includes('TRAIL-FAMILIE') || shot3.label.includes('TRAIL FAMILY'), false, 'Same companion must not be photographed repeatedly');
 });

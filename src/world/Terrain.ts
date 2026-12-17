@@ -16,7 +16,7 @@ import { LightingPostFx } from '../rendering/LightingPostFx';
 import { ParticleSystem } from '../rendering/ParticleSystem';
 import { SpriteAtlasCache } from '../rendering/SpriteAtlasCache';
 import { isWorldXClear, type ReservedZone } from './EventClearance';
-import { HighlightSpawner } from './HighlightSpawner';
+import { HighlightSpawner, type PhotoSubjectResult } from './HighlightSpawner';
 import { NpcSystem } from './NpcSystem';
 import { TrailObstacleSystem, type TrailObstacleKind } from './TrailObstacleSystem';
 import type { HighlightType } from './types';
@@ -48,10 +48,15 @@ import {
 import { drawDynamicHikers } from './renderers/NpcRenderer';
 import { drawForegroundGrassSilhouette, drawParallaxLayers } from './renderers/ParallaxRenderer';
 import { drawForegroundPrompts } from './renderers/PromptStackRenderer';
-import { drawGroundProfile, drawSceneryProps, type SceneryClearingZone } from './renderers/SceneryRenderer';
+import {
+    drawGroundProfile,
+    drawSceneryProps,
+    type SceneryClearingZone,
+    type SceneryFadeZone
+} from './renderers/SceneryRenderer';
 import { drawSignatureLandmark } from './renderers/SignatureLandmarkRenderer';
 import { drawTrailSurfaceGrit } from './renderers/TrailGritRenderer';
-import { drawTrailObstacles } from './renderers/TrailObstacleRenderer';
+import { drawTrailObstacleCues, drawTrailObstacleSprites } from './renderers/TrailObstacleRenderer';
 import {
     drawFleeingWildlife,
     drawOwlTree,
@@ -88,6 +93,7 @@ export class Terrain implements TerrainSampler {
 
     private pendingCards: ForegroundCardData[] = [];
     private pendingFloatingTexts: FloatingTextItem[] = [];
+    private photographedCompanions = new Set<string>();
 
     private routeState: RouteOverrideState = {
         type: 'NORMAL',
@@ -249,7 +255,7 @@ export class Terrain implements TerrainSampler {
         );
         const nonCompanionZones = this.reservedZones.filter(z => z.kind !== 'COMPANION');
         for (const cx of placed) {
-            nonCompanionZones.push({ worldX: cx, radius: 560, kind: 'COMPANION' });
+            nonCompanionZones.push({ worldX: cx, radius: 820, kind: 'COMPANION' });
         }
         this.reservedZones = nonCompanionZones;
     }
@@ -283,13 +289,13 @@ export class Terrain implements TerrainSampler {
             { worldX: startX + distanceKm * 1000, radius: 900, kind: 'FINISH' }
         ];
         for (const vpKm of this.activeVpList) {
-            zones.push({ worldX: startX + vpKm * 1000, radius: 640, kind: 'VP' });
+            zones.push({ worldX: startX + vpKm * 1000, radius: 820, kind: 'VP' });
         }
         if (this.signatureLandmark) {
-            zones.push({ worldX: this.signatureLandmark.worldX, radius: 620, kind: 'SIGNATURE' });
+            zones.push({ worldX: this.signatureLandmark.worldX, radius: 860, kind: 'SIGNATURE' });
         }
         for (const forkKm of plannedForkKms) {
-            zones.push({ worldX: startX + forkKm * 1000, radius: 580, kind: 'FORK' });
+            zones.push({ worldX: startX + forkKm * 1000, radius: 760, kind: 'FORK' });
         }
 
         const companionWorldXs = this.npcSystem.configureStageCompanions(
@@ -300,10 +306,11 @@ export class Terrain implements TerrainSampler {
             zones
         );
         for (const cx of companionWorldXs) {
-            zones.push({ worldX: cx, radius: 560, kind: 'COMPANION' });
+            zones.push({ worldX: cx, radius: 820, kind: 'COMPANION' });
         }
 
         this.reservedZones = zones;
+        this.photographedCompanions.clear();
         this.spawner.randomizeStageSpecials(this.activeVpList, distanceKm, this.reservedZones);
         this.obstacleSystem.reset();
     }
@@ -332,12 +339,13 @@ export class Terrain implements TerrainSampler {
             zones.push({ worldX: startX + distanceKm * 1000, radius: 900, kind: 'FINISH' });
         }
         for (const vpKm of this.activeVpList) {
-            zones.push({ worldX: startX + vpKm * 1000, radius: 640, kind: 'VP' });
+            zones.push({ worldX: startX + vpKm * 1000, radius: 820, kind: 'VP' });
         }
         if (this.signatureLandmark) {
-            zones.push({ worldX: this.signatureLandmark.worldX, radius: 620, kind: 'SIGNATURE' });
+            zones.push({ worldX: this.signatureLandmark.worldX, radius: 860, kind: 'SIGNATURE' });
         }
         this.reservedZones = zones;
+        this.photographedCompanions.clear();
         this.spawner.randomizeStageSpecials(this.activeVpList, distanceKm, this.reservedZones);
         this.obstacleSystem.reset();
     }
@@ -445,7 +453,8 @@ export class Terrain implements TerrainSampler {
         dtScale = 1.0,
         playerScreenX?: number,
         weather: WeatherType = 'CLEAR',
-        suppressObstacles = false
+        suppressObstacleSpawning = false,
+        dissolveForUrgentJunction = false
     ): TrailObstacleKind | null {
         const stepMeters = speed * dtScale;
         this.offset += stepMeters;
@@ -475,7 +484,9 @@ export class Terrain implements TerrainSampler {
                 this.targetDistanceKm,
                 this.reservedZones,
                 (wx) => this.spawner.hasInteractiveHighlightWithin(wx, 240, this.biome, this.activeVpList, this.targetDistanceKm),
-                suppressObstacles
+                suppressObstacleSpawning,
+                dtScale,
+                dissolveForUrgentJunction
             );
         }
         return null;
@@ -570,7 +581,7 @@ export class Terrain implements TerrainSampler {
         hasRainbow: boolean,
         weather: WeatherType,
         photoRangeMult = 1.0
-    ): { label: string; bonusTp: number; motifId?: string } {
+    ): PhotoSubjectResult {
         const playerWorldX = this.offset + playerScreenX;
 
         if (this.signatureLandmark) {
@@ -582,20 +593,16 @@ export class Terrain implements TerrainSampler {
                 return {
                     label: `${def.icon} ${getSignatureLandmarkName(def).toUpperCase()}`,
                     bonusTp: firstShot ? def.photoBonusTp : 15,
-                    motifId: def.id
+                    motifId: def.id,
+                    subjectWorldX: this.signatureLandmark.worldX,
+                    subjectLiftPx: 96
                 };
             }
         }
 
-        const nearbyCompanion = this.npcSystem.findNearbyCompanion(playerWorldX, Math.round(330 * Math.max(1.0, photoRangeMult)));
-        if (nearbyCompanion && nearbyCompanion.companionName) {
-            return {
-                label: `${nearbyCompanion.companionIcon ?? '🤝'} ${tr('TRAIL-FAMILIE', 'TRAIL FAMILY')}: ${nearbyCompanion.companionName.toUpperCase()}`,
-                bonusTp: 25
-            };
-        }
-
-        return this.spawner.inspectPhotoSubject(
+        // 2. Wildlife (Woodpecker, Owl, Squirrel, Deer/Ibex, Fox) & scenic World Highlights ALWAYS take
+        // priority over a nearby walking Companion so a buddy beside you never hijacks wildlife photography!
+        const spawnerSubject = this.spawner.inspectPhotoSubject(
             playerWorldX,
             this.biome,
             this.activeVpList,
@@ -605,6 +612,26 @@ export class Terrain implements TerrainSampler {
             weather,
             photoRangeMult
         );
+        if (spawnerSubject.motifId !== undefined || spawnerSubject.bonusTp >= 10) {
+            return spawnerSubject;
+        }
+
+        // 3. Trail-Familie Companion portrait (max once per companion per stage, only when no wildlife/highlight is in frame!)
+        const nearbyCompanion = this.npcSystem.findNearbyCompanion(playerWorldX, Math.round(280 * Math.max(1.0, photoRangeMult)));
+        if (nearbyCompanion && nearbyCompanion.companionId && nearbyCompanion.companionName && !this.photographedCompanions.has(nearbyCompanion.companionId)) {
+            this.photographedCompanions.add(nearbyCompanion.companionId);
+            return {
+                label: `${nearbyCompanion.companionIcon ?? '🤝'} ${tr('TRAIL-FAMILIE', 'TRAIL FAMILY')}: ${nearbyCompanion.companionName.toUpperCase()}`,
+                bonusTp: 25,
+                subjectWorldX: nearbyCompanion.worldX,
+                subjectLiftPx: 36,
+                focusBoxW: 60,
+                focusBoxH: 82,
+                isTelephoto: true
+            };
+        }
+
+        return spawnerSubject;
     }
 
     public draw(
@@ -644,6 +671,8 @@ export class Terrain implements TerrainSampler {
         // Collect clean architectural/scenic clearing zones around Signature Landmarks, VPs, bridges & monuments
         // so houses and tall trees NEVER spawn awkwardly behind or across focal monuments!
         const clearingZones = this.collectClearingZones(startWorldX, endWorldX, playerScreenX);
+        // Smooth backdrop fade zones behind active obstacles (trees/houses fade gently instead of ever popping out/in!)
+        const fadeZones = this.collectObstacleFadeZones(startWorldX, endWorldX);
 
         // 2. Pre-baked high-fidelity midground scenery (trees, deadwood, weathered houses, cows, Holzpolter, Hochsitz)
         drawSceneryProps(
@@ -662,7 +691,8 @@ export class Terrain implements TerrainSampler {
             windStrength,
             this.level,
             yGrid,
-            clearingZones
+            clearingZones,
+            fadeZones
         );
 
         // 3. Active footpath ribbon, worn cobbles, wild weeds & geological subsoil (world-locked 6px columns)
@@ -671,14 +701,14 @@ export class Terrain implements TerrainSampler {
         // 3b. Lived-in trail imperfections (mud puddles, roots, cobble weeds, urban grime & bollards)
         drawTrailSurfaceGrit(ctx, camX, camX + width, camX, rawBaseHeight, this.biome, this.routeState, yGrid, this.level, rainIntensity);
 
-        // 3c. Tactile interactive trail footing obstacles (roots, deep puddles, rocky steps — [SPACE] clean stride!)
-        drawTrailObstacles(
+        // 3c. Tactile interactive trail footing obstacle ground sprites (roots, deep puddles, rocky steps).
+        // Foreground cue arrows & [SPACE] prompts render AFTER trees, hikers & player so they are NEVER hidden!
+        drawTrailObstacleSprites(
             ctx,
             this.obstacleSystem.getObstacles(),
             camX,
             width,
             playerScreenX,
-            this.obstacleSystem.getClearedTutorialCount() < 3,
             getPixelY
         );
 
@@ -773,6 +803,30 @@ export class Terrain implements TerrainSampler {
         drawForegroundGrassSilhouette(ctx, width, height, this.offset, yGrid);
     }
 
+    public drawForegroundObstacleCues(
+        ctx: CanvasRenderingContext2D,
+        width: number,
+        height: number,
+        playerScreenX = Math.floor(width * 0.33)
+    ): void {
+        const camX = Math.round(this.offset);
+        const rawBaseHeight = height * 0.64;
+        const getPixelY = (wx: number) => samplePixelHeightAt(wx, rawBaseHeight, this.biome, this.groundYGrid, this.routeState);
+        drawTrailObstacleCues(
+            ctx,
+            this.obstacleSystem.getObstacles(),
+            camX,
+            width,
+            playerScreenX,
+            this.obstacleSystem.getClearedTutorialCount() < 3,
+            getPixelY
+        );
+    }
+
+    public hasVisiblePromptCard(): boolean {
+        return this.pendingCards.length > 0;
+    }
+
     public drawForegroundPrompts(
         ctx: CanvasRenderingContext2D,
         screenWidth: number,
@@ -840,11 +894,23 @@ export class Terrain implements TerrainSampler {
             else if (hl.type === 'REST_BENCH') halfWidth = 115;
             else if (hl.type === 'SPRING_FOUNTAIN') halfWidth = 105;
             else if (hl.type === 'TRAIL_SHRINE' || hl.type === 'BERRY_PATCH') halfWidth = 85;
+            else if (hl.type === 'WILDLIFE') halfWidth = 80;
             if (halfWidth > 0) {
                 zones.push({ worldX: hl.worldX, halfWidth });
             }
         }
 
+        return zones;
+    }
+
+    private collectObstacleFadeZones(startWorldX: number, endWorldX: number): SceneryFadeZone[] {
+        const zones: SceneryFadeZone[] = [];
+        for (const obs of this.obstacleSystem.getObstacles()) {
+            if (obs.dimStrength <= 0.01) continue;
+            if (obs.worldX >= startWorldX - 160 && obs.worldX <= endWorldX + 160) {
+                zones.push({ worldX: obs.worldX, halfWidth: 66, dimStrength: obs.dimStrength });
+            }
+        }
         return zones;
     }
 

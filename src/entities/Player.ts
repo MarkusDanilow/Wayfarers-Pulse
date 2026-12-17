@@ -334,7 +334,8 @@ export class Player {
         const camX = Math.round(terrain.getOffset());
         const groundY = Math.floor(terrain.getHeightAt(px + camX, canvasHeight * 0.64) / P) * P;
         const bob = Math.abs(Math.sin(this.stepPhase)) > 0.62 ? P : 0;
-        return { x: px, y: groundY - bob - P * 31 };
+        // Sit comfortably above the lifted diegetic gait badge (~P * 36) so toasts never overlap it!
+        return { x: px, y: groundY - bob - P * 43 };
     }
 
     public recordKarmaHelp(tpBonus = 15): void {

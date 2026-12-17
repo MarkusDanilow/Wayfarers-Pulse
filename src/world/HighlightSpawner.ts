@@ -7,6 +7,21 @@ import { findClearWorldXInRange, isWorldXClear, type ReservedZone } from './Even
 import { sampleTerrainNoise } from './TerrainMath';
 import type { HighlightType, SectorHighlight, WildlifeState } from './types';
 
+export interface PhotoSubjectResult {
+    label: string;
+    bonusTp: number;
+    motifId?: string;
+    /** Exact live world-X of the photographed motif for crisp subject-centered framing. */
+    subjectWorldX?: number;
+    /** Vertical lift in canvas px above groundY to center the camera viewfinder on. */
+    subjectLiftPx?: number;
+    /** Approximate motif width/height in canvas px for subtle viewfinder focus brackets. */
+    focusBoxW?: number;
+    focusBoxH?: number;
+    /** Enables 2x telephoto crop + autofocus brackets so wildlife/small motifs stand out unmistakably. */
+    isTelephoto?: boolean;
+}
+
 /**
  * Manages procedural sector highlight placement (0..N randomized berries & trail stamps,
  * peaks/valleys, rivers/waterfalls, wildlife), spot collection state, and photo subject analysis.
@@ -176,12 +191,16 @@ export class HighlightSpawner {
             return res;
         }
 
-        // Enforce calm breathing room between interactive spots (no two interactive popups in adjacent sectors!)
-        const prevSectorHl = sectorIndex > 1 ? this.sectorHighlightCache.get(sectorIndex - 1) : null;
-        const nextSpecial = this.randomSpecialSectors.get(sectorIndex + 1);
+        // Enforce generous calm breathing room between interactive spots (at least 2 calm sectors ~1.6 km apart!)
+        const prevSector1 = sectorIndex > 1 ? this.sectorHighlightCache.get(sectorIndex - 1) : null;
+        const prevSector2 = sectorIndex > 2 ? this.sectorHighlightCache.get(sectorIndex - 2) : null;
+        const nextSpecial1 = this.randomSpecialSectors.get(sectorIndex + 1);
+        const nextSpecial2 = this.randomSpecialSectors.get(sectorIndex + 2);
         const allowInteractiveHere =
-            !(prevSectorHl && HighlightSpawner.isInteractiveHighlight(prevSectorHl.type)) &&
-            !nextSpecial;
+            !(prevSector1 && HighlightSpawner.isInteractiveHighlight(prevSector1.type)) &&
+            !(prevSector2 && HighlightSpawner.isInteractiveHighlight(prevSector2.type)) &&
+            !nextSpecial1 &&
+            !nextSpecial2;
 
         const roll = deterministicHash(sectorIndex * 19.37 + this.runSeed);
         if (roll > 0.34) {
@@ -341,39 +360,181 @@ export class HighlightSpawner {
         hasRainbow: boolean,
         weather: WeatherType,
         photoRangeMult = 1.0
-    ): { label: string; bonusTp: number; motifId?: string } {
+    ): PhotoSubjectResult {
         const range = Math.round(340 * Math.max(1.0, photoRangeMult));
         if (targetDistanceKm !== undefined) {
             const finishWx = GAME_CONFIG.player.startX + targetDistanceKm * 1000;
             if (Math.abs(finishWx - playerWorldX) < range && !this.photoCapturedSectors.has(-999)) {
                 this.photoCapturedSectors.add(-999);
-                return { label: tr('ZIEL-PANORAMA', 'FINISH PANORAMA'), bonusTp: 18 };
+                return {
+                    label: tr('ZIEL-PANORAMA', 'FINISH PANORAMA'),
+                    bonusTp: 18,
+                    subjectWorldX: finishWx,
+                    subjectLiftPx: 74
+                };
             }
         }
 
         const currentSector = Math.floor(playerWorldX / this.sectorSize);
         for (let s = currentSector - 1; s <= currentSector + 1; s++) {
             const hl = this.getSectorHighlight(s, biome, activeVpList, targetDistanceKm);
-            if (!hl) continue;
-            if (Math.abs(hl.worldX - playerWorldX) < range && !this.photoCapturedSectors.has(s)) {
+            if (!hl || this.photoCapturedSectors.has(s)) continue;
+
+            const wildlifeState = hl.type === 'WILDLIFE' ? this.wildlifeStates.get(s) : undefined;
+            const liveWorldX = hl.type === 'WILDLIFE'
+                ? hl.worldX + (wildlifeState?.fleeOffset ?? 0)
+                : hl.worldX;
+            const effectiveRange = hl.type === 'WILDLIFE' ? range + 140 : range;
+
+            if (Math.abs(liveWorldX - playerWorldX) < effectiveRange || Math.abs(hl.worldX - playerWorldX) < range) {
                 this.photoCapturedSectors.add(s);
                 switch (hl.type) {
-                    case 'CASTLE_RUIN': return { label: tr('BURGRUINE-PANORAMA', 'CASTLE RUIN VIEW'), bonusTp: 22, motifId: 'highlight_castle_ruin' };
-                    case 'LOOKOUT_TOWER': return { label: tr('AUSSICHTSTURM-BLICK', 'LOOKOUT TOWER VIEW'), bonusTp: 20, motifId: 'highlight_lookout_tower' };
-                    case 'OWL_TREE': return { label: tr('WALDKAUZ-PORTRÄT', 'OWL PORTRAIT'), bonusTp: 20, motifId: 'wildlife_owl' };
-                    case 'WOODPECKER_TREE': return { label: tr('SPECHT AM STAMM', 'WOODPECKER SHOT'), bonusTp: 20, motifId: 'wildlife_woodpecker' };
-                    case 'SQUIRREL_TREE': return { label: tr('EICHHÖRNCHEN-KLICK', 'SQUIRREL SNAP'), bonusTp: 18, motifId: 'wildlife_squirrel' };
-                    case 'WILDLIFE': return { label: tr('WILDTIER-SCHNAPPSCHUSS', 'WILDLIFE SNAPSHOT'), bonusTp: 20, motifId: 'wildlife_deer_ibex' };
-                    case 'RUSTLING_BUSH': return { label: tr('FUCHS / IGEL IM BUSCH', 'CRITTER IN THE BRUSH'), bonusTp: 18, motifId: 'wildlife_bush_critter' };
-                    case 'WATERFALL_CLIFF': return { label: tr('WASSERFALL-MOTIV', 'WATERFALL SHOT'), bonusTp: 15, motifId: 'nature_waterfall' };
-                    case 'MOUNTAIN_LAKE': return { label: tr('BERGSEE-SPIEGELUNG', 'ALPINE LAKE VIEW'), bonusTp: 15, motifId: 'nature_lake' };
-                    case 'SUMMIT_VISTA': return { label: tr('GIPFEL-PANORAMA', 'SUMMIT PANORAMA'), bonusTp: 15, motifId: 'highlight_summit' };
-                    case 'SPRING_FOUNTAIN': return { label: tr('ALPEN-BRUNNEN', 'ALPINE SPRING'), bonusTp: 12, motifId: 'nature_spring' };
-                    case 'TRAIL_SHRINE': return { label: tr('STEMPEL-IDYLLE', 'STAMP SHRINE'), bonusTp: 12 };
-                    case 'BERRY_PATCH': return { label: tr('WALDBEEREN-MAKRO', 'WILD BERRIES'), bonusTp: 10 };
-                    case 'REST_BENCH': return { label: tr('PAUSENBANK-IDYLLE', 'TRAIL BENCH VIEW'), bonusTp: 10 };
+                    case 'CASTLE_RUIN':
+                        return {
+                            label: tr('BURGRUINE-PANORAMA', 'CASTLE RUIN VIEW'),
+                            bonusTp: 22,
+                            motifId: 'highlight_castle_ruin',
+                            subjectWorldX: hl.worldX,
+                            subjectLiftPx: 96
+                        };
+                    case 'LOOKOUT_TOWER':
+                        return {
+                            label: tr('AUSSICHTSTURM-BLICK', 'LOOKOUT TOWER VIEW'),
+                            bonusTp: 20,
+                            motifId: 'highlight_lookout_tower',
+                            subjectWorldX: hl.worldX,
+                            subjectLiftPx: 102
+                        };
+                    case 'OWL_TREE':
+                        return {
+                            label: tr('WALDKAUZ-PORTRÄT', 'OWL PORTRAIT'),
+                            bonusTp: 20,
+                            motifId: 'wildlife_owl',
+                            subjectWorldX: hl.worldX + 27,
+                            subjectLiftPx: 108,
+                            focusBoxW: 54,
+                            focusBoxH: 54,
+                            isTelephoto: true
+                        };
+                    case 'WOODPECKER_TREE':
+                        return {
+                            label: tr('SPECHT AM STAMM', 'WOODPECKER SHOT'),
+                            bonusTp: 20,
+                            motifId: 'wildlife_woodpecker',
+                            subjectWorldX: hl.worldX - 15,
+                            subjectLiftPx: 78,
+                            focusBoxW: 50,
+                            focusBoxH: 50,
+                            isTelephoto: true
+                        };
+                    case 'SQUIRREL_TREE': {
+                        const signedDx = hl.worldX - playerWorldX;
+                        const near = signedDx < 200 && signedDx > -120;
+                        const climb = near ? Math.min(84, Math.max(0, Math.floor((200 - signedDx) * 0.4))) : 0;
+                        return {
+                            label: tr('EICHHÖRNCHEN-KLICK', 'SQUIRREL SNAP'),
+                            bonusTp: 18,
+                            motifId: 'wildlife_squirrel',
+                            subjectWorldX: hl.worldX + 12,
+                            subjectLiftPx: 26 + climb,
+                            focusBoxW: 48,
+                            focusBoxH: 48,
+                            isTelephoto: true
+                        };
+                    }
+                    case 'WILDLIFE': {
+                        const isRabbit = wildlifeState?.species === 'RABBIT';
+                        return {
+                            label: tr('WILDTIER-SCHNAPPSCHUSS', 'WILDLIFE SNAPSHOT'),
+                            bonusTp: 20,
+                            motifId: 'wildlife_deer_ibex',
+                            subjectWorldX: liveWorldX,
+                            subjectLiftPx: isRabbit ? 18 : 30,
+                            focusBoxW: isRabbit ? 54 : 80,
+                            focusBoxH: isRabbit ? 46 : 74,
+                            isTelephoto: true
+                        };
+                    }
+                    case 'RUSTLING_BUSH': {
+                        const signedDx = hl.worldX - playerWorldX;
+                        const isNear = Math.abs(signedDx) < 185;
+                        const progress = isNear ? Math.max(0, Math.min(180, Math.floor((185 - signedDx) * 0.4))) : 0;
+                        const critterWx = progress > 8 ? hl.worldX + 24 + progress : hl.worldX;
+                        return {
+                            label: tr('FUCHS / IGEL IM BUSCH', 'CRITTER IN THE BRUSH'),
+                            bonusTp: 18,
+                            motifId: 'wildlife_bush_critter',
+                            subjectWorldX: critterWx,
+                            subjectLiftPx: 20,
+                            focusBoxW: 66,
+                            focusBoxH: 48,
+                            isTelephoto: true
+                        };
+                    }
+                    case 'WATERFALL_CLIFF':
+                        return {
+                            label: tr('WASSERFALL-MOTIV', 'WATERFALL SHOT'),
+                            bonusTp: 15,
+                            motifId: 'nature_waterfall',
+                            subjectWorldX: hl.worldX,
+                            subjectLiftPx: 92
+                        };
+                    case 'MOUNTAIN_LAKE':
+                        return {
+                            label: tr('BERGSEE-SPIEGELUNG', 'ALPINE LAKE VIEW'),
+                            bonusTp: 15,
+                            motifId: 'nature_lake',
+                            subjectWorldX: hl.worldX,
+                            subjectLiftPx: 42
+                        };
+                    case 'SUMMIT_VISTA':
+                        return {
+                            label: tr('GIPFEL-PANORAMA', 'SUMMIT PANORAMA'),
+                            bonusTp: 15,
+                            motifId: 'highlight_summit',
+                            subjectWorldX: hl.worldX,
+                            subjectLiftPx: 46
+                        };
+                    case 'SPRING_FOUNTAIN':
+                        return {
+                            label: tr('ALPEN-BRUNNEN', 'ALPINE SPRING'),
+                            bonusTp: 12,
+                            motifId: 'nature_spring',
+                            subjectWorldX: hl.worldX,
+                            subjectLiftPx: 36
+                        };
+                    case 'TRAIL_SHRINE':
+                        return {
+                            label: tr('STEMPEL-IDYLLE', 'STAMP SHRINE'),
+                            bonusTp: 12,
+                            subjectWorldX: hl.worldX,
+                            subjectLiftPx: 38
+                        };
+                    case 'BERRY_PATCH':
+                        return {
+                            label: tr('WALDBEEREN-MAKRO', 'WILD BERRIES'),
+                            bonusTp: 10,
+                            subjectWorldX: hl.worldX,
+                            subjectLiftPx: 18,
+                            focusBoxW: 64,
+                            focusBoxH: 46,
+                            isTelephoto: true
+                        };
+                    case 'REST_BENCH':
+                        return {
+                            label: tr('PAUSENBANK-IDYLLE', 'TRAIL BENCH VIEW'),
+                            bonusTp: 10,
+                            subjectWorldX: hl.worldX,
+                            subjectLiftPx: 34
+                        };
                     case 'WIDE_RIVER':
-                    case 'STREAM_BRIDGE': return { label: tr('FLUSSBRÜCKEN-BLICK', 'RIVER BRIDGE VIEW'), bonusTp: 12 };
+                    case 'STREAM_BRIDGE':
+                        return {
+                            label: tr('FLUSSBRÜCKEN-BLICK', 'RIVER BRIDGE VIEW'),
+                            bonusTp: 12,
+                            subjectWorldX: hl.worldX,
+                            subjectLiftPx: 38
+                        };
                     default: break;
                 }
             }
