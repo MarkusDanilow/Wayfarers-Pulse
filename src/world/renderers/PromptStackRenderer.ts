@@ -30,9 +30,9 @@ export function drawForegroundPrompts(
     const MAX_UI_WIDTH = 1600;
     const uiWidth = Math.min(screenWidth, MAX_UI_WIDTH);
     const offsetX = Math.floor((screenWidth - uiWidth) / 2);
-    const leftHudRight = offsetX + 18 + 324;
-    const rightHudLeft = offsetX + uiWidth - 324 - 18;
-    const topHudBottom = 94;
+    const leftHudRight = offsetX + 18 + 256;
+    const rightHudLeft = offsetX + uiWidth - 318 - 16;
+    const topHudBottom = 326;
 
     const placedRects: PlacedRect[] = [];
     const gapX = 10;

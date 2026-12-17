@@ -278,6 +278,24 @@ export class Atmosphere {
     }
 
     public getWeather(): WeatherType { return this.currentWeather; }
+
+    /**
+     * Immediately sets weather during the playable Intro Trail so players can practice [3] Rain Jacket on cue.
+     */
+    public forceWeatherForIntro(weather: WeatherType): void {
+        this.incomingWeather = null;
+        this.incomingWeatherSeconds = 0;
+        this.incomingWarningPending = false;
+        this.currentWeather = weather;
+        this.weatherTimer = 90;
+        if (weather === 'RAIN' || weather === 'STORM') {
+            this.rainIntensity = 0.72;
+            this.isWindyPhase = true;
+        } else {
+            this.rainIntensity = 0;
+            this.isWindyPhase = false;
+        }
+    }
     public getRainIntensity(): number { return this.rainIntensity; }
     public getWindStrength(): number { return this.windStrength; }
     public getTimeOfDay(): number { return this.timeOfDay; }

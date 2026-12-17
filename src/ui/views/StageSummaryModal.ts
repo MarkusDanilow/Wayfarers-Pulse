@@ -180,8 +180,8 @@ export function renderStageSummaryModal(
                 </div>
 
                 ${renderModalKeyFooter(
-                    nextEvent ? tr('Nächste Etappe', 'Next Stage') : tr('Zur Karte', 'To Map'),
-                    tr('Zur Wanderkarte', 'To Map')
+                    nextEvent ? tr('Nächste Etappe', 'Next Stage') : tr('Zur Wanderkarte', 'To Map'),
+                    nextEvent ? tr('Zur Wanderkarte', 'To Map') : null
                 )}
             </div>
         </div>
@@ -189,7 +189,7 @@ export function renderStageSummaryModal(
 
     const cleanupKeys = bindModalKeys({
         onConfirm: finishNext,
-        onCancel: finishMenu
+        onCancel: nextEvent ? finishMenu : undefined
     });
 
     container.querySelector('#btn-next-stage')?.addEventListener('click', finishNext);

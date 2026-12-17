@@ -26,6 +26,7 @@ import { Game } from './engine/Game';
 import { getLanguage, setLanguage, tr } from './i18n/i18n';
 import { PhotoGalleryRepository, createPhotoRecordId } from './persistence/PhotoGalleryRepository';
 import { SaveRepository } from './persistence/SaveRepository';
+import { renderIntroCompleteModal, renderIntroWelcomeModal } from './ui/modals/IntroFlowModals';
 import { renderPauseModal } from './ui/modals/PauseModal';
 import { renderCharacterCreatorModal } from './ui/views/CharacterCreatorModal';
 import { renderMainMenuView } from './ui/views/MainMenuView';
@@ -56,6 +57,7 @@ export class App {
     private stageStars: Record<number, number> = {};
     private bestStageTimes: Record<number, number> = {};
     private hasCreatedCharacter = false;
+    private hasCompletedIntro = false;
     private appearance: PlayerAppearance;
     private upgrades: PlayerUpgrades;
     private ownedGear: OwnedGearInventory;
@@ -78,6 +80,7 @@ export class App {
         this.stageStars = loaded.stageStars;
         this.bestStageTimes = loaded.bestStageTimes;
         this.hasCreatedCharacter = loaded.hasCreatedCharacter;
+        this.hasCompletedIntro = this.saveRepo.hasCompletedIntro();
         this.appearance = loaded.appearance;
         this.upgrades = loaded.upgrades;
         this.ownedGear = loaded.ownedGear;
@@ -197,7 +200,8 @@ export class App {
                 onOpenCreator: () => this.openCharacterCreator(false),
                 onOpenTourPackEditor: (eventConfig) => this.openPackEditor('TOUR', eventConfig),
                 onQuickStartEvent: (eventConfig) => this.startEvent(eventConfig, this.defaultLoadout),
-                onStartFreeWalk: () => this.startFreeWalk(this.defaultLoadout)
+                onStartFreeWalk: () => this.startFreeWalk(this.defaultLoadout),
+                onStartIntro: () => this.startIntroTutorial()
             }
         );
     }
@@ -234,7 +238,11 @@ export class App {
                     this.saveRepo.markCharacterCreated();
                     this.soundManager.playKarmaBoostSound();
                     this.persistProgress();
-                    this.renderMapMenu();
+                    if (isFirstTimeOnboarding && !this.hasCompletedIntro) {
+                        this.startIntroTutorial();
+                    } else {
+                        this.renderMapMenu();
+                    }
                 },
                 onCancel: () => {
                     this.appearance = backupAppearance;
@@ -431,6 +439,85 @@ export class App {
         this.launchGameSession(this.playerLevel, null, loadout);
     }
 
+    public startIntroTutorial(): void {
+        this.disposeActiveView();
+        this.worldMap.stop();
+        this.soundManager.stopMenuMusic();
+        this.soundManager.playStartMarchMelody();
+        this.uiLayer.innerHTML = '';
+
+        this.disposeActiveGame();
+        const introLoadout: PackLoadout = {
+            ...this.defaultLoadout,
+            waterCount: Math.max(2, this.defaultLoadout.waterCount),
+            snackCount: Math.max(2, this.defaultLoadout.snackCount),
+            plasterCount: Math.max(1, this.defaultLoadout.plasterCount),
+            packRainJacket: true,
+            gadgets: [...this.defaultLoadout.gadgets]
+        };
+
+        this.game = new Game({
+            canvasId: 'gameCanvas',
+            uiLayer: this.uiLayer,
+            playerLevel: 1,
+            soundManager: this.soundManager,
+            saveRepo: this.saveRepo,
+            loadout: introLoadout,
+            trailFamily: this.trailFamily,
+            introMode: true
+        });
+        this.game.setDemoMode(false);
+        this.game.onPhotoCaptured = (photo) => {
+            if (!photo.dataUrl) return;
+            void this.photoGallery.savePhoto({
+                id: createPhotoRecordId(),
+                stageLevel: 0,
+                stageTitle: tr('Intro-Tour', 'Intro Trail'),
+                biomeIcon: '🎓',
+                label: photo.label,
+                bonusTp: photo.bonusTp,
+                motifId: photo.motifId,
+                distanceKm: photo.distanceKm ?? 0,
+                capturedAt: photo.capturedAt ?? Date.now(),
+                dataUrl: photo.dataUrl
+            }).then(() => {
+                this.totalGalleryPhotos++;
+            });
+        };
+        this.game.onIntroCompleted = () => {
+            const bonusTp = !this.hasCompletedIntro ? 50 : 0;
+            if (bonusTp > 0) {
+                this.trailPoints += bonusTp;
+            }
+            this.hasCompletedIntro = true;
+            this.saveRepo.markIntroCompleted();
+            this.persistProgress();
+            this.game?.pause();
+            this.disposeActiveView();
+            this.activeViewCleanup = renderIntroCompleteModal(this.uiLayer, bonusTp, () => {
+                this.disposeActiveView();
+                this.uiLayer.innerHTML = '';
+                this.showMainMenu();
+            });
+        };
+        this.game.start();
+        this.game.pause();
+        this.activeViewCleanup = renderIntroWelcomeModal(this.uiLayer, {
+            onStart: () => {
+                this.disposeActiveView();
+                this.uiLayer.innerHTML = '';
+                this.game?.resume();
+            },
+            onSkipToMap: () => {
+                this.disposeActiveView();
+                this.hasCompletedIntro = true;
+                this.saveRepo.markIntroCompleted();
+                this.persistProgress();
+                this.showMainMenu();
+            }
+        });
+    }
+
     private handleGameOver(eventConfig: HikingEventConfig | null, stats: GameOverStats): void {
         const prevStars = eventConfig ? (this.stageStars[eventConfig.level] || 0) : 0;
         const prevBest = eventConfig ? this.bestStageTimes[eventConfig.level] : undefined;
@@ -519,10 +606,12 @@ export class App {
 
             e.preventDefault();
             this.game.pause();
+            const isIntro = this.game.isIntroMode();
             const snapshot = this.game.getPauseSnapshot();
 
             this.disposeActiveView();
             this.activeViewCleanup = renderPauseModal(this.uiLayer, snapshot, {
+                isIntroMode: isIntro,
                 onResume: () => {
                     this.disposeActiveView();
                     this.uiLayer.innerHTML = '';
@@ -530,7 +619,12 @@ export class App {
                 },
                 onAbortToMap: () => {
                     this.disposeActiveView();
-                    this.trailPoints += snapshot.earnedNowTp;
+                    if (isIntro) {
+                        this.hasCompletedIntro = true;
+                        this.saveRepo.markIntroCompleted();
+                    } else {
+                        this.trailPoints += snapshot.earnedNowTp;
+                    }
                     this.persistProgress();
                     this.showMainMenu();
                 }

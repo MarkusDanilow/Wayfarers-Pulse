@@ -25,6 +25,14 @@ export class TrailObstacleSystem {
     private nextId = 1;
     private seed = Math.floor(Math.random() * 100_000) + 1;
     private clearedTutorialCount = 0;
+    private quietMode = false;
+
+    public setQuietMode(enabled: boolean): void {
+        this.quietMode = enabled;
+        if (enabled) {
+            this.obstacles = [];
+        }
+    }
 
     public reset(): void {
         this.obstacles = [];
@@ -41,6 +49,18 @@ export class TrailObstacleSystem {
         return this.clearedTutorialCount;
     }
 
+    /**
+     * Places a guaranteed obstacle at `worldX` (used by the interactive Intro Trail choreography).
+     */
+    public spawnGuaranteedObstacle(worldX: number, kind: TrailObstacleKind): void {
+        this.obstacles.push({
+            id: this.nextId++,
+            worldX,
+            kind,
+            state: 'ACTIVE'
+        });
+    }
+
     public update(
         offset: number,
         playerWorldX: number,
@@ -55,8 +75,8 @@ export class TrailObstacleSystem {
             ? GAME_CONFIG.player.startX + targetDistanceKm * 1000
             : null;
 
-        // Spawn upcoming rhythmic footing obstacles during clear open trail stretches
-        while (this.nextSpawnWorldX < offset + 1850) {
+        // Spawn upcoming rhythmic footing obstacles during clear open trail stretches (disabled in Intro quiet mode!)
+        while (!this.quietMode && this.nextSpawnWorldX < offset + 1850) {
             if (finishWorldX !== null && this.nextSpawnWorldX >= finishWorldX - 420) {
                 break;
             }

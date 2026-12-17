@@ -53,7 +53,7 @@ export function renderCharacterCreatorModal(
 
     const cleanupKeys = bindModalKeys({
         onConfirm: finishSave,
-        onCancel: finishCancel
+        onCancel: isFirstTimeOnboarding ? undefined : finishCancel
     });
 
     const render = () => {
@@ -235,14 +235,14 @@ export function renderCharacterCreatorModal(
                             </button>
                         ` : ''}
                         <button id="btn-save-creator" class="pixel-btn trail-primary-btn" style="flex: 1; min-width: 240px;">
-                            <span>${isFirstTimeOnboarding ? tr('✓ SPEICHERN & ABENTEUER BEGINNEN', '✓ SAVE & START ADVENTURE') : tr('✓ SPEICHERN & ZUR KARTE', '✓ SAVE & BACK TO MAP')}</span>
+                            <span>${isFirstTimeOnboarding ? tr('🎓 SPEICHERN & INTRO-TOUR STARTEN', '🎓 SAVE & START INTRO TRAIL') : tr('✓ SPEICHERN & ZUR KARTE', '✓ SAVE & BACK TO MAP')}</span>
                             <kbd class="trail-keycap-dark">SPACE</kbd>
                         </button>
                     </div>
 
                     ${renderModalKeyFooter(
-                        tr('Speichern', 'Save'),
-                        isFirstTimeOnboarding ? tr('Speichern & Weiter', 'Save & Continue') : tr('Abbrechen', 'Cancel')
+                        isFirstTimeOnboarding ? tr('Speichern & Weiter', 'Save & Continue') : tr('Speichern', 'Save'),
+                        isFirstTimeOnboarding ? null : tr('Abbrechen', 'Cancel')
                     )}
                 </div>
             </div>

@@ -74,7 +74,7 @@ export function renderAidStationModal(
                             <span style="font-size: 28px;">⛺</span>
                             <div>
                                 <div style="font-size: 23px; font-weight: 700; color: #f6efe0; line-height: 1.1;">
-                                    ${tr(`VERPFLEGUNGSPOSTEN ${vpNum}`, `AID STATION ${vpNum}`)} · KM ${km}
+                                    ${tr(`VERPFLEGUNGSPOSTEN ${vpNum}`, `AID STATION ${vpNum}`)} · KM ${Number.isInteger(km) ? km : km.toFixed(1)}
                                 </div>
                                 <div style="font-size: 13px; color: #d6c3a5; margin-top: 2px;">
                                     💧 ${player.waterCharges}/${player.maxWaterCharges} · 🍫 ${player.snackCharges}/${player.maxSnackCharges} · 🩹 ${player.plasterCharges}/${player.maxPlasterCharges} · 🔋 ${Math.round(player.phoneBattery)}%
@@ -139,8 +139,8 @@ export function renderAidStationModal(
                     </div>
 
                     ${renderModalKeyFooter(
-        tr('Tipp wählen', 'Take Pick'),
-        tr('Sofort weiter (0m)', 'Grab & Go (0m)'),
+        defaultChoice === 'EXPRESS' ? tr('Express (0m)', 'Grab & Go (0m)') : tr('Tipp wählen', 'Take Pick'),
+        defaultChoice === 'EXPRESS' ? null : tr('Sofort weiter (0m)', 'Grab & Go (0m)'),
         '<kbd class="trail-keycap-dark">1</kbd> <kbd class="trail-keycap-dark">2</kbd> <kbd class="trail-keycap-dark">3</kbd>'
     )}
                 </div>
@@ -150,7 +150,7 @@ export function renderAidStationModal(
 
     const cleanupKeys = bindModalKeys({
         onConfirm: () => finish(defaultChoice),
-        onCancel: () => finish('EXPRESS'),
+        onCancel: defaultChoice === 'EXPRESS' ? undefined : () => finish('EXPRESS'),
         onExtraKey: (e) => {
             if (e.key === '1') {
                 e.preventDefault();

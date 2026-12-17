@@ -38,7 +38,7 @@ export class CoachSystem {
                 title: tr('PULS ZU HOCH (>168 BPM)!', 'HEART RATE TOO HIGH (>168 BPM)!'),
                 bullet1: tr('Deine Muskeln übersäuern gerade stark.', 'Your leg muscles are accumulating lactate rapidly.'),
                 bullet2: tr('Deine Maximal-Ausdauer (MAX %) sinkt doppelt so schnell!', 'Your maximum stamina cap (MAX %) drops twice as fast!'),
-                actionRule: tr('MAUSRAD runterdrehen (60%) oder [1] Wasser trinken!', 'Scroll DOWN (60%) or press [1] to drink water!'),
+                actionRule: tr('Auf LOCKER (↓) runterschalten oder [1] Wasser trinken!', 'Shift down to EASY (↓) or press [1] to drink water!'),
                 borderCol: '#ff6b5b'
             };
         }
@@ -96,7 +96,7 @@ export class CoachSystem {
                 title: tr('PULS IM ROTEN BEREICH (>168 BPM)!', 'HEART RATE REDLINE (>168 BPM)!'),
                 bullet1: tr('Der Bildschirmrand pocht rot – deine Beine übersäuern!', 'Your screen pulses red — lactate is building up fast!'),
                 bullet2: tr('Im roten Bereich verschleißt deine MAX-Ausdauer doppelt so schnell.', 'In the redline zone your MAX stamina cap erodes twice as fast.'),
-                actionRule: tr('MAUSRAD runterdrehen oder [1] Wasser trinken (-8 BPM)!', 'Lower effort or press [1] to drink water (-8 BPM)!'),
+                actionRule: tr('Auf LOCKER (↓) schalten oder [1] Wasser trinken (-8 BPM)!', 'Shift down to EASY (↓) or press [1] to drink water (-8 BPM)!'),
                 borderCol: '#ff6b5b'
             };
         }

@@ -283,6 +283,15 @@ canvas {
   position: relative;
 }
 
+.paper-sheet .trail-footer-keys {
+  color: #5c4630;
+  border-top-color: #c9b58c;
+}
+
+.paper-sheet .trail-footer-sep {
+  color: #8c704c;
+}
+
 .paper-sheet--inset {
   background: rgba(255, 250, 236, 0.68);
   border: 2px solid #c9b58c;

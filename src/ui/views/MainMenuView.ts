@@ -39,6 +39,7 @@ export interface MainMenuViewCallbacks {
     onOpenTourPackEditor: (eventConfig: HikingEventConfig) => void;
     onQuickStartEvent: (eventConfig: HikingEventConfig) => void;
     onStartFreeWalk: () => void;
+    onStartIntro?: () => void;
 }
 
 function renderLevelBadge(level: number): string {
@@ -310,6 +311,19 @@ export function renderMainMenuView(
                         ${state.musicMuted ? '🔇' : '🎵'}
                     </button>
 
+                    <button id="btn-start-intro" class="pixel-btn" style="
+                        background: #141c18;
+                        border: 2px solid #a3d977;
+                        padding: 9px 11px;
+                        color: #a3d977;
+                        font-size: 13px;
+                        font-weight: 700;
+                        cursor: pointer;
+                        white-space: nowrap;
+                    ">
+                        🎓 ${tr('INTRO', 'INTRO')}
+                    </button>
+
                     <button id="btn-toggle-lang" class="pixel-btn" style="
                         background: #141c18;
                         border: 2px solid #ffd166;
@@ -451,9 +465,10 @@ export function renderMainMenuView(
                             <div class="trail-well" style="padding: 6px 10px; margin-bottom: 8px; font-size: 11px; color: #b5c7be; display: flex; flex-wrap: wrap; gap: 4px 10px;">
                                 <span>${forecast.surfaceIcon} ${forecast.surfaceTitle}</span>
                                 <span>·</span>
-                                <span><kbd class="trail-keycap-dark">H</kbd> ${tr('Handy', 'Phone')}</span>
-                                <span><kbd class="trail-keycap-dark">F</kbd> ${tr('Foto', 'Photo')}</span>
-                                <span><kbd class="trail-keycap-dark">I</kbd> ${tr('Hilfe', 'Guide')}</span>
+                                <span><kbd class="trail-keycap-dark">↑/↓</kbd> ${tr('3 Gänge', '3 Gaits')}</span>
+                                <span><kbd class="trail-keycap-dark">SPACE</kbd> ${tr('Tritt/Bank', 'Step/Bench')}</span>
+                                <span><kbd class="trail-keycap-dark">H</kbd> GPX</span>
+                                <span><kbd class="trail-keycap-dark">TAB</kbd> HUD</span>
                             </div>
                         `}
                     </div>
@@ -497,6 +512,7 @@ export function renderMainMenuView(
     container.querySelector('#btn-open-family')?.addEventListener('click', () => callbacks.onOpenGallery('FAMILY'));
     container.querySelector('#btn-default-pack')?.addEventListener('click', callbacks.onOpenDefaultPackEditor);
     container.querySelector('#btn-toggle-music')?.addEventListener('click', callbacks.onToggleMusic);
+    container.querySelector('#btn-start-intro')?.addEventListener('click', () => callbacks.onStartIntro?.());
     container.querySelector('#btn-toggle-lang')?.addEventListener('click', callbacks.onToggleLanguage);
     container.querySelector('#btn-open-creator')?.addEventListener('click', callbacks.onOpenCreator);
     container.querySelector('#btn-pack-event')?.addEventListener('click', () => callbacks.onOpenTourPackEditor(activeEvent));

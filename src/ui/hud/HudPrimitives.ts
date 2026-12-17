@@ -17,11 +17,12 @@ export class HudPrimitives {
         y: number,
         pixelSize: number,
         color: string,
-        align: 'left' | 'center' | 'right' = 'left'
+        align: 'left' | 'center' | 'right' = 'left',
+        noShadow = false
     ): void {
         const cleanText = text.toUpperCase();
         const pSize = Math.max(1, Math.round(pixelSize));
-        const cacheKey = `${cleanText}_${pSize}_${color}`;
+        const cacheKey = `${cleanText}_${pSize}_${color}_${noShadow ? 'ns' : 'sh'}`;
 
         let cachedCanvas = this.textCache.get(cacheKey);
         if (!cachedCanvas) {
@@ -33,22 +34,24 @@ export class HudPrimitives {
             const totalCols = cleanText.length * (charWidth + spacing) - spacing;
 
             cachedCanvas = document.createElement('canvas');
-            cachedCanvas.width = Math.max(1, (totalCols + 2) * pSize);
-            cachedCanvas.height = (charHeight + 2) * pSize;
+            cachedCanvas.width = Math.max(1, (totalCols + (noShadow ? 0 : 2)) * pSize);
+            cachedCanvas.height = (charHeight + (noShadow ? 0 : 2)) * pSize;
             const tCtx = cachedCanvas.getContext('2d')!;
 
-            tCtx.fillStyle = '#050706';
-            for (let c = 0; c < cleanText.length; c++) {
-                const glyph = PIXEL_FONT_5X7[cleanText[c]] || PIXEL_FONT_5X7[' '];
-                const startCol = c * (charWidth + spacing);
-                for (let row = 0; row < charHeight; row++) {
-                    for (let col = 0; col < charWidth; col++) {
-                        if (glyph[row][col] === '1') {
-                            const px = (startCol + col) * pSize;
-                            const py = row * pSize;
-                            tCtx.fillRect(px, py + pSize, pSize, pSize);
-                            tCtx.fillRect(px + pSize, py, pSize, pSize);
-                            tCtx.fillRect(px + pSize, py + pSize, pSize, pSize);
+            if (!noShadow) {
+                tCtx.fillStyle = '#050706';
+                for (let c = 0; c < cleanText.length; c++) {
+                    const glyph = PIXEL_FONT_5X7[cleanText[c]] || PIXEL_FONT_5X7[' '];
+                    const startCol = c * (charWidth + spacing);
+                    for (let row = 0; row < charHeight; row++) {
+                        for (let col = 0; col < charWidth; col++) {
+                            if (glyph[row][col] === '1') {
+                                const px = (startCol + col) * pSize;
+                                const py = row * pSize;
+                                tCtx.fillRect(px, py + pSize, pSize, pSize);
+                                tCtx.fillRect(px + pSize, py, pSize, pSize);
+                                tCtx.fillRect(px + pSize, py + pSize, pSize, pSize);
+                            }
                         }
                     }
                 }

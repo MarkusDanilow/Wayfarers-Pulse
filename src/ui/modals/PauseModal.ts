@@ -3,6 +3,7 @@ import { tr } from '../../i18n/i18n';
 import { bindModalKeys } from './modalKeyboard';
 
 export interface PauseModalCallbacks {
+    isIntroMode?: boolean;
     onResume: () => void;
     onAbortToMap: () => void;
 }
@@ -101,12 +102,12 @@ export function renderPauseModal(
     const shortcutItems: Array<[string, string]> = [
         ['↑/↓', tr('3 Gänge', '3 Gaits')],
         ['1–4', tr('Vorräte', 'Gear')],
-        ['SPACE', tr('Tritt / Spot', 'Step / Act')],
-        ['H', tr('GPX-Handy', 'GPX Phone')],
+        ['SPACE', tr('Aktion', 'Action')],
+        ['H', tr('GPX-Map', 'GPX Map')],
         ['F', tr('Foto', 'Photo')],
         ['M', tr('Musik', 'Music')],
         ['N', tr('Song >>', 'Next >>')],
-        ['TAB', tr('HUD an/aus', 'Toggle HUD')]
+        ['TAB', tr('Pur-HUD', 'Pure HUD')]
     ];
 
     const shortcutsGridHtml = shortcutItems.map(([key, label]) => `
@@ -121,11 +122,11 @@ export function renderPauseModal(
             <div class="paper-sheet" style="max-width: 560px; width: 94%; padding: 20px 22px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px dashed #c4b087;">
                     <div>
-                        <div class="paper-kicker">🏔️ RUSH &amp; REST</div>
+                        <div class="paper-kicker">${callbacks.isIntroMode ? tr('🎓 INTRO-TOUR · RUSH & REST', '🎓 INTRO TRAIL · RUSH & REST') : '🏔️ RUSH &amp; REST'}</div>
                         <div class="paper-title">⏸️ ${tr('VERSCHNAUFPAUSE', 'TRAIL BREAK')}</div>
                     </div>
                     <span class="paper-stamp" style="background: #fff1b8; border-color: #9e6b14;">
-                        🏅 +${snapshot.earnedNowTp} TP
+                        ${callbacks.isIntroMode ? tr('🎓 EINSTIEG', '🎓 INTRO') : `🏅 +${snapshot.earnedNowTp} TP`}
                     </span>
                 </div>
 
@@ -138,25 +139,26 @@ export function renderPauseModal(
                 <div style="display: flex; flex-direction: column; gap: 9px;">
                     <button id="btn-resume" class="pixel-btn trail-primary-btn" style="padding: 13px 16px; font-size: 18px;">
                         <span>▶️ ${tr('WEITERWANDERN', 'RESUME HIKE')}</span>
-                        <kbd class="trail-keycap-dark">SPACE</kbd>
+                        <kbd class="trail-keycap-dark">ESC</kbd>
                     </button>
 
                     <button id="btn-abort" class="pixel-btn" style="
                         width: 100%; padding: 11px 14px; cursor: pointer;
                         background: #3d2819; border: 3px solid #1f130a; color: #f6efe0;
                         font-size: 14px; font-weight: 700;
-                    ">🗺️ ${tr(`ZUR KARTE (+${snapshot.earnedNowTp} TP MITNEHMEN)`, `TO MAP (KEEP +${snapshot.earnedNowTp} TP)`)}</button>
+                    ">${callbacks.isIntroMode
+                        ? `⏭️ ${tr('INTRO ÜBERSPRINGEN & ZUR KARTE', 'SKIP INTRO & GO TO MAP')}`
+                        : `🗺️ ${tr(`ZUR KARTE (+${snapshot.earnedNowTp} TP MITNEHMEN)`, `TO MAP (KEEP +${snapshot.earnedNowTp} TP)`)}`}</button>
                 </div>
 
                 <div style="margin-top: 10px; text-align: center; font-size: 12px; font-weight: 700; color: #5c4934;">
-                    <kbd class="trail-keycap">SPACE</kbd> ${tr('Weiter', 'Resume')} · <kbd class="trail-keycap">ESC</kbd> ${tr('Schließen', 'Close')}
+                    <kbd class="trail-keycap">ESC</kbd> ${tr('Zurück ins Spiel', 'Resume Game')}
                 </div>
             </div>
         </div>
     `;
 
     const cleanupKeys = bindModalKeys({
-        onConfirm: () => finish('RESUME'),
         onCancel: () => finish('RESUME')
     });
 

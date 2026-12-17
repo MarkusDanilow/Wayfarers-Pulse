@@ -19,6 +19,7 @@ import { isWorldXClear, type ReservedZone } from './EventClearance';
 import { HighlightSpawner } from './HighlightSpawner';
 import { NpcSystem } from './NpcSystem';
 import { TrailObstacleSystem, type TrailObstacleKind } from './TrailObstacleSystem';
+import type { HighlightType } from './types';
 import {
     calculateStageElevationHm,
     sampleHeightAt,
@@ -76,6 +77,7 @@ export class Terrain implements TerrainSampler {
     private biome: BiomeConfig;
     private activeVpList: number[] = [];
     private reservedZones: ReservedZone[] = [];
+    private introQuietMode = false;
 
     private readonly spawner = new HighlightSpawner();
     private readonly npcSystem = new NpcSystem();
@@ -132,7 +134,112 @@ export class Terrain implements TerrainSampler {
         return this.signatureLandmark?.worldX ?? null;
     }
 
+    public setIntroQuietMode(enabled: boolean): void {
+        this.introQuietMode = enabled;
+        this.spawner.setQuietMode(enabled);
+        this.obstacleSystem.setQuietMode(enabled);
+        if (enabled) {
+            this.signatureLandmark = null;
+        }
+    }
+
+    public spawnIntroObstacleAhead(playerScreenX: number, distanceMeters: number, kind: TrailObstacleKind): number {
+        const wx = this.offset + playerScreenX + distanceMeters;
+        this.obstacleSystem.spawnGuaranteedObstacle(wx, kind);
+        return wx;
+    }
+
+    public spawnIntroHighlightAhead(playerScreenX: number, distanceMeters: number, type: HighlightType): number {
+        const wx = this.offset + playerScreenX + distanceMeters;
+        this.spawner.placeForcedHighlight(wx, type);
+        return wx;
+    }
+
+    /**
+     * Configures the Intro Trail's VP1 and Finish Arena km milestones cleanly (always strictly off-screen ahead!).
+     */
+    public configureIntroMilestones(vpKm: number, finishKm: number): void {
+        this.activeVpList = [vpKm];
+        this.targetDistanceKm = finishKm;
+    }
+
+    /**
+     * Dynamically places Intro VP1 cleanly ahead of the hiker (works at any fractional km!).
+     */
+    public placeIntroVpAhead(distanceMeters: number): number {
+        const vpKm = Math.max(0.2, Math.round(((this.offset + distanceMeters) / 1000) * 10) / 10);
+        this.activeVpList = [vpKm];
+        return vpKm;
+    }
+
+    /**
+     * Dynamically places the Intro Finish Arena cleanly ahead of the hiker.
+     */
+    public placeIntroFinishAhead(distanceMeters: number): number {
+        const finKm = Math.max(0.4, Math.round(((this.offset + distanceMeters) / 1000) * 10) / 10);
+        this.targetDistanceKm = finKm;
+        return finKm;
+    }
+
+    /**
+     * Collects upcoming VPs, Signature Landmarks, Photo Highlights, Benches, and the Finish Arch
+     * within `[-behindM, +aheadM]` for the top-right GPX navigation smartphone mini-map & elevation profile.
+     */
+    public getUpcomingMapMarkers(
+        playerScreenX: number,
+        aheadM = 2150,
+        behindM = 240
+    ): Array<{ worldX: number; kind: 'VP' | 'SIGNATURE' | 'HIGHLIGHT' | 'BENCH' | 'FINISH'; label?: string }> {
+        const playerWorldX = this.offset + playerScreenX;
+        const minWx = playerWorldX - behindM;
+        const maxWx = playerWorldX + aheadM;
+        const startX = GAME_CONFIG.player.startX;
+        const markers: Array<{ worldX: number; kind: 'VP' | 'SIGNATURE' | 'HIGHLIGHT' | 'BENCH' | 'FINISH'; label?: string }> = [];
+
+        for (const vpKm of this.activeVpList) {
+            const wx = startX + vpKm * 1000;
+            if (wx >= minWx && wx <= maxWx) {
+                markers.push({ worldX: wx, kind: 'VP', label: `VP${this.getVpNumber(vpKm)}` });
+            }
+        }
+
+        if (this.signatureLandmark && this.signatureLandmark.worldX >= minWx && this.signatureLandmark.worldX <= maxWx) {
+            markers.push({ worldX: this.signatureLandmark.worldX, kind: 'SIGNATURE' });
+        }
+
+        if (this.targetDistanceKm !== undefined) {
+            const finWx = startX + this.targetDistanceKm * 1000;
+            if (finWx >= minWx && finWx <= maxWx) {
+                markers.push({ worldX: finWx, kind: 'FINISH' });
+            }
+        }
+
+        const minSec = Math.max(0, Math.floor(minWx / this.spawner.sectorSize) - 1);
+        const maxSec = Math.ceil(maxWx / this.spawner.sectorSize) + 1;
+        for (let s = minSec; s <= maxSec; s++) {
+            const hl = this.spawner.getSectorHighlight(s, this.biome, this.activeVpList, this.targetDistanceKm);
+            if (!hl || hl.worldX < minWx || hl.worldX > maxWx) continue;
+            if (hl.type === 'REST_BENCH') {
+                markers.push({ worldX: hl.worldX, kind: 'BENCH' });
+            } else if (
+                hl.type === 'CASTLE_RUIN' ||
+                hl.type === 'LOOKOUT_TOWER' ||
+                hl.type === 'SUMMIT_VISTA' ||
+                hl.type === 'MOUNTAIN_LAKE' ||
+                hl.type === 'WATERFALL_CLIFF' ||
+                hl.type === 'SPRING_FOUNTAIN' ||
+                hl.type === 'TRAIL_SHRINE'
+            ) {
+                markers.push({ worldX: hl.worldX, kind: 'HIGHLIGHT' });
+            }
+        }
+
+        markers.sort((a, b) => a.worldX - b.worldX);
+        return markers;
+    }
+
     public configureStageCompanions(distanceKm: number | undefined, progress: TrailFamilyProgress): void {
+        if (this.introQuietMode) return;
         const placed = this.npcSystem.configureStageCompanions(
             this.level,
             distanceKm,
@@ -345,17 +452,19 @@ export class Terrain implements TerrainSampler {
         this.bgOffset += (speed * 0.22) * dtScale;
 
         this.particles.update(dtScale);
-        this.npcSystem.update(
-            this.offset,
-            dtScale,
-            this.targetDistanceKm,
-            (wx) => this.getSlopeAt(wx, 500),
-            playerScreenX !== undefined ? this.offset + playerScreenX : undefined,
-            speed,
-            (wx) =>
-                isWorldXClear(wx, this.reservedZones) &&
-                !this.spawner.hasInteractiveHighlightWithin(wx, 520, this.biome, this.activeVpList, this.targetDistanceKm)
-        );
+        if (!this.introQuietMode) {
+            this.npcSystem.update(
+                this.offset,
+                dtScale,
+                this.targetDistanceKm,
+                (wx) => this.getSlopeAt(wx, 500),
+                playerScreenX !== undefined ? this.offset + playerScreenX : undefined,
+                speed,
+                (wx) =>
+                    isWorldXClear(wx, this.reservedZones) &&
+                    !this.spawner.hasInteractiveHighlightWithin(wx, 520, this.biome, this.activeVpList, this.targetDistanceKm)
+            );
+        }
 
         if (playerScreenX !== undefined && speed > 0.05) {
             return this.obstacleSystem.update(
@@ -621,21 +730,41 @@ export class Terrain implements TerrainSampler {
             }
         }
 
-        // 6. Fellow trail hikers (outlined P=3 sprites)
-        drawDynamicHikers(
-            ctx,
-            this.npcSystem.getNpcs(),
-            camX,
-            width,
-            playerScreenX,
-            nightFactor,
-            this.getCompactWaypointInfo(),
-            getPixelY,
-            this.pendingCards,
-            this.pendingFloatingTexts,
-            soundManager,
-            player
-        );
+        // 5b. Fractional Intro Aid Stations (VP1) & dynamic Finish Arena when placed at non-integer km!
+        for (const vpKm of this.activeVpList) {
+            if (Number.isInteger(vpKm)) continue;
+            const wx = playerScreenX + vpKm * 1000;
+            const sx = Math.round(wx) - camX;
+            if (sx < -380 || sx > width + 380) continue;
+            const y = getPixelY(wx);
+            drawBustlingVP(ctx, wx, sx, y, Math.max(1, Math.round(vpKm)), this.getVpNumber(vpKm), entityP, nightFactor, getPixelY, this.pendingFloatingTexts, this.lighting);
+        }
+        if (this.targetDistanceKm !== undefined && !Number.isInteger(this.targetDistanceKm)) {
+            const wx = playerScreenX + this.targetDistanceKm * 1000;
+            const sx = Math.round(wx) - camX;
+            if (sx >= -380 && sx <= width + 380) {
+                const y = getPixelY(wx);
+                drawPixelFinishArena(ctx, wx, sx, y, entityP, nightFactor, getPixelY, this.pendingFloatingTexts, this.lighting, this.particles);
+            }
+        }
+
+        // 6. Fellow trail hikers (outlined P=3 sprites — suppressed during distraction-free Intro Trail)
+        if (!this.introQuietMode) {
+            drawDynamicHikers(
+                ctx,
+                this.npcSystem.getNpcs(),
+                camX,
+                width,
+                playerScreenX,
+                nightFactor,
+                this.getCompactWaypointInfo(),
+                getPixelY,
+                this.pendingCards,
+                this.pendingFloatingTexts,
+                soundManager,
+                player
+            );
+        }
 
         // 7. World-space particles (footstep dust/splash, chimney smoke, waterfall mist, woodchips, confetti)
         this.particles.draw(ctx, camX, width);
@@ -684,6 +813,14 @@ export class Terrain implements TerrainSampler {
             if (km === 0 || isFinish || this.activeVpList.includes(km)) {
                 zones.push({ worldX: playerScreenX + km * 1000, halfWidth: 165 });
             }
+        }
+        for (const vpKm of this.activeVpList) {
+            if (!Number.isInteger(vpKm)) {
+                zones.push({ worldX: playerScreenX + vpKm * 1000, halfWidth: 165 });
+            }
+        }
+        if (this.targetDistanceKm !== undefined && !Number.isInteger(this.targetDistanceKm)) {
+            zones.push({ worldX: playerScreenX + this.targetDistanceKm * 1000, halfWidth: 185 });
         }
 
         // 3. Dedicated clearings around major world highlights (ruins, towers, lakes, waterfalls, bridges, benches)

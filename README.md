@@ -30,9 +30,11 @@ _„Kilometer 38. Dein Puls arbeitet am Anstieg, der Wind rauscht durch die Tann
 ## 🔥 Features & Spielmechaniken
 
 ### 💓 1. 3 Gangarten, Aktives Weg-Lesen (`[SPACE]`), „IM FLOW“ & Multi-Genre-Musik (`[M]` / `[N]`)
-- **3 fühlbare Gangarten (`Locker · Wandern · Rush`):** Per Mausrad oder `↑`/`↓` (`W`/`S`) schaltest du intuitiv zwischen entspanntem **Locker (`REST`)**, natürlichem **Wandern (`TRAIL`)** und vorwärts gelehntem **Gas (`RUSH`)** — direkt sichtbar an Haltung, Schritt & Windlinien deines Wanderers.
+- **3 fühlbare Gangarten (`Locker · Wandern · Rush`):** Per Mausrad oder `↑`/`↓` (`W`/`S`) schaltest du intuitiv zwischen entspanntem **Locker (`REST >`)**, natürlichem **Wandern (`TRAIL >>`)** und vorwärts gelehntem **Gas (`RUSH >>>`)** — direkt an Haltung, Schritt, Windlinien und dem farbcodierten Gangart-Badge direkt an deinem Wanderer erkennbar.
+- **Spielbare 8-Schritte-Intro-Tour:** Direkt nach der Charakter-Erstellung (und jederzeit wiederholbar über `🎓 INTRO` im Hauptmenü) spielst du eine kurze interaktive Einstiegs-Runde live auf dem Trail und probierst alle Mechaniken direkt aus (`+50 TP` Abschlussbonus).
+- **Outdoor-Navigation & Holz-Inventarleiste:** Oben rechts zeigt ein Outdoor-Smartphone live Karte, geschwungene blaue GPX-Route, Abzweige, VPs, Highlights, Bänke, synchronisiertes Höhenprofil, Uhrzeit, Marschzeit & ETA; unten liegt dein Rucksack als handgefertigte 8-Slot-Holz-Hotbar (`[1–4]` | `[H/F/M/N]`).
 - **Aktives Weg-Lesen & Kuppen-Gleit-Schwung:** Steige auf offenen Passagen per sauber getimtem **`[SPACE]`** über Wurzeln, Pfützen und Felsstufen für Flow-Schwung & Kombo-TP — und nimm beim Überqueren von Bergkuppen automatisch einen **Gleit-Schwung (`Glide`)** mit bergab!
-- **Diegetische Signale & Ultra-Minimal-HUD (`[TAB]`):** Flow-Bodenring, Schweiß, Atem, Erschöpfung und Wetter-Reaktionen erscheinen direkt am Wanderer; das luftige Minimal-HUD lässt über 85 % der Pixel-Welt frei und lässt sich per **`[TAB]`** komplett ausblenden.
+- **Diegetische Signale & Pur-Modus (`[TAB]`):** Flow-Bodenring, Gangart-Badge, Schweiß, Atem, Erschöpfung und Wetter-Reaktionen erscheinen direkt am Wanderer; das gesamte HUD lässt sich per **`[TAB]`** für den puren Natur-Modus ausblenden.
 - **Kein Stress-Overlap:** 5 Sekunden **Flow-Freeze** bei jeder Aktion, **10 Sekunden Wetter-Vorankündigung** vor Regen/Gewitter und **Holz-Rastbänke** live am Wegesrand.
 - **6-Song-Kopfhörer-Playlist (`[M]` / `[N]`):** Von ruhiger Akustik (*Morgenlicht*) und geswingtem Rhodes-*Lo-Fi* über Indie-Folk (*Sonnenpfad*) und *Synth-Pop* (*Gipfelglück*) bis zu verzerrtem *Felsgrat-Rock* und 148-BPM-Electro-Rock (*Gipfelsturm!*). Mit Kopfhörern wird die Umgebung realistisch dumpf & leiser, während GPX-Abzweigungen per fühlbarer Handy-Vibration auffallen.
 - **Träge Herzfrequenz & Bergab-Glockenkurve:** Hoher Einsatz an steilen Anstiegen treibt den Puls über **168 BPM**; leichtes Gefälle regeneriert moderat Energie, steile Abstiege (`<= -10 %`, *BREMSEN!*) fordern Beine und Füße.
@@ -48,7 +50,7 @@ Jede Etappe besitzt ein eigenes Landschafts-Thema samt passendem Etappen-Namen:
 - 🌿 **Wiesen- & Almland (`MEADOW`):** Weite offene Grashänge, Weidezäune und Wildblumen-Teppiche.
 - 🏘️ **Dörfer & Fachwerk-Idylle (`VILLAGE`):** Fachwerkhäuser, Schornsteine, beleuchtete Fenster und Dorfpflaster.
 - 🏙️ **Altstadt & Stadt-Etappen (`CITY`):** Stadtskyline im Parallax-Hintergrund, mehrstöckige Gebäude, Ladenmarkisen, Straßenlaternen und Kopfsteinpflaster (mit häufigeren Navi-Abzweigungen).
-- ⛰️ **Alpen & Gletscher (`ALPINE`):** Schroffe Felsgrate, Schneegipfel, Bergseen, Wasserfälle und Steinböcke.
+- ⛰️ **Berge & Gletscher (`ALPINE`):** Schroffe Felsgrate, Schneegipfel, Bergseen, Wasserfälle und Steinböcke.
 
 ### 📱 3. Smartphone-GPX-Navigation (`[H]`) & Verlaufen-Mechanik
 - An unklaren Kreuzungen warnt die HUD-Leiste (`ABZWEIGUNG: [H] HANDY`).

@@ -1,6 +1,6 @@
 # RUSH & REST — Module & Class Reference
 
-Vollständige technische Referenz aller **75 TypeScript-Module** unter `src/`, gegliedert nach Architektur-Schicht.
+Vollständige technische Referenz aller **79 TypeScript-Module** unter `src/`, gegliedert nach Architektur-Schicht.
 
 ---
 
@@ -73,6 +73,7 @@ Kapselt den kompletten Spielstand über das injizierbare Interface `StorageLike`
 | `wanderer_default_loadout_v1` | `JSON PackLoadout` | Gespeichertes Standard-Rucksack-Setup für Schnellstarts. |
 | `wanderer_field_guide_v1` | `JSON FieldGuideProgress` | Entdeckte Bestimmungsbuch-Einträge (Erstfund & Fotocounter). |
 | `wanderer_trail_family_v1` | `JSON TrailFamilyProgress` | Freundschafts-XP, Begegnungen & letzte Etappe je Gefährte. |
+| `wanderer_intro_completed_v1` | `'true' \| 'false'` | Ob die spielbare 8-Schritte-Intro-Tour bereits abgeschlossen/übersprungen wurde (Legacy-Saves mit `charCreated=true` bleiben verschont). |
 | `wayfarers_lang_v1` / `wayfarers_lang_chosen_v1` | `'de' \| 'en'` / `'true'` | Aktive Sprache (verwaltet in `src/i18n/i18n.ts`). |
 
 ### [PhotoGalleryRepository.ts](file:///m:/UntitledHikingGame/elevation-zone/src/persistence/PhotoGalleryRepository.ts)
@@ -167,11 +168,12 @@ flowchart LR
 
 ---
 
-## 10. Game Engine Layer (`src/engine/` — `5` Module)
+## 10. Game Engine Layer (`src/engine/` — `6` Module)
 
 | Modul | Klasse / Exports | Verantwortlichkeit |
 | :--- | :--- | :--- |
-| [Game.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/Game.ts) | `Game`, `GameDependencies` | Zentraler Game-Loop-Orchestrator inkl. Bank-Pausenmodus, 6-Song-Playlist-Steuerung (`[M]`/`[N]`), Single-Modal-Lock, 3,5-s-Post-Modal-Cooldown und Endbedingungen. |
+| [Game.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/Game.ts) | `Game`, `GameDependencies` | Zentraler Game-Loop-Orchestrator inkl. spielbarem Intro-Modus, Bank-Pausenmodus, 6-Song-Playlist-Steuerung (`[M]`/`[N]`), Single-Modal-Lock, 3,5-s-Post-Modal-Cooldown und Endbedingungen. |
+| [IntroTutorialDirector.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/IntroTutorialDirector.ts) | `IntroTutorialDirector`, `IntroStepId`, `IntroDirectorCallbacks` | Choreografiert die spielbare 8-Schritte-Intro-Tour live auf dem Trail (Gangarten → Wurzeln → Regen/Jacke → Vorräte → Foto → Kopfhörer/Playlist → GPX-Navigation/Abzweig → Rastbank) inkl. Auto-Retry und Hotbar-Highlight-Steuerung. |
 | [InputController.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/InputController.ts) | `InputController`, `GameInputCallbacks` | Verwaltet `resize`, `wheel` und `keydown` via `AbortController` inkl. OS-Key-Repeat-Schutz für alle diskreten Tasten (`[1–4]`, `[H]`, `[F]`, `[M]`, `[N]`, `[I]`, `[SPACE]`). |
 | [NavigationSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/NavigationSystem.ts) | `NavigationSystem` | Plant GPX-Abzweigungen (`380 m` Reaktionsraum + doppelte Taschenvibration bei Kopfhörern, `320 m` ohne) und verschiebt Abzweige bei aktiven Events/Wahrzeichen/Bänken (`canTriggerJunction`). |
 | [CoachSystem.ts](file:///m:/UntitledHikingGame/elevation-zone/src/engine/CoachSystem.ts) | `CoachSystem` | Situative Onboarding-Tipps (strikt entflochten von Events/Abzweigen/Cooldowns) und manuelle `[I]`/`[?]`-Hilfe. |
@@ -179,18 +181,21 @@ flowchart LR
 
 ---
 
-## 11. UI Layer (`src/ui/` — `15` Module)
+## 11. UI Layer (`src/ui/` — `17` Module)
 
-### Canvas HUD (`src/ui/hud/` — `2` Module)
+### Canvas HUD (`src/ui/hud/` — `4` Module)
 | Modul | Exports | Beschreibung |
 | :--- | :--- | :--- |
-| [HudPrimitives.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HudPrimitives.ts) | `HudPrimitives` | Gecachter 5×7-Pixeltext, moosige Holzrahmen (`drawNatureBox`) und animiertes Pixel-Herz. |
-| [HUD.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HUD.ts) | `HUD`, `HudGameSnapshot` | Control Center (Ausdauer, Krafteinsatz mit Live-Flow-Sweet-Spot, Puls, **`IM FLOW`-Balken**, Uhr/Wetter, **`[H]` Handy & `[F]` Foto**, **`[M]` Track-Anzeige & `[N] >>`**), Top-Center Action Alert (inkl. Vibrations-Shake & VP-Ankündigung), Dashboard (1:1-Terrain-Höhenprofil, VP-Timeline & VP-Chip-Leiste, ETA), 5-Slot-Bottom-Bar bzw. **Bank-Pausenleiste** und Kamera-Sucherblitz. |
+| [HudPrimitives.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HudPrimitives.ts) | `HudPrimitives` | Gecachter 5×7-Pixeltext (optional schattenfrei für helle Karten/Pergament), moosige Holzrahmen (`drawNatureBox`) und animiertes Pixel-Herz. |
+| [HotbarRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HotbarRenderer.ts) | `drawStardewHotbar()`, `HotbarRenderParams` | Handgefertigte Stardew-Valley-inspirierte 8-Slot-Eichenholz-Inventarleiste (`[1–4]` | `[H/F/M/N]`) mit Pergament-Kacheln, 16-Bit-Item-Sprites, Dringlichkeits-/Intro-Markierung und Song-Banner. |
+| [TrailNaviMapRenderer.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/TrailNaviMapRenderer.ts) | `drawTrailNaviMap()`, `NAVI_PHONE_W`, `NAVI_PHONE_H`, `MiniMapMarker` | Outdoor-Navigations-Smartphone oben rechts: Live-Uhr & Akku, topografische Karte mit blauer GPX-Route, Abzweig-Pfeilen, VP-/Wahrzeichen-/Highlight-/Bank-Pins, 1:1-Höhenprofil, Steigung, Marschzeit & ETA. |
+| [HUD.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/hud/HUD.ts) | `HUD`, `HudGameSnapshot`, `IntroHudBanner` | Ultra-minimalistischer Canvas-HUD-Koordinator: kompakte Vital-Pille oben links, `TrailNaviMapRenderer` oben rechts, `HotbarRenderer` unten, Top-Center Intro-Banner bzw. Aktions-Alert, Bank-Pausenleiste, `[TAB]`-Pur-Modus und Kamera-Sucherblitz. |
 
-### In-Game Modals (`src/ui/modals/` — `6` Module)
+### In-Game Modals (`src/ui/modals/` — `7` Module)
 | Modul | Exports | Beschreibung |
 | :--- | :--- | :--- |
 | [modalKeyboard.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/modalKeyboard.ts) | `bindModalKeys()`, `renderModalKeyFooter()`, `ModalKeyboardOptions` | Einheitliche Capture-Phase-Tastatursteuerung (`[SPACE]`/`Enter` = Weiter, `[ESC]` = Schließen) mit Open-Debounce. |
+| [IntroFlowModals.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/IntroFlowModals.ts) | `renderIntroWelcomeModal()`, `renderIntroCompleteModal()` | Einladender Intro-Willkommens-Screen direkt am Startbogen sowie feierlicher „Glückwunsch – Intro geschafft!“-Abschluss-Screen (inkl. `+50 TP`-Starthilfe-Badge). |
 | [CoachModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/CoachModal.ts) | `renderCoachModal()` | Pergament-Wander-Coach-Popup (`[I]` / `[?]`) mit Tipp-Reset. |
 | [AidStationModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/AidStationModal.ts) | `renderAidStationModal()`, `AidStationChoice` | Diegetische **VP-Hütten-Tafel** (rot-weißes Markisendach, 3 visuelle Rast-Karten, dynamische `[SPACE]`-Tipp-Empfehlung aus `aidStationAdvisor`). |
 | [TrailForkModal.ts](file:///m:/UntitledHikingGame/elevation-zone/src/ui/modals/TrailForkModal.ts) | `renderTrailForkModal()`, `TrailForkChoice` | Holz-Wegweiser-Schilder: Felsgrat-Abkürzung (`-0,8 km bis Ziel`, `[1]`) vs. Flacher Uferweg (`[2]` / `[SPACE]` / `[ESC]`). |

@@ -51,6 +51,22 @@ export class NavigationSystem {
         this.junctionSecondBuzzSent = false;
     }
 
+    /**
+     * Triggers an immediate generous-window GPX junction for the playable Intro Trail.
+     */
+    public triggerImmediateJunctionForIntro(player: Player, onAlert?: () => void): void {
+        this.junctionActive = true;
+        this.junctionSecondBuzzSent = false;
+        this.junctionMetersLeft = 520;
+        this.trueDirection = 'LEFT';
+        player.notifySimple(
+            tr('📱 NAVI-ABZWEIG! DRÜCKE [H]!', '📱 GPX JUNCTION! PRESS [H]!'),
+            '#ffd166',
+            3.2
+        );
+        onAlert?.();
+    }
+
     public update(
         forwardStepMeters: number,
         currentDistKm: number,

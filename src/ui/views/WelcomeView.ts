@@ -61,10 +61,9 @@ export function renderWelcomeView(
                     <canvas id="welcomeDioramaCanvas" width="560" height="170" style="width: 100%; max-width: 560px; height: auto;"></canvas>
                 </div>
 
-                <div class="trail-well" style="margin-bottom: 16px; text-align: left; font-size: 16px; font-weight: 600; color: #e2e8f0; line-height: 1.55; display: flex; flex-direction: column; gap: 6px;">
-                    <div>⛰️ ${tr('Meistere <strong>100 Etappen</strong> durch Wälder, Wiesen, Dörfer, Städte & Alpen.', 'Conquer <strong>100 stages</strong> across forests, meadows, villages, cities & Alps.')}</div>
-                    <div>💓 ${tr('Steuere <strong>Puls & Kraft</strong> per Mausrad (<kbd class="trail-keycap-dark">↑/↓</kbd>) – <kbd class="trail-keycap-dark">H</kbd> Handy-Navi & <kbd class="trail-keycap-dark">F</kbd> Foto.', 'Control <strong>Pulse & Effort</strong> via wheel (<kbd class="trail-keycap-dark">↑/↓</kbd>) – <kbd class="trail-keycap-dark">H</kbd> Phone Navi & <kbd class="trail-keycap-dark">F</kbd> Photo.')}</div>
-                    <div>🎨 ${tr('Erstelle jetzt zuerst <strong>deine eigene Wander-Figur</strong>!', 'Start by customizing <strong>your own thru-hiker character</strong>!')}</div>
+                <div class="trail-well" style="margin-bottom: 16px; text-align: left; font-size: 15px; font-weight: 600; color: #e2e8f0; line-height: 1.6; display: flex; flex-direction: column; gap: 8px;">
+                    <div>🏔️ ${tr('<strong>100 Etappen</strong> durch Wälder, Dörfer, Städte &amp; Berge – finde deinen Rhythmus zwischen Tempo und Pause.', '<strong>100 stages</strong> across forests, villages, cities &amp; peaks — find your rhythm between rush and rest.')}</div>
+                    <div>🎨 ${tr('Erstelle zuerst deine <strong>Wander-Figur</strong> – danach lernst du alles spielerisch auf einer kurzen <strong>Intro-Tour</strong>.', 'Customize your <strong>hiker</strong> first — then learn everything hands-on on a short <strong>Intro Trail</strong>.')}</div>
                 </div>
 
                 <button id="btn-welcome-create" class="pixel-btn trail-primary-btn">
@@ -72,7 +71,7 @@ export function renderWelcomeView(
                     <kbd class="trail-keycap-dark">SPACE</kbd>
                 </button>
 
-                ${renderModalKeyFooter(tr('Weiter zum Charakter', 'Continue to Creator'), tr('Weiter', 'Continue'))}
+                ${renderModalKeyFooter(tr('Weiter zum Charakter', 'Continue to Creator'), null)}
             </div>
         </div>
     `;
@@ -147,7 +146,7 @@ export function renderWelcomeView(
             wCtx.fillStyle = '#fff8cc';
             wCtx.fillRect(365, 133, 3, 5);
 
-            drawCharacterSprite(wCtx, 232, 144, 3, appearance, step, { showPlayerArrow: true });
+            drawCharacterSprite(wCtx, 232, 144, 3, appearance, step, { showPlayerArrow: false });
 
             welcomeAnimId = requestAnimationFrame(drawWelcomeAnim);
         };
@@ -156,10 +155,6 @@ export function renderWelcomeView(
 
     const cleanupKeys = bindModalKeys({
         onConfirm: () => {
-            stopAll();
-            callbacks.onStartCreator();
-        },
-        onCancel: () => {
             stopAll();
             callbacks.onStartCreator();
         }

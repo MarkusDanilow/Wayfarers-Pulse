@@ -74,15 +74,14 @@ export function renderCoachModal(
                 ` : ''}
 
                 <div style="margin-top: 10px; text-align: center; font-size: 12px; font-weight: 700; color: #5c4934;">
-                    <kbd class="trail-keycap">SPACE</kbd> ${tr('Weiter', 'Continue')} · <kbd class="trail-keycap">ESC</kbd> ${tr('Schließen', 'Close')}
+                    <kbd class="trail-keycap">SPACE</kbd> ${tr('Verstanden', 'Got it')}
                 </div>
             </div>
         </div>
     `;
 
     const cleanupKeys = bindModalKeys({
-        onConfirm: () => finish(false),
-        onCancel: () => finish(false)
+        onConfirm: () => finish(false)
     });
 
     container.querySelector('#btn-close-coach')?.addEventListener('click', () => finish(false));

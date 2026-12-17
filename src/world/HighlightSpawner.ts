@@ -18,6 +18,16 @@ export class HighlightSpawner {
     private randomSpecialSectors = new Map<number, HighlightType>();
     private sectorHighlightCache = new Map<number, SectorHighlight | null>();
     private reservedZones: ReservedZone[] = [];
+    private quietMode = false;
+
+    public setQuietMode(enabled: boolean): void {
+        this.quietMode = enabled;
+        if (enabled) {
+            this.randomSpecialSectors.clear();
+            this.sectorHighlightCache.clear();
+            this.wildlifeStates.clear();
+        }
+    }
 
     public readonly triggeredSpots = new Set<number>();
     public readonly cuePlayedSpots = new Set<number>();
@@ -126,7 +136,8 @@ export class HighlightSpawner {
         activeVpList: readonly number[],
         targetDistanceKm?: number
     ): SectorHighlight | null {
-        if (sectorIndex <= 0) return null;
+        if (sectorIndex < 0) return null;
+        if (sectorIndex === 0 && !this.sectorHighlightCache.has(0)) return null;
         if (targetDistanceKm !== undefined) {
             const finishWx = GAME_CONFIG.player.startX + targetDistanceKm * 1000;
             if (sectorIndex * this.sectorSize + 160 >= finishWx - 220) {
@@ -135,6 +146,9 @@ export class HighlightSpawner {
         }
         if (this.sectorHighlightCache.has(sectorIndex)) {
             return this.sectorHighlightCache.get(sectorIndex) ?? null;
+        }
+        if (this.quietMode) {
+            return null;
         }
 
         const startXOffset = GAME_CONFIG.player.startX;
@@ -194,12 +208,12 @@ export class HighlightSpawner {
         }
 
         const worldX = sectorIndex * this.sectorSize + 180 + Math.floor(deterministicHash(sectorIndex * 7.1 + this.runSeed) * 420);
-        if (!isClearOf5KmSign(worldX)) {
+        if (!isClearOf5KmSign(worldX) || !isWorldXClear(worldX, this.reservedZones)) {
             this.sectorHighlightCache.set(sectorIndex, null);
             return null;
         }
 
-        const canPlaceInteractiveAtWorldX = allowInteractiveHere && isWorldXClear(worldX, this.reservedZones);
+        const canPlaceInteractiveAtWorldX = allowInteractiveHere;
 
         // Favor calm passive scenery & wildlife (zero popups!) while keeping interactive spots rare & meaningful
         let type: HighlightType = 'WILDLIFE';
@@ -263,6 +277,14 @@ export class HighlightSpawner {
             if (dx >= -behindM && dx <= aheadM) return true;
         }
         return false;
+    }
+
+    public placeForcedHighlight(worldX: number, type: HighlightType): void {
+        const sector = Math.floor(worldX / this.sectorSize);
+        this.randomSpecialSectors.set(sector, type);
+        this.sectorHighlightCache.set(sector, { worldX, type });
+        this.collectedSpots.delete(sector);
+        this.benchBonusClaimedSectors.delete(sector);
     }
 
     public findBenchNear(

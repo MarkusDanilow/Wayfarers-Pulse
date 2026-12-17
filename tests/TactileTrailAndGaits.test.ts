@@ -135,7 +135,10 @@ test('Atmosphere telegraphs approaching rain/storm front 10 seconds before wet w
         const warn = atm.consumeIncomingWeatherWarning();
         if (warn) {
             sawWarning = true;
-            assert.equal(atm.getWeather(), 'CLEAR', 'Weather must still be dry when 10s warning first fires!');
+            assert.ok(
+                atm.getWeather() !== 'RAIN' && atm.getWeather() !== 'STORM',
+                `Weather must still be dry when 10s warning first fires, got ${atm.getWeather()}`
+            );
             const incoming = atm.getIncomingWeather();
             assert.ok(incoming && incoming.secondsLeft >= 9, 'Incoming countdown should start near 10s');
         }

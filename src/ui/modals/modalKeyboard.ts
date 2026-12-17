@@ -1,5 +1,3 @@
-import { tr } from '../../i18n/i18n';
-
 export interface ModalKeyboardOptions {
     /** Primary confirmation action mapped uniformly to Space (and Enter). */
     onConfirm?: () => void;
@@ -101,16 +99,24 @@ export function bindModalKeys(opts: ModalKeyboardOptions): () => void {
  * Renders the unified keyboard shortcut footer displayed at the bottom of every popup/dialog.
  */
 export function renderModalKeyFooter(
-    confirmLabel = tr('Weiter', 'Continue'),
-    cancelLabel = tr('Schließen', 'Close'),
+    confirmLabel?: string | null,
+    cancelLabel?: string | null,
     extraHint?: string
 ): string {
+    const parts: string[] = [];
+    if (confirmLabel) {
+        parts.push(`<span><kbd class="trail-keycap">SPACE</kbd> ${confirmLabel}</span>`);
+    }
+    if (extraHint) {
+        parts.push(`<span>${extraHint}</span>`);
+    }
+    if (cancelLabel) {
+        parts.push(`<span><kbd class="trail-keycap">ESC</kbd> ${cancelLabel}</span>`);
+    }
+    if (parts.length === 0) return '';
     return `
         <div class="trail-footer-keys">
-            <span><kbd class="trail-keycap">SPACE</kbd> ${confirmLabel}</span>
-            ${extraHint ? `<span class="trail-footer-sep">·</span><span>${extraHint}</span>` : ''}
-            <span class="trail-footer-sep">·</span>
-            <span><kbd class="trail-keycap">ESC</kbd> ${cancelLabel}</span>
+            ${parts.join('<span class="trail-footer-sep">·</span>')}
         </div>
     `;
 }

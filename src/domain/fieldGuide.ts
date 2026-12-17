@@ -82,7 +82,7 @@ const WILDLIFE_AND_HIGHLIGHT_MOTIFS: readonly FieldGuideMotifDef[] = [
         icon: '💦',
         nameDe: 'Fels-Wasserfall',
         nameEn: 'Cliffside Waterfall',
-        hintDe: 'Rauschender Wasserfall in Wald-, Wiesen- & Alpen-Etappen',
+        hintDe: 'Rauschender Wasserfall in Wald-, Wiesen- & Bergetappen',
         hintEn: 'Cascading waterfall in forest, meadow & alpine stages',
         firstDiscoveryBonusTp: 20
     },
@@ -100,7 +100,7 @@ const WILDLIFE_AND_HIGHLIGHT_MOTIFS: readonly FieldGuideMotifDef[] = [
         id: 'nature_spring',
         category: 'WILDLIFE',
         icon: '💧',
-        nameDe: 'Alpen-Quellbrunnen',
+        nameDe: 'Berg-Quellbrunnen',
         nameEn: 'Alpine Spring Fountain',
         hintDe: 'Frische Trinkquelle am Trail-Rand',
         hintEn: 'Fresh wooden spring trough beside the trail',

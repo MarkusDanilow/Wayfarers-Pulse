@@ -34,7 +34,8 @@ export const STORAGE_KEYS = {
     ownedGear: 'wanderer_owned_gear_v1',
     defaultLoadout: 'wanderer_default_loadout_v1',
     fieldGuide: 'wanderer_field_guide_v1',
-    trailFamily: 'wanderer_trail_family_v1'
+    trailFamily: 'wanderer_trail_family_v1',
+    introCompleted: 'wanderer_intro_completed_v1'
 } as const;
 
 export interface PlayerProgressState {
@@ -133,6 +134,16 @@ export class SaveRepository {
 
     public markCharacterCreated(): void {
         this.safeSet(STORAGE_KEYS.charCreated, 'true');
+    }
+
+    public hasCompletedIntro(): boolean {
+        const raw = this.safeGet(STORAGE_KEYS.introCompleted);
+        if (raw !== null) return raw === 'true';
+        return this.safeGet(STORAGE_KEYS.charCreated) === 'true';
+    }
+
+    public markIntroCompleted(): void {
+        this.safeSet(STORAGE_KEYS.introCompleted, 'true');
     }
 
     public loadAppearance(): PlayerAppearance {

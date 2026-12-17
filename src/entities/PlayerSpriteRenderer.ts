@@ -79,11 +79,12 @@ export function drawCharacterSprite(
     const gait = opts?.gait ?? 'TRAIL';
     const hopLift = Math.max(0, Math.round(opts?.hopLiftPx ?? 0));
     const stride = Math.sin(stepPhase);
-    const swingScale = gait === 'REST' ? 0.68 : (gait === 'RUSH' ? 1.25 : 1.0);
+    const swingScale = gait === 'REST' ? 0.52 : (gait === 'RUSH' ? 1.42 : 1.0);
     const legSwing = hopLift > 4 ? 3 : Math.round(stride * 3 * swingScale);
     const bob = hopLift > 0 ? 0 : (Math.abs(stride) > 0.62 ? P : 0);
     const py = groundY - bob - hopLift;
-    const rushLeanX = gait === 'RUSH' ? Math.max(2, Math.floor(P * 0.8)) : 0;
+    const rushLeanX = gait === 'RUSH' ? P : (gait === 'REST' ? -1 : 0);
+    const headLeanX = gait === 'RUSH' ? Math.round(P * 1.6) : rushLeanX;
 
     const isRain = opts?.isWearingRainJacket ?? false;
     const activeAction = opts?.activeAction ?? 'NONE';
@@ -253,8 +254,8 @@ export function drawCharacterSprite(
     ctx.fillRect(frontLegX - P, py - frontLift, (isMale ? 5 : 4) * P, P);
 
     // 6. Neck & detailed head (distinct jaw/eye/expression touches per FEMALE / MALE / NEUTRAL)
-    const headX = px + rushLeanX - 2 * P;
-    const headY = py - 22 * P - heightBoost;
+    const headX = px + headLeanX - 2 * P;
+    const headY = py - 22 * P - heightBoost + (gait === 'RUSH' ? 2 : 0);
     ctx.fillStyle = skinShadow;
     ctx.fillRect(px + rushLeanX - P, py - 17 * P - heightBoost, 2 * P, P);
     ctx.fillStyle = outline;
@@ -391,7 +392,7 @@ export function drawCharacterSprite(
     }
 
     // 8. Articulated front arm + trekking pole OR active item animation
-    const armSwing = Math.round(-stride * 2);
+    const armSwing = Math.round(-stride * (gait === 'RUSH' ? 3 : (gait === 'REST' ? 1 : 2)));
     const armY = py - heightBoost;
     if (activeAction === 'DRINK') {
         ctx.fillStyle = jacketBase;
@@ -494,7 +495,11 @@ export function drawPlayerEntity(
 
     ctx.save();
 
-    // 1. Diegetic Ground Flow / Cadence Arc directly under the hiker's boots (eyes stay on the trail!)
+    // 1. Diegetic 3-Gait Emblem (> Emerald REST / >> White TRAIL / >>> Blazing Gold RUSH)
+    // pinned cleanly right beneath the hiker's boots alongside the Flow cadence bar!
+    drawDiegeticGaitBadge(ctx, px, groundY, P, gait, isGliding);
+
+    // 1b. Diegetic Ground Flow / Cadence Arc directly under the hiker's boots (eyes stay on the trail!)
     const chargePct = Math.max(0, Math.min(1, (player.zoneCharge ?? 0) / 100));
     if (chargePct > 0.03 || inFlowZone || isGliding || isFlowFrozen) {
         const ringW = 46;
@@ -532,18 +537,34 @@ export function drawPlayerEntity(
         ctx.fillRect(bx, by, Math.max(2, Math.round(barW * stRatio)), 3);
     }
 
-    // 3. Visceral RUSH / Crest-Glide wind streaks streaming behind the hiker!
-    if (gait === 'RUSH' || isGliding) {
-        const wt = Date.now() / 110;
+    // 3. Visceral Gait Atmosphere: calm emerald zen aura (REST) vs. blazing wind streaks (RUSH / GLIDE)!
+    if (gait === 'REST' && !isGliding) {
+        drawPixelGlow(ctx, px, py - 9 * P, 34, '110, 231, 183', 0.14);
+        const rt = Date.now() / 520;
         for (let i = 0; i < 3; i++) {
-            const p = (wt + i * 1.9) % 3.4;
-            const wx = Math.round(px - 11 * P - p * 12);
-            const wy = Math.round(py - (7 + i * 6) * P);
-            const alpha = Math.max(0, (1 - p / 3.4) * (isGliding ? 0.75 : 0.45));
+            const p = (rt + i * 1.15) % 3.2;
+            const rx = Math.round(px - 7 * P + Math.sin(p * 2.2 + i * 1.7) * 14);
+            const ry = Math.round(py - 5 * P - p * 10);
+            const alpha = Math.max(0, (1 - p / 3.2) * 0.80);
+            ctx.fillStyle = `rgba(110, 231, 183, ${alpha.toFixed(2)})`;
+            ctx.fillRect(rx, ry, 5, 3);
+            ctx.fillStyle = `rgba(209, 250, 229, ${(alpha * 0.8).toFixed(2)})`;
+            ctx.fillRect(rx + 1, ry, 2, 2);
+        }
+    } else if (gait === 'RUSH' || isGliding) {
+        drawPixelGlow(ctx, px - 4 * P, py - 10 * P, 40, isGliding ? '124, 209, 255' : '255, 165, 64', 0.18);
+        const wt = Date.now() / 85;
+        for (let i = 0; i < 5; i++) {
+            const p = (wt + i * 1.18) % 3.0;
+            const wx = Math.round(px - 10 * P - p * 18);
+            const wy = Math.round(py - (3 + i * 4.5) * P);
+            const alpha = Math.max(0, (1 - p / 3.0) * (isGliding ? 0.90 : 0.85));
             ctx.fillStyle = isGliding
                 ? `rgba(124, 209, 255, ${alpha.toFixed(2)})`
-                : `rgba(255, 238, 173, ${alpha.toFixed(2)})`;
-            ctx.fillRect(wx, wy, isGliding ? 18 : 12, 2);
+                : (i % 2 === 0
+                    ? `rgba(255, 209, 102, ${alpha.toFixed(2)})`
+                    : `rgba(255, 125, 50, ${alpha.toFixed(2)})`);
+            ctx.fillRect(wx, wy, isGliding ? 26 : 22, 3);
         }
     }
 
@@ -668,6 +689,70 @@ export function drawPlayerEntity(
     }
 
     ctx.restore();
+}
+
+/**
+ * Draws an unmistakable, compact diegetic 3-speed chevron emblem directly beside the hiker's stride:
+ *  - REST  : 1 calm emerald chevron  ( > )  + tiny green dot
+ *  - TRAIL : 2 crisp white chevrons  ( >> )
+ *  - RUSH  : 3 blazing gold chevrons ( >>> ) pulsing forward
+ */
+function drawDiegeticGaitBadge(
+    ctx: CanvasRenderingContext2D,
+    px: number,
+    groundY: number,
+    P: number,
+    gait: HikeGait,
+    isGliding: boolean
+): void {
+    const count = isGliding ? 3 : (gait === 'REST' ? 1 : (gait === 'RUSH' ? 3 : 2));
+    const col = isGliding
+        ? '#7cd1ff'
+        : (gait === 'REST' ? '#4ade80' : (gait === 'RUSH' ? '#ff9f43' : '#dce7e1'));
+    const brightCol = isGliding
+        ? '#ffffff'
+        : (gait === 'REST' ? '#d1fae5' : (gait === 'RUSH' ? '#ffe082' : '#ffffff'));
+    const bgCol = isGliding
+        ? 'rgba(8, 30, 46, 0.86)'
+        : (gait === 'REST' ? 'rgba(6, 36, 22, 0.86)' : (gait === 'RUSH' ? 'rgba(46, 20, 4, 0.88)' : 'rgba(14, 20, 18, 0.82)'));
+
+    const stepX = 8;
+    const totalW = count * stepX + 2;
+    const pillW = Math.max(20, totalW + 10);
+    const pillX = px - Math.floor(pillW / 2);
+    const baseX = px - Math.floor(totalW / 2) + 1;
+    const baseY = groundY - P * 29;
+    const activePulseIdx = Math.floor(Date.now() / (gait === 'RUSH' ? 130 : 320)) % count;
+
+    // High-contrast color-coded diegetic gait pill directly above hiker (readable in peripheral vision!)
+    ctx.fillStyle = '#070b09';
+    ctx.fillRect(pillX - 2, baseY - 5, pillW + 4, 18);
+    ctx.fillStyle = col;
+    ctx.fillRect(pillX - 1, baseY - 4, pillW + 2, 16);
+    ctx.fillStyle = bgCol;
+    ctx.fillRect(pillX, baseY - 3, pillW, 14);
+    // Crisp bright color accent strip along bottom edge of badge
+    ctx.fillStyle = col;
+    ctx.fillRect(pillX, baseY + 9, pillW, 2);
+
+    for (let i = 0; i < count; i++) {
+        const cx = baseX + i * stepX;
+        const cCol = i === activePulseIdx ? brightCol : col;
+        // Bold 5x8 pixel right-pointing chevron '>'
+        ctx.fillStyle = '#070b09';
+        ctx.fillRect(cx - 1, baseY - 1, 3, 2);
+        ctx.fillRect(cx + 1, baseY + 1, 3, 2);
+        ctx.fillRect(cx + 3, baseY + 3, 3, 2);
+        ctx.fillRect(cx + 1, baseY + 5, 3, 2);
+        ctx.fillRect(cx - 1, baseY + 7, 3, 2);
+
+        ctx.fillStyle = cCol;
+        ctx.fillRect(cx, baseY, 2, 2);
+        ctx.fillRect(cx + 2, baseY + 2, 2, 2);
+        ctx.fillRect(cx + 4, baseY + 3, 2, 2);
+        ctx.fillRect(cx + 2, baseY + 4, 2, 2);
+        ctx.fillRect(cx, baseY + 6, 2, 2);
+    }
 }
 
 /**

@@ -116,14 +116,6 @@ export function renderPhotoGalleryModal(
         cleanupKeys();
         cleanupKeys = bindModalKeys({
             guardMs: 120,
-            onConfirm: () => {
-                if (lightboxPhotoId) {
-                    lightboxPhotoId = null;
-                    render();
-                } else {
-                    finishClose();
-                }
-            },
             onCancel: () => {
                 if (lightboxPhotoId) {
                     lightboxPhotoId = null;
@@ -544,11 +536,11 @@ export function renderPhotoGalleryModal(
                     <div style="flex-shrink: 0;">
                         ${activePhoto
                             ? renderModalKeyFooter(
-                                tr('Zur Übersicht', 'Back to Grid'),
+                                null,
                                 tr('Zur Übersicht', 'Back to Grid'),
                                 '<kbd class="trail-keycap-dark">←</kbd> / <kbd class="trail-keycap-dark">→</kbd> ' + tr('Blättern', 'Browse')
                             )
-                            : renderModalKeyFooter(tr('Schließen', 'Close'), tr('Schließen', 'Close'))
+                            : renderModalKeyFooter(null, tr('Schließen', 'Close'))
                         }
                     </div>
                 </div>

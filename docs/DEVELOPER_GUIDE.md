@@ -1,6 +1,6 @@
 # RUSH & REST — Developer & Testing Guide
 
-Leitfaden für Entwicklung, Build, automatisierte Tests, Code-Qualität und typsichere Erweiterung der Codebasis (`75` Module in `src/`, `14` Test-Suites / `51` Unit-Tests in `tests/`).
+Leitfaden für Entwicklung, Build, automatisierte Tests, Code-Qualität und typsichere Erweiterung der Codebasis (`78` Module in `src/`, `15` Test-Suites / `54` Unit-Tests in `tests/`).
 
 ---
 
@@ -15,7 +15,7 @@ npm install
 # Entwicklungsserver mit HMR (http://localhost:5173)
 npm run dev
 
-# Alle 46 automatisierten Unit-Tests ausführen (node:test)
+# Alle 54 automatisierten Unit-Tests ausführen (node:test)
 npm test
 
 # TypeScript-Prüfung speziell für die Test-Suite
@@ -47,7 +47,7 @@ Das Projekt verwendet zwei sauber getrennte `tsconfig`-Dateien:
 
 ---
 
-## 3. Test-Strategie & Test-Suite (`tests/` — `14` Suites / `51` Tests)
+## 3. Test-Strategie & Test-Suite (`tests/` — `15` Suites / `54` Tests)
 
 [scripts/run-tests.mjs](file:///m:/UntitledHikingGame/elevation-zone/scripts/run-tests.mjs) bündelt alle `tests/*.test.ts`-Dateien mittels der programmatischen Vite-Build-API in ein temporäres `.test-dist/`-Verzeichnis, führt sie über `node --test` aus und räumt `.test-dist/` im `finally`-Block garantiert wieder auf.
 
@@ -59,6 +59,7 @@ Das Projekt verwendet zwei sauber getrennte `tsconfig`-Dateien:
 | [tests/GearAndFieldGuide.test.ts](file:///m:/UntitledHikingGame/elevation-zone/tests/GearAndFieldGuide.test.ts) | Rucksack-Gewichtsstatistik (Ultralight/Überladung), Gadget-Perks (Thermos, Powerbank, Telelinse, Stöcke), Wetterbericht, 10 Sonder-Wahrzeichen & Bestimmungsbuch. |
 | [tests/InputAndSync.test.ts](file:///m:/UntitledHikingGame/elevation-zone/tests/InputAndSync.test.ts) | `InputController`-Tasten-Isolation (kein Overlap mit `[1–4]`/`[H]`/`[SPACE]`), OS-Key-Repeat-Filter und welt-gelocktes `getAlignedGroundStartX` ohne Scroll-Drift. |
 | [tests/InteractionPriority.test.ts](file:///m:/UntitledHikingGame/elevation-zone/tests/InteractionPriority.test.ts) | `[SPACE]`-Priorität: fehlendes Pflaster bei NPC blockiert niemals danebenliegende Beeren/Spots; helfbarer NPC hat Vorrang, danach bleibt Spot sammelbar. |
+| [tests/IntroAndMiniMap.test.ts](file:///m:/UntitledHikingGame/elevation-zone/tests/IntroAndMiniMap.test.ts) | Alle 8 Live-Schritte des `IntroTutorialDirector` (inkl. Callbacks, Auto-Retry & Hotbar-Highlights), `Terrain.getUpcomingMapMarkers()` sowie `SaveRepository.hasCompletedIntro()` (inkl. Legacy-Save-Schutz). |
 | [tests/PhotoGalleryRepository.test.ts](file:///m:/UntitledHikingGame/elevation-zone/tests/PhotoGalleryRepository.test.ts) | Speichern, Etappen-Gruppierung (`Level 1`, `Level 2`, ..., `Training`) und Löschen von Postkarten im Fallback-Storage. |
 | [tests/TactileTrailAndGaits.test.ts](file:///m:/UntitledHikingGame/elevation-zone/tests/TactileTrailAndGaits.test.ts) | 3 Gangarten (`REST`/`TRAIL`/`RUSH`), 5-s-Flow-Freeze, Kuppen-Gleit-Schwung (`Crest-Glide`), `TrailObstacleSystem` (Schutzzonen & 3× Kombo) sowie 10-s-Wetter-Vorankündigung. |
 | [tests/eventGenerator.test.ts](file:///m:/UntitledHikingGame/elevation-zone/tests/eventGenerator.test.ts) | Themen-Verteilung, DE/EN-Titel, Stern-Schwellen, Erstabschluss vs. 35-%-Wiederholung, Tempo-/PB-Bonus, Abbruch-Abrechnung. |

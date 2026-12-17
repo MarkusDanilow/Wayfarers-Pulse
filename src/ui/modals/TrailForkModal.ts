@@ -66,8 +66,6 @@ export function renderTrailForkModal(
                     <span><kbd class="trail-keycap">SPACE</kbd> ${tr('Uferweg', 'Valley Path')}</span>
                     <span style="opacity: 0.35;">·</span>
                     <span><kbd class="trail-keycap-dark">1</kbd> / <kbd class="trail-keycap-dark">2</kbd></span>
-                    <span style="opacity: 0.35;">·</span>
-                    <span><kbd class="trail-keycap">ESC</kbd> ${tr('Uferweg', 'Valley Path')}</span>
                 </div>
             </div>
         </div>
@@ -75,7 +73,6 @@ export function renderTrailForkModal(
 
     const cleanupKeys = bindModalKeys({
         onConfirm: () => finish('VALLEY'),
-        onCancel: () => finish('VALLEY'),
         onExtraKey: (e) => {
             if (e.key === '1') {
                 e.preventDefault();

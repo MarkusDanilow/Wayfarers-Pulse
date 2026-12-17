@@ -2,7 +2,7 @@
 
 > **Dokumenttyp:** Engineering Architecture Document (Arc42 / Google Design Doc Style)  
 > **Projekt:** RUSH & REST (`elevation-zone`)  
-> **Module:** `75` TypeScript-Module (`src/`) · `14` Test-Suites / `51` Unit-Tests (`tests/`)  
+> **Module:** `78` TypeScript-Module (`src/`) · `15` Test-Suites / `54` Unit-Tests (`tests/`)  
 > **Runtime-Dependencies:** `0` (100 % Vanilla TypeScript, HTML5 Canvas 2D, Web Audio API, IndexedDB)  
 > **Build-Toolchain:** TypeScript ~6.0 (strict), Vite 8, Node 22 (`node:test`)
 
